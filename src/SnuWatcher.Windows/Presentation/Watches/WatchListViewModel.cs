@@ -126,9 +126,29 @@ public sealed partial class WatchListViewModel : INotifyPropertyChanged, IAsyncD
         if (id == Guid.Empty) throw new ArgumentException("A watch identity is required.", nameof(id));
         if (!State.IsLoaded)
             await ReloadCommand.ExecuteAsync(cancellationToken).WaitAsync(cancellationToken).ConfigureAwait(false);
-        Task? selected = null;
+        Task<bool>? selected = null;
         await dispatcher.InvokeAsync(() => selected = RequestSelection(id, allowDuringMutation: false), cancellationToken).ConfigureAwait(false);
-        await selected!.WaitAsync(cancellationToken).ConfigureAwait(false);
+        while (true)
+        {
+            try
+            {
+                await selected!.WaitAsync(cancellationToken).ConfigureAwait(false);
+                return;
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && selected!.IsCanceled)
+            {
+                // A newer request replaced this one. When it is for the same watch (a page reload re-requests the
+                // selected watch, and a new watch's first check can finish while it is being opened), wait for that
+                // request instead. A different watch, or disposal, still cancels this one.
+                Task<bool>? newer = null;
+                await dispatcher.InvokeAsync(() =>
+                {
+                    if (!stopping && State.SelectedId == id) newer = Volatile.Read(ref selectionReady)?.Task;
+                }, cancellationToken).ConfigureAwait(false);
+                if (newer is null || ReferenceEquals(newer, selected)) throw;
+                selected = newer;
+            }
+        }
     }
     /// <summary>Reprojects existing facts with the current clock/profile; performs no I/O.</summary>
     public void RefreshAges()
