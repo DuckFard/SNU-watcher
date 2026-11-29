@@ -153,7 +153,7 @@ public sealed class SnuStoredPolicyTests
         fixture.Clock.Advance(TimeSpan.FromSeconds(59));
         Assert.Equal(0, fixture.HttpCalls);
         fixture.Clock.Advance(TimeSpan.FromSeconds(1));
-        await next.WaitAsync(TimeSpan.FromSeconds(5));
+        await next.WaitAsync(StoredPolicyFixture.HangGuard);
         Assert.Null(reopened.SourcePolicyDiagnosticCode);
     }
 
