@@ -32,6 +32,8 @@
     <Resource Include="Fonts\NotoSansKR-Bold.otf" />
     <!-- The About card shows the application icon's largest frame. -->
     <Resource Include="Assets\SnuWatcher.ico" />
+    <!-- The same 256 px frame as a file: Windows reads a notification's header icon from a path, not from the exe. -->
+    <Content Include="Assets\SnuWatcher.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.4" />

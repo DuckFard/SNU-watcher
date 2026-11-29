@@ -53,7 +53,12 @@ internal sealed class NativeNotificationService : IDisposable, IAsyncDisposable,
         AppNotificationManager.Default.NotificationInvoked += OnInvoked;
         try
         {
-            AppNotificationManager.Default.Register();
+            // Name the notification header "SNU Watcher" with the bell icon; the parameterless overload would show the
+            // identity-derived "SnuWatcher". A build without the published icon file keeps the SDK's defaults.
+            if (NativeNotificationRegistration.IconUri(AppContext.BaseDirectory) is { } icon)
+                AppNotificationManager.Default.Register(NativeNotificationRegistration.DisplayName, icon);
+            else
+                AppNotificationManager.Default.Register();
             Volatile.Write(ref _registered, true);
             Volatile.Write(ref _shortcutBound, NativeShortcutBinding.BindExisting());
             Status = "Identity: " + NativeAppIdentity.ReadCurrent() +
