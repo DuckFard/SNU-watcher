@@ -1,4 +1,4 @@
-; Unsigned preview. Immutable release assets are prepared separately after validation.
+; Unsigned release. Immutable release assets are prepared separately after validation.
 #ifndef SourceDir
   #error SourceDir must be supplied explicitly; run scripts/Build-Native.ps1.
 #endif
@@ -7,17 +7,17 @@
 #endif
 #define AppExe "SnuWatcher.Desktop.exe"
 #ifndef ReleaseVersion
-  #define ReleaseVersion "0.1.0-preview.4"
+  #define ReleaseVersion "1.0.0"
 #endif
 #ifndef InstallerVersion
-  #define InstallerVersion "0.1.0.3"
+  #define InstallerVersion "1.0.0.0"
 #endif
 
 [Setup]
 AppId={{9F9D8A03-BEA5-4CC9-AB54-33AB43B8E9C4}
 AppName=SNU Watcher
 AppVersion={#ReleaseVersion}
-AppVerName=SNU Watcher {#ReleaseVersion} (unsigned preview)
+AppVerName=SNU Watcher {#ReleaseVersion}
 VersionInfoVersion={#InstallerVersion}
 VersionInfoProductVersion={#InstallerVersion}
 VersionInfoProductTextVersion={#ReleaseVersion}

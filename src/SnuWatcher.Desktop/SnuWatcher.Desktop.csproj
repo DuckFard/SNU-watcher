@@ -20,7 +20,7 @@
     <Title>SNU Watcher</Title>
     <Company>DuckFard</Company>
     <Product>SNU Watcher</Product>
-    <Version>0.1.0</Version>
+    <Version>1.0.0</Version>
     <!-- Precompile at publish (ReadyToRun) so start-up spends less time compiling code. Measured locally at about
          0.1 s faster to the first window for 2 MB more download; see the target below for what stays as IL. -->
     <PublishReadyToRun>true</PublishReadyToRun>

@@ -42,7 +42,7 @@
   <sys:String x:Key="Ui.DiagnosticsWal">Write-ahead log (WAL)</sys:String>
   <sys:String x:Key="Ui.DiagnosticsShm">Shared-memory file (SHM)</sys:String>
   <sys:String x:Key="Ui.DiagnosticsStorageUnavailable">Some file metadata is unavailable. A complete storage total cannot be determined.</sys:String>
-  <sys:String x:Key="Ui.DiagnosticsStorageWarning">Local storage is at least 256 MiB. This preview only warns: it does not delete history or stop monitoring. Review storage before prolonged use.</sys:String>
+  <sys:String x:Key="Ui.DiagnosticsStorageWarning">Local storage is at least 256 MiB. SNU Watcher only warns: it does not delete history or stop monitoring. Review storage before prolonged use.</sys:String>
   <sys:String x:Key="Ui.DiagnosticsExportNote">Choose a new filename; existing files are never replaced. Close the Save dialog to finish cancellation or shutdown. No database backup or watch export is created.</sys:String>
   <sys:String x:Key="Ui.Unofficial">An unofficial companion for SNU students</sys:String>
   <sys:String x:Key="Ui.MuteNotificationSound">Mute notification sound</sys:String>
