@@ -86,6 +86,8 @@ public sealed class SnuSourceException(SourceFailureKind kind, string message, T
 {
     public SourceFailureKind Kind { get; } = kind;
     public TimeSpan? RetryAfter { get; } = retryAfter;
+    /// <summary>No HTTP request reached SNU (name lookup, connection or secure connection failed), so it added no load.</summary>
+    public bool NeverReachedSource { get; init; }
     private readonly int? httpStatusCode;
     public int? HttpStatusCode { get => httpStatusCode; init => httpStatusCode = ValidateStatus(value); }
     internal static int? ValidateStatus(int? status) => status is < 100 or > 599 ?
