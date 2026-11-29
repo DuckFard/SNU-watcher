@@ -46,7 +46,7 @@
           </TextBlock>
         </StackPanel>
         <DataGrid x:Name="WatchRows" Grid.Row="2" ItemsSource="{Binding Source={StaticResource WatchGroups}}" SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
-                  SelectionChanged="OnWatchSelectionChanged"
+                  SelectionChanged="OnWatchSelectionChanged" SizeChanged="OnWatchRowsSizeChanged" HorizontalScrollBarVisibility="Disabled"
                   AutomationProperties.Name="{DynamicResource Ui.MyWatches}" SelectionMode="Single"
                   VirtualizingPanel.IsVirtualizingWhenGrouping="True">
           <DataGrid.Style><Style TargetType="DataGrid" BasedOn="{StaticResource Student.Results}">
@@ -161,7 +161,7 @@
             <Label Content="{DynamicResource Ui.ThroughDate}" Target="{Binding ElementName=ExpiryField}" Padding="0"/>
             <WrapPanel Margin="0,4,0,10">
               <DatePicker x:Name="ExpiryField" SelectedDate="{Binding ExpiryDate}" MinHeight="34" MinWidth="150" Margin="0,0,8,8"
-                          AutomationProperties.Name="{DynamicResource Ui.ThroughDate}">
+                          AutomationProperties.Name="{DynamicResource Ui.ThroughDate}" present:DatePickerPlaceholder.Text="{DynamicResource Ui.SelectDate}">
                 <DatePicker.Style><Style TargetType="DatePicker"><Style.Triggers>
                   <DataTrigger Binding="{Binding NoExpiry}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
                   <DataTrigger Binding="{Binding State.IsMutating}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>

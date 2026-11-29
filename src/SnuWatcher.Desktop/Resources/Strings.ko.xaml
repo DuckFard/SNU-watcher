@@ -130,6 +130,7 @@
   <sys:String x:Key="Ui.InitialNotice">첫 조회에서 이미 잔여석이 있는 경우에도 알림</sys:String>
   <sys:String x:Key="Ui.NoExpiry">직접 삭제할 때까지 지켜보기</sys:String>
   <sys:String x:Key="Ui.ThroughDate">이 날짜까지 지켜보기 (한국 시간)</sys:String>
+  <sys:String x:Key="Ui.SelectDate">날짜 선택</sys:String>
   <sys:String x:Key="Ui.ConfirmWatch">관심 강좌 추가</sys:String>
   <sys:String x:Key="Ui.NoReservation">알림은 좌석을 예약하지 않습니다. 다른 학생이 먼저 신청할 수 있습니다.</sys:String>
   <sys:String x:Key="Ui.Eligibility">조회된 잔여석만으로 본인의 수강신청 가능 여부가 확인되지는 않습니다.</sys:String>

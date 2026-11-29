@@ -154,6 +154,7 @@ internal static partial class StudentUiValidation
             var grid = Visuals<DataGrid>(window).FirstOrDefault(candidate => candidate.IsVisible && candidate.Items.OfType<WatchRow>().Any())
                 ?? throw new InvalidOperationException("ui_watch_list_missing");
             RequireVisibleRow(grid, window, item => item is WatchRow, "ui_watch_rows_not_visible", requireIdentifier: false);
+            RequireWatchColumnsVisible(window);
             // Two panes show the list and its selected member together; compact panes show them separately.
             if (!compact) RequireVisibleWatchMember(window);
         }

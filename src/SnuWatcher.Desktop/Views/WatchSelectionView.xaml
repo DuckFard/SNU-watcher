@@ -93,7 +93,7 @@
             <TextBlock Text="{DynamicResource Ui.ThroughDate}" TextWrapping="Wrap"/>
           </CheckBox>
           <DatePicker SelectedDate="{Binding ExpiryDate}" IsEnabled="{Binding UseExpiry}" Margin="0,0,10,8" MinHeight="34"
-                      AutomationProperties.Name="{DynamicResource Ui.ThroughDate}"/>
+                      AutomationProperties.Name="{DynamicResource Ui.ThroughDate}" ui:DatePickerPlaceholder.Text="{DynamicResource Ui.SelectDate}"/>
           <TextBlock Text="{DynamicResource Ui.NoExpiry}" Margin="0,0,0,8">
             <TextBlock.Style>
               <Style TargetType="TextBlock" BasedOn="{StaticResource Student.Label}"><Style.Triggers>

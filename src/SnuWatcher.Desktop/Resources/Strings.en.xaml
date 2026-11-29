@@ -130,6 +130,7 @@
   <sys:String x:Key="Ui.InitialNotice">Also alert if a section is already open when first checked</sys:String>
   <sys:String x:Key="Ui.NoExpiry">Keep watching until I remove it</sys:String>
   <sys:String x:Key="Ui.ThroughDate">Watch through this date (Korea time)</sys:String>
+  <sys:String x:Key="Ui.SelectDate">Select a date</sys:String>
   <sys:String x:Key="Ui.ConfirmWatch">Confirm watch</sys:String>
   <sys:String x:Key="Ui.NoReservation">An alert does not reserve a seat. Another student may register first.</sys:String>
   <sys:String x:Key="Ui.Eligibility">Displayed availability does not confirm your registration eligibility.</sys:String>

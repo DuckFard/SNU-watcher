@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using SnuWatcher.Windows.Presentation.Watches;
 
 namespace SnuWatcher.Desktop.Views;
@@ -8,8 +9,13 @@ namespace SnuWatcher.Desktop.Views;
 /// <summary>Bindings only; source requests and watch mutations belong to the injected view model.</summary>
 public partial class MyWatchesView : UserControl
 {
+    // Below this width the list and the details take turns. The list's four columns need at least 407 px, which the
+    // list pane (about 1.1/2.1 of the view, less its card) only reaches from about 850 px; two panes any narrower
+    // pushed the last column out of view, for example at 150% on a 1280x800 screen.
+    internal const double CompactWidth = 850;
     private bool? compact;
     private bool showingDetails;
+    private bool refitPending;
     private Guid? lastSelectedId;
 
     /// <summary>Creates the responsive watch list/detail surface.</summary>
@@ -34,7 +40,7 @@ public partial class MyWatchesView : UserControl
     private void OnViewSizeChanged(object sender, SizeChangedEventArgs args)
     {
         if (LayoutGrid is null) return;
-        var useCompact = args.NewSize.Width < 780;
+        var useCompact = args.NewSize.Width < CompactWidth;
         if (compact == useCompact) return;
         compact = useCompact;
         LayoutGrid.ColumnDefinitions[0].Width = new(useCompact ? 1 : 1.1, GridUnitType.Star);
@@ -42,6 +48,21 @@ public partial class MyWatchesView : UserControl
         Grid.SetColumn(DetailsPanel, useCompact ? 0 : 1);
         ListPanel.Margin = useCompact ? new(0) : new(0, 0, 12, 0);
         ApplyPanelVisibility();
+    }
+
+    private void OnWatchRowsSizeChanged(object sender, SizeChangedEventArgs args)
+    {
+        if (!args.WidthChanged || refitPending) return;
+        // A star column keeps the width it had in an earlier, wider layout (for example while the list was hidden behind
+        // the details in the compact layout) and pushes the last column out of view. Assigning the star width again, once
+        // this layout pass has settled, makes the grid fit its columns to the new width instead of scrolling sideways.
+        refitPending = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            refitPending = false;
+            foreach (var column in WatchRows.Columns)
+                if (column.Width.IsStar) column.Width = new DataGridLength(column.Width.Value, DataGridLengthUnitType.Star);
+        });
     }
 
     private void ApplyPanelVisibility()

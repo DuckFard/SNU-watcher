@@ -252,6 +252,8 @@ internal static partial class StudentUiValidation
             ?? throw new InvalidOperationException("ui_expiry_checkbox_missing");
         noExpiry.SetCurrentValue(ToggleButton.IsCheckedProperty, false);
         noExpiry.GetBindingExpression(ToggleButton.IsCheckedProperty)?.UpdateSource();
+        await PumpUiAsync(window);
+        RequireLocalizedDatePlaceholder(window, "ExpiryField");
         var date = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), WatchExpiry.DefaultZone).Date;
         var expiry = Named<DatePicker>(window, "ExpiryField");
         expiry.SetCurrentValue(DatePicker.SelectedDateProperty, date);
