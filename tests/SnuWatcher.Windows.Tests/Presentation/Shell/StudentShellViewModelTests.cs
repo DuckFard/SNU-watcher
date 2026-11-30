@@ -1,6 +1,9 @@
 using SnuWatcher.Application.Monitoring.Hosting;
 using SnuWatcher.Application.Monitoring.SourcePolicy;
+using SnuWatcher.Application.Persistence;
 using SnuWatcher.Application.Presentation.Preferences;
+using SnuWatcher.Application.Presentation.Reads;
+using SnuWatcher.Core;
 using SnuWatcher.Windows.Presentation.Common;
 using SnuWatcher.Windows.Presentation.Settings;
 using SnuWatcher.Windows.Presentation.Shell;
@@ -148,6 +151,44 @@ public sealed class StudentShellViewModelTests
         Assert.Equal(fixture.Ports.Created!.Id, fixture.Watches.State.SelectedId);
         Assert.Single(fixture.Ports.DetailsIds);
         Assert.Equal(1, fixture.Ports.PageReads);
+    }
+
+    [Fact]
+    public async Task ChoosingAnotherWatchWhileANewOneOpensIsNotASavedStateFailure()
+    {
+        await using var fixture = new ShellFixture();
+        await fixture.Shell.LoadInitialAsync();
+        var other = new SubscriptionSnapshot(Guid.NewGuid(), 1, 1, SubscriptionKind.Section, "다른 강좌", WatchStatus.Active, true,
+            null, fixture.Clock.GetUtcNow(), [new MemberSnapshot(ShellPorts.Key, 0, null)]);
+        var opening = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Ports.DetailsHandler = async (id, _) =>
+        {
+            if (id == other.Id) return new WatchDetailsSnapshot(new(1, 0, DateTimeOffset.UtcNow), other, [SectionSnapshot.Unchecked(ShellPorts.Key)]);
+            opening.TrySetResult(true);
+            await release.Task;
+            return new WatchDetailsSnapshot(new(1, 0, DateTimeOffset.UtcNow), fixture.Ports.Created!, [SectionSnapshot.Unchecked(ShellPorts.Key)]);
+        };
+        await fixture.Search.LoadCatalogCommand.ExecuteAsync();
+        await fixture.Dispatcher.InvokeAsync(() =>
+        { fixture.Search.SelectedTerm = fixture.Search.Model.State.Terms.Single(); fixture.Search.CourseCode = "F32.102"; });
+        await fixture.Search.SearchCommand.ExecuteAsync();
+        await fixture.Dispatcher.InvokeAsync(() => fixture.Search.ToggleSection(ShellPorts.Key, true));
+        await fixture.Search.WatchSelection.SaveCommand.ExecuteAsync();
+        Task? choosing = null;
+        try
+        {
+            await opening.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            choosing = fixture.Watches.SelectWatchAsync(other.Id);
+            await fixture.Dispatcher.InvokeAsync(() => { });
+        }
+        finally { release.TrySetResult(true); }
+        await choosing!.WaitAsync(TimeSpan.FromSeconds(5));
+        await ShellFixture.EventuallyAsync(() => fixture.Watches.State.Details?.Label == "다른 강좌" && !fixture.Watches.State.SelectionPending);
+        await fixture.Dispatcher.InvokeAsync(() => { });
+        Assert.Equal(other.Id, fixture.Watches.State.SelectedId);
+        Assert.Null(fixture.Shell.State.IssueKey);
+        Assert.NotEqual("Ui.SavedStateError", fixture.Shell.State.Source.MessageKey);
     }
 
     [Fact]

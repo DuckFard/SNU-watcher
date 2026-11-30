@@ -3,11 +3,11 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.png">
-  <img src="docs/assets/readme/hero-light.png" width="100%" alt="SNU Watcher: watch the courses you want, hear when a seat opens. The My watches window with a Windows notification: Seat available: F32.102 (013), 1 available, 39/40.">
+  <img src="docs/assets/readme/hero-light.png" width="100%" alt="SNU Watcher: watch the courses you want, hear when a seat opens. The My watches window with five watches for the 2026 Winter Semester, and a real Windows notification for a live opening: Seat available: 722.451 (002), 1 available, 9/10.">
 </picture>
 </p>
 
-<a href="https://github.com/DuckFard/SNU-watcher/releases/tag/v0.1.0-preview.4"><img src="https://img.shields.io/badge/Download-0.1.0--preview.4-376DC8?style=for-the-badge" alt="Download 0.1.0-preview.4"></a>
+<a href="https://github.com/DuckFard/SNU-watcher/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/Download-1.0.0-376DC8?style=for-the-badge" alt="Download 1.0.0"></a>
 <a href="https://github.com/DuckFard/SNU-watcher/actions/workflows/foundation.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/DuckFard/SNU-watcher/foundation.yml?branch=main&style=for-the-badge&label=checks" alt="Windows foundation checks on main"></a>
 <img src="https://img.shields.io/badge/Windows_11-x64-4A5568?style=for-the-badge" alt="Windows 11 x64">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4A5568?style=for-the-badge" alt="MIT License"></a>
@@ -21,7 +21,7 @@
 SNU Watcher is a Windows desktop app for Seoul National University students who are waiting for a place in a full class. It checks the sections you choose, alerts you when a seat becomes available, and takes you to the official SNU registration page so you can try to register.
 
 > [!NOTE]
-> **[0.1.0-preview.4](https://github.com/DuckFard/SNU-watcher/releases/tag/v0.1.0-preview.4) is an unsigned Windows 11 x64 prerelease** with course search, watchlists, native seat alerts, saved alert history, notification testing, an option to start when you sign in to Windows and a notice when a new version is out, in a look modeled on the course registration site. Its exact installer passed installed Windows, notification and accessibility checks before publication, and installing it from the release page was checked afterwards. Read the release notes for known limitations, and the [development progress](docs/PROGRESS.md) for the evidence.
+> **[SNU Watcher 1.0.0](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.0.0) is the first full release, for Windows 11 x64.** It has course search, watchlists, native seat alerts, saved alert history, notification testing, an option to start when you sign in to Windows and a notice when a new version is out, in a look modeled on the course registration site. Its exact installer was checked on a clean Windows PC against live SNU data: a real seat opening produced a Windows alert, and its button opened official registration. The installer is not code-signed. Read the release notes for known limitations, and the [development progress](docs/PROGRESS.md) for the evidence.
 
 ## What it does
 
@@ -83,14 +83,14 @@ Read cached notification/source status and storage sizes, and export a small pri
 
 <table>
 <tr>
-<td colspan="2"><img src="docs/assets/readme/screen-find-courses-ko.png" width="100%" alt="Find courses in Korean. The term, 2026 겨울학기 (Demo), is shown above the search box, and Advanced search is open with grade, degree program, college, department, course code, section and instructor fields."></td>
+<td colspan="2"><img src="docs/assets/readme/screen-find-courses-ko.png" width="100%" alt="Find courses in Korean with live data. The term, 2026 겨울학기, is shown above the search box, Advanced search is open with grade, degree program, college, department, course code, section and instructor fields, and the course list comes from the registration site."></td>
 </tr>
 <tr>
 <td colspan="2" align="center"><sub><b>Find courses</b>, here in Korean: the term is shown above the search box, and Advanced search adds the detailed filters.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/assets/readme/screen-alerts.png" width="100%" alt="Alerts in English: a saved opening for F32.102 013 with one seat at opening, its delivery status, and buttons to open official registration or copy the course and section."></td>
-<td width="50%"><img src="docs/assets/readme/screen-settings.png" width="100%" alt="Settings in English: language, target refresh interval, notification sound, what closing the window does, and the start of the notification test."></td>
+<td width="50%"><img src="docs/assets/readme/screen-alerts.png" width="100%" alt="Alerts in English: five real openings from live SNU data, each accepted by Windows, with the details of 722.451 001 and buttons to open official registration or copy the course and section."></td>
+<td width="50%"><img src="docs/assets/readme/screen-settings.png" width="100%" alt="Settings in English: language, target refresh interval, notification sound, what closing the window does, and Start with Windows turned on."></td>
 </tr>
 <tr>
 <td align="center" valign="top"><sub><b>Alerts</b> keep each opening and its delivery status.</sub></td>
@@ -98,7 +98,7 @@ Read cached notification/source status and storage sizes, and export a small pri
 </tr>
 </table>
 
-<sub>These screens use the app's offline demo data, marked by the yellow badge, so they show no live SNU data.</sub>
+<sub>These screens show live data from the official registration site, captured on a test PC; course and instructor names are as SNU publishes them.</sub>
 
 ## How it works
 
@@ -114,33 +114,33 @@ SNU Watcher is an independent project and is not affiliated with or endorsed by 
 
 ## Download
 
-The preview targets **Windows 11 x64**. The installer includes its runtimes, so no development tools are needed.
+SNU Watcher targets **Windows 11 x64**. The installer includes its runtimes, so no development tools are needed.
 
-1. Download `SnuCourseWatcher-0.1.0-preview.4-windows-x64-Setup.exe` and `SHA256SUMS.txt` from the [0.1.0-preview.4 release](https://github.com/DuckFard/SNU-watcher/releases/tag/v0.1.0-preview.4).
+1. Download `SnuCourseWatcher-1.0.0-windows-x64-Setup.exe` and `SHA256SUMS.txt` from the [1.0.0 release](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.0.0).
 2. Before running it, check that its SHA-256 matches `SHA256SUMS.txt`:
 
    ```powershell
-   Get-FileHash '.\SnuCourseWatcher-0.1.0-preview.4-windows-x64-Setup.exe' -Algorithm SHA256
+   Get-FileHash '.\SnuCourseWatcher-1.0.0-windows-x64-Setup.exe' -Algorithm SHA256
    ```
 
-   The expected value is `C9347AEDE6F51F6EF386CC875456D87C3505F55ED3A40B8C33FA6CF469B6A103`.
+   The expected value is `E127CEBE3A8D056D15A64ACF012594382C62E75412A77CDF268F2B5CE82CCF80`.
 3. Run the installer.
 
-**Upgrading from an earlier preview?** Quit SNU Watcher and run the new installer. It installs to the same per-user folder and keeps your watches, settings and alert history. Preview.4 is the first version that tells you when a newer one is out; earlier previews do not, so check the Releases page if you are on one.
+**Upgrading from a preview?** Quit SNU Watcher and run the new installer. It installs to the same per-user folder and keeps your watches, settings and alert history. Versions from 0.1.0-preview.4 tell you when a newer one is out; earlier previews do not, so check the Releases page if you are on one.
 
 **Start with Windows** is off until you turn it on in Settings. When it is on, SNU Watcher starts in the tray after you sign in, so your watches keep running after a restart.
 
-This is an **unsigned GitHub prerelease**, so Windows may show publisher or reputation warnings. Use only this repository's release assets. A checksum confirms the download matches the published file; it does not prove who published it. Dependency notices, a scoped SBOM and build metadata accompany the installer. See the [code signing policy](docs/code-signing-policy.md).
+The installer is **not code-signed**, so Windows may show publisher or reputation warnings. Use only this repository's release assets. A checksum confirms the download matches the published file; it does not prove who published it. Dependency notices, a scoped SBOM and build metadata accompany the installer. See the [code signing policy](docs/code-signing-policy.md).
 
 **Smart App Control:** on a PC where it is turned on (Windows Security > App & browser control), Windows blocks unsigned apps and offers no "Run anyway", so SNU Watcher cannot start there.
 
-The app checks GitHub for a new version once a day and shows a notice with a link to its release page; installing it stays manual (turn the check off in Settings > New versions). Automatic installation of updates, watch backup/export and automatic history pruning are deferred. The local storage warning is set at 256 MiB and does not delete data or impose a hard limit. See [privacy and local data](docs/privacy.md) and [preview diagnostics](docs/diagnostics.md).
+The app checks GitHub for a new version once a day and shows a notice with a link to its release page; installing it stays manual (turn the check off in Settings > New versions). Automatic installation of updates, watch backup/export and automatic history pruning are deferred. The local storage warning is set at 256 MiB and does not delete data or impose a hard limit. See [privacy and local data](docs/privacy.md) and [diagnostics](docs/diagnostics.md).
 
 The earlier command-line prototype is preserved in [legacy/python-watcher](legacy/python-watcher/), along with its setup instructions and known limitations.
 
 ## Develop locally
 
-The desktop uses **C# / .NET 10 and WPF**, with native Windows notifications and SQLite for local watches and delivery records. Search, watch management and English/Korean settings use owned asynchronous controllers; availability and the last successful check remain separate from loading and error states. The notification integration records Windows acceptance separately from a student's confirmation that a test banner appeared. Installed-app qualification for the published preview is recorded in [native validation](docs/native-validation.md).
+The desktop uses **C# / .NET 10 and WPF**, with native Windows notifications and SQLite for local watches and delivery records. Search, watch management and English/Korean settings use owned asynchronous controllers; availability and the last successful check remain separate from loading and error states. The notification integration records Windows acceptance separately from a student's confirmation that a test banner appeared. Installed-app qualification for each published release is recorded in [native validation](docs/native-validation.md).
 
 The **2026-11-02** live recheck passed catalog, two-page search, exact section details and previous-year metadata through the production gateway. The adapter now follows SNU's observed catalog initialization flow and validates source-reported academic years. Unsupported responses still produce unavailable data rather than invented availability. See the [integration evidence](docs/integrations/snu.md); these reads do not establish an institution-approved polling rate.
 
@@ -164,7 +164,7 @@ See [native validation](docs/native-validation.md) for instructions to build the
 - [SNU integration](docs/integrations/snu.md) — data sources, verified behavior, and limitations.
 - [Testing](docs/testing.md) — automated checks and coverage requirements.
 - [Privacy](docs/privacy.md) and [security policy](SECURITY.md) — local data, diagnostic sharing and vulnerability reporting.
-- [Preview releases](docs/releases.md) — unsigned packaging, verification, manual upgrade and recovery limits.
+- [Releases](docs/releases.md) — unsigned packaging, verification, manual upgrade and recovery limits.
 - [Code signing policy](docs/code-signing-policy.md) — why releases are unsigned and how to check a download.
 
 ## License

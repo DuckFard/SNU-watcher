@@ -51,6 +51,8 @@ public sealed partial class StudentShellViewModel
                     await Watches.SelectWatchAsync(id.Value, routeStop.Token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (routeStop.IsCancellationRequested) { throw; }
+                // The student chose another watch while the new one was opening; their choice owns the panel.
+                catch (OperationCanceledException) { }
                 catch (Exception) { await SavedStateFailedAsync().ConfigureAwait(false); }
             }
         }

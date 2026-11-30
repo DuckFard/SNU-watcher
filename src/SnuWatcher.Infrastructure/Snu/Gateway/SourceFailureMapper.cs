@@ -14,6 +14,8 @@ public static class SourceFailureMapper
     public static SourceProblem Map(SnuSourceException failure)
     {
         ArgumentNullException.ThrowIfNull(failure);
+        if (failure.NeverReachedSource && failure.Kind == SourceFailureKind.Unavailable)
+            return new(SourceProblemKind.Unavailable, SourceProblem.NetworkUnavailableCode);
         return Map(failure.Kind, failure.RetryAfter);
     }
 

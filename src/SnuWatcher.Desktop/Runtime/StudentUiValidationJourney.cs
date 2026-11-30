@@ -199,6 +199,8 @@ internal static partial class StudentUiValidation
             "ui_watch_term_unnamed");
         RequireReadableAutomationNames(window, "ui_watch_row_name_unreadable");
         captures.Add(await CaptureAsync(profile, window, "ui-watches-en-normal.png", false, ct));
+        _stage = "second_watch";
+        await RequireSecondWatchOpensAsync(window, graph, created.Id, ct);
         // A compact reference capture selects the list; lifecycle actions belong to the details pane.
         await ShowCompactPaneAsync(window, "DetailsNavigation", required: false);
 
@@ -252,6 +254,8 @@ internal static partial class StudentUiValidation
             ?? throw new InvalidOperationException("ui_expiry_checkbox_missing");
         noExpiry.SetCurrentValue(ToggleButton.IsCheckedProperty, false);
         noExpiry.GetBindingExpression(ToggleButton.IsCheckedProperty)?.UpdateSource();
+        await PumpUiAsync(window);
+        RequireLocalizedDatePlaceholder(window, "ExpiryField");
         var date = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), WatchExpiry.DefaultZone).Date;
         var expiry = Named<DatePicker>(window, "ExpiryField");
         expiry.SetCurrentValue(DatePicker.SelectedDateProperty, date);

@@ -4,6 +4,8 @@
              xmlns:present="clr-namespace:SnuWatcher.Desktop.Presentation"
              SizeChanged="OnViewSizeChanged">
   <UserControl.Resources>
+    <!-- The rows are re-projected every few seconds, which makes a new view whose current item is the first row. The list
+         below must not follow that current item: it would select the first watch again each time and undo a click. -->
     <CollectionViewSource x:Key="WatchGroups" Source="{Binding State.Rows}">
       <CollectionViewSource.GroupDescriptions>
         <PropertyGroupDescription PropertyName="Term"/>
@@ -46,9 +48,9 @@
           </TextBlock>
         </StackPanel>
         <DataGrid x:Name="WatchRows" Grid.Row="2" ItemsSource="{Binding Source={StaticResource WatchGroups}}" SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
-                  SelectionChanged="OnWatchSelectionChanged"
+                  SelectionChanged="OnWatchSelectionChanged" SizeChanged="OnWatchRowsSizeChanged" HorizontalScrollBarVisibility="Disabled"
                   AutomationProperties.Name="{DynamicResource Ui.MyWatches}" SelectionMode="Single"
-                  VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+                  VirtualizingPanel.IsVirtualizingWhenGrouping="True" IsSynchronizedWithCurrentItem="False">
           <DataGrid.Style><Style TargetType="DataGrid" BasedOn="{StaticResource Student.Results}">
             <Style.Triggers>
               <DataTrigger Binding="{Binding State.IsLoading}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
@@ -161,7 +163,7 @@
             <Label Content="{DynamicResource Ui.ThroughDate}" Target="{Binding ElementName=ExpiryField}" Padding="0"/>
             <WrapPanel Margin="0,4,0,10">
               <DatePicker x:Name="ExpiryField" SelectedDate="{Binding ExpiryDate}" MinHeight="34" MinWidth="150" Margin="0,0,8,8"
-                          AutomationProperties.Name="{DynamicResource Ui.ThroughDate}">
+                          AutomationProperties.Name="{DynamicResource Ui.ThroughDate}" present:DatePickerPlaceholder.Text="{DynamicResource Ui.SelectDate}">
                 <DatePicker.Style><Style TargetType="DatePicker"><Style.Triggers>
                   <DataTrigger Binding="{Binding NoExpiry}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
                   <DataTrigger Binding="{Binding State.IsMutating}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>

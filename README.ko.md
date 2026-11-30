@@ -3,11 +3,11 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.png">
-  <img src="docs/assets/readme/hero-light.png" width="100%" alt="SNU Watcher: 원하는 강좌를 지켜보고, 자리가 나면 알려 드립니다. 내 관심 강좌 창과 Windows 알림: 잔여석 있음 F32.102 (013), 1석, 39/40.">
+  <img src="docs/assets/readme/hero-light.png" width="100%" alt="SNU Watcher: 원하는 강좌를 지켜보고, 자리가 나면 알려 드립니다. 2026 겨울학기 관심 강좌 다섯 개가 있는 내 관심 강좌 창과, 실제로 자리가 났을 때 받은 Windows 알림: 722.451 (002), 1석, 9/10.">
 </picture>
 </p>
 
-<a href="https://github.com/DuckFard/SNU-watcher/releases/tag/v0.1.0-preview.4"><img src="https://img.shields.io/badge/Download-0.1.0--preview.4-376DC8?style=for-the-badge" alt="0.1.0-preview.4 내려받기"></a>
+<a href="https://github.com/DuckFard/SNU-watcher/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/Download-1.0.0-376DC8?style=for-the-badge" alt="1.0.0 내려받기"></a>
 <img src="https://img.shields.io/badge/Windows_11-x64-4A5568?style=for-the-badge" alt="Windows 11 x64">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4A5568?style=for-the-badge" alt="MIT 라이선스"></a>
 
@@ -20,7 +20,7 @@
 SNU Watcher는 정원이 찬 강좌에 자리가 나기를 기다리는 서울대학교 학생을 위한 Windows 데스크톱 앱입니다. 선택한 강좌의 분반을 확인하다가 잔여석이 생기면 알림을 보내고, 공식 수강신청 사이트로 바로 이동할 수 있게 해 줍니다. 수강신청은 공식 사이트에서 직접 하셔야 합니다.
 
 > [!NOTE]
-> **[0.1.0-preview.4](https://github.com/DuckFard/SNU-watcher/releases/tag/v0.1.0-preview.4)는 서명되지 않은 Windows 11 x64 미리보기 버전입니다.** 강좌 검색, 관심 강좌, 잔여석 알림, 알림 기록, 알림 테스트, Windows 로그인 시 자동 시작, 새 버전 안내를 제공하며, 수강신청 사이트와 비슷한 모습입니다. 알려진 제한 사항은 릴리스 노트를 확인하세요.
+> **[SNU Watcher 1.0.0](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.0.0)은 첫 정식 버전입니다(Windows 11 x64).** 강좌 검색, 관심 강좌, 잔여석 알림, 알림 기록, 알림 테스트, Windows 로그인 시 자동 시작, 새 버전 안내를 제공하며, 수강신청 사이트와 비슷한 모습입니다. 깨끗한 Windows PC에서 실제 서울대 데이터로 확인했습니다. 실제로 자리가 나자 Windows 알림이 떴고, 알림의 버튼으로 공식 수강신청 페이지가 열렸습니다. 설치 프로그램은 코드 서명이 되어 있지 않습니다. 알려진 제한 사항은 릴리스 노트를 확인하세요.
 
 > [!IMPORTANT]
 > **알림은 좌석을 예약하지 않습니다.** 다른 학생이 먼저 신청할 수 있고, 수강 제한도 그대로 적용됩니다. SNU Watcher는 서울대학교와 관련이 없거나 서울대학교의 승인을 받지 않은 독립 프로젝트입니다.
@@ -39,27 +39,27 @@ SNU Watcher는 정원이 찬 강좌에 자리가 나기를 기다리는 서울�
 
 **Windows 11 x64**가 필요합니다. 설치 프로그램에 필요한 실행 환경이 포함되어 있어 다른 프로그램을 설치하지 않아도 됩니다.
 
-1. [0.1.0-preview.4 릴리스](https://github.com/DuckFard/SNU-watcher/releases/tag/v0.1.0-preview.4)에서 `SnuCourseWatcher-0.1.0-preview.4-windows-x64-Setup.exe`와 `SHA256SUMS.txt`를 내려받습니다. 이 저장소의 릴리스 파일만 사용하세요.
+1. [1.0.0 릴리스](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.0.0)에서 `SnuCourseWatcher-1.0.0-windows-x64-Setup.exe`와 `SHA256SUMS.txt`를 내려받습니다. 이 저장소의 릴리스 파일만 사용하세요.
 2. (선택) 내려받은 파일이 게시된 파일과 같은지 PowerShell에서 확인합니다.
 
    ```powershell
-   Get-FileHash '.\SnuCourseWatcher-0.1.0-preview.4-windows-x64-Setup.exe' -Algorithm SHA256
+   Get-FileHash '.\SnuCourseWatcher-1.0.0-windows-x64-Setup.exe' -Algorithm SHA256
    ```
 
-   결과가 `C9347AEDE6F51F6EF386CC875456D87C3505F55ED3A40B8C33FA6CF469B6A103`이면 같은 파일입니다.
+   결과가 `E127CEBE3A8D056D15A64ACF012594382C62E75412A77CDF268F2B5CE82CCF80`이면 같은 파일입니다.
 3. 설치 프로그램을 실행합니다.
 
 ### "Windows의 PC 보호" 창이 뜨는 경우
 
-미리보기 설치 프로그램은 아직 코드 서명이 되어 있지 않아서, Windows SmartScreen이 **"Windows의 PC 보호"** 창과 함께 "알 수 없는 게시자"라고 표시할 수 있습니다. 위의 확인 값이 같다면 **추가 정보**를 누른 뒤 **실행**을 누르면 설치됩니다. 브라우저가 내려받기를 막으면 내려받기 목록에서 **유지**를 선택하세요.
+설치 프로그램은 코드 서명이 되어 있지 않아서, Windows SmartScreen이 **"Windows의 PC 보호"** 창과 함께 "알 수 없는 게시자"라고 표시할 수 있습니다. 위의 확인 값이 같다면 **추가 정보**를 누른 뒤 **실행**을 누르면 설치됩니다. 브라우저가 내려받기를 막으면 내려받기 목록에서 **유지**를 선택하세요.
 
 ### 스마트 앱 컨트롤이 켜져 있는 경우
 
-**스마트 앱 컨트롤**(Windows 보안 > 앱 및 브라우저 컨트롤)이 켜진 PC에서는 Windows가 서명되지 않은 앱을 막고 "실행" 선택지를 주지 않으므로, 지금의 미리보기는 그 PC에서 실행할 수 없습니다.
+**스마트 앱 컨트롤**(Windows 보안 > 앱 및 브라우저 컨트롤)이 켜진 PC에서는 Windows가 서명되지 않은 앱을 막고 "실행" 선택지를 주지 않으므로, SNU Watcher를 그 PC에서 실행할 수 없습니다.
 
 ### 업데이트와 제거
 
-- **업데이트** — SNU Watcher가 하루에 한 번 GitHub에서 새 버전을 확인하고, 새 버전이 있으면 릴리스 페이지로 가는 안내를 보여 줍니다(설정 > 새 버전에서 끌 수 있습니다). 설치는 자동으로 되지 않습니다. [릴리스 페이지](https://github.com/DuckFard/SNU-watcher/releases)에서 새 버전을 내려받아, SNU Watcher를 종료한 뒤 설치하면 됩니다. 관심 강좌, 설정, 알림 기록은 그대로 유지됩니다. 새 버전 안내는 0.1.0-preview.4부터 나오므로, 그 이전 버전을 쓰고 있다면 릴리스 페이지에서 직접 확인하세요.
+- **업데이트** — SNU Watcher가 하루에 한 번 GitHub에서 새 버전을 확인하고, 새 버전이 있으면 릴리스 페이지로 가는 안내를 보여 줍니다(설정 > 새 버전에서 끌 수 있습니다). 설치는 자동으로 되지 않습니다. [릴리스 페이지](https://github.com/DuckFard/SNU-watcher/releases)에서 새 버전을 내려받아, SNU Watcher를 종료한 뒤 설치하면 됩니다. 관심 강좌, 설정, 알림 기록은 그대로 유지됩니다. 새 버전 안내는 0.1.0-preview.4부터 나오므로, 그 이전 미리보기 버전을 쓰고 있다면 릴리스 페이지에서 직접 확인하세요.
 - **제거** — Windows 설정 > 앱 > 설치된 앱에서 SNU Watcher를 제거합니다. 관심 강좌 데이터는 기본적으로 남겨 둡니다([데이터 위치](#개인정보와-데이터)).
 
 ## 사용 방법

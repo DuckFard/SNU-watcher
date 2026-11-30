@@ -249,6 +249,72 @@ public sealed class WatchListEdgeTests
     }
 
     [Fact]
+    public async Task DirectSelectionCompletesWhenAPageReloadReselectsTheSameWatch()
+    {
+        // A new watch's first check finishes while the shell is still opening it; the reload it causes re-requests the
+        // same watch. Opening the new watch must still complete instead of failing as if saved data were unreadable.
+        await using var fixture = new WatchPresentationFixture();
+        var first = fixture.Add(1); var second = fixture.Add(2);
+        await fixture.ViewModel.SelectWatchAsync(first.Subscription.Id);
+        var entered = Barrier<bool>(); var release = Barrier<WatchDetailsSnapshot?>();
+        var reads = 0; var pendingRead = CancellationToken.None;
+        fixture.ReadDetails = async (id, token) =>
+        {
+            if (id != second.Subscription.Id || Interlocked.Increment(ref reads) != 1) return fixture.Find(id);
+            pendingRead = token; entered.TrySetResult(true);
+            return await release.Task;
+        };
+        var selecting = fixture.ViewModel.SelectWatchAsync(second.Subscription.Id);
+        Task<UiCommandOutcome>? reload = null;
+        try
+        {
+            await entered.Task.WaitAsync(Deadline);
+            reload = fixture.ViewModel.ReloadCommand.ExecuteAsync();
+            // The reload's own request for the same watch cancels the pending read: the original request is superseded.
+            await UntilAsync(() => pendingRead.IsCancellationRequested);
+        }
+        finally { release.TrySetResult(second); }
+        await selecting.WaitAsync(Deadline);
+        Assert.Equal(UiCommandOutcome.Completed, await reload!.WaitAsync(Deadline));
+        Assert.Equal(second.Subscription.Id, fixture.ViewModel.State.SelectedId);
+        Assert.Equal(second.Subscription.Label, fixture.ViewModel.State.Details?.Label);
+        Assert.False(fixture.ViewModel.State.SelectionPending);
+        Assert.Null(fixture.ViewModel.State.MessageKey);
+    }
+
+    [Fact]
+    public async Task DirectSelectionIsCanceledWhenTheStudentPicksAnotherWatch()
+    {
+        await using var fixture = new WatchPresentationFixture();
+        var first = fixture.Add(1); var second = fixture.Add(2);
+        await fixture.ViewModel.SelectWatchAsync(first.Subscription.Id);
+        var entered = Barrier<bool>(); var release = Barrier<WatchDetailsSnapshot?>();
+        fixture.ReadDetails = async (id, _) =>
+        {
+            if (id != second.Subscription.Id) return fixture.Find(id);
+            entered.TrySetResult(true); return await release.Task;
+        };
+        var selecting = fixture.ViewModel.SelectWatchAsync(second.Subscription.Id);
+        try
+        {
+            await entered.Task.WaitAsync(Deadline);
+            await fixture.Dispatcher.InvokeAsync(() =>
+                fixture.ViewModel.SelectedRow = fixture.ViewModel.State.Rows.Single(row => row.Id == first.Subscription.Id));
+        }
+        finally { release.TrySetResult(second); }
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => selecting.WaitAsync(Deadline));
+        await UntilAsync(() => !fixture.ViewModel.State.SelectionPending);
+        Assert.Equal(first.Subscription.Id, fixture.ViewModel.State.SelectedId);
+        Assert.Equal(first.Subscription.Label, fixture.ViewModel.State.Details?.Label);
+    }
+
+    private static async Task UntilAsync(Func<bool> condition)
+    {
+        using var deadline = new CancellationTokenSource(Deadline);
+        while (!condition()) await Task.Delay(10, deadline.Token);
+    }
+
+    [Fact]
     public async Task InvalidDependenciesAndEmptyIdentityFailBeforeRead()
     {
         await using var fixture = new WatchPresentationFixture();

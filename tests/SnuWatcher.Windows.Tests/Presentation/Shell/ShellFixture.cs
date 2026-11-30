@@ -71,9 +71,11 @@ internal sealed class ShellPorts : IRuntimeCourseQueries, IRuntimeWatchCommands,
     public Task<WatchPageReadResult> ReadWatchPageAsync(WatchPageCursor? after = null, int pageSize = 25, CancellationToken cancellationToken = default)
     { PageReads++; return PageHandler?.Invoke(cancellationToken) ?? Task.FromResult(EmptyPage()); }
     internal static WatchPageReadResult EmptyPage() => new(WatchPageReadDisposition.Page, 0, new(new(0, 0, DateTimeOffset.UtcNow), [], false, null));
+    internal Func<Guid, CancellationToken, Task<WatchDetailsSnapshot?>>? DetailsHandler { get; set; }
     public Task<WatchDetailsSnapshot?> ReadWatchDetailsAsync(Guid subscriptionId, CancellationToken cancellationToken = default)
     {
         DetailsIds.Add(subscriptionId);
+        if (DetailsHandler is { } handler) return handler(subscriptionId, cancellationToken);
         return Task.FromResult(Created is { } created && created.Id == subscriptionId
             ? new WatchDetailsSnapshot(new(1, 0, DateTimeOffset.UtcNow), created, [SectionSnapshot.Unchecked(Key)]) : null);
     }

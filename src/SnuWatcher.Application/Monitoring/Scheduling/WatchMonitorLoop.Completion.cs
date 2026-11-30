@@ -17,14 +17,17 @@ public sealed partial class WatchMonitorLoop
                 var read = await job.Work.ConfigureAwait(false);
                 if (!job.Cancellation.IsCancellationRequested && _catalogs.TryGetValue(pair.Key, out var entry))
                 {
-                    var failures = read.Status == SourceReadStatus.Complete ? 0 : Math.Min(31, entry.Failures + 1);
+                    var failed = read.Status != SourceReadStatus.Complete;
+                    var network = NeverReachedSource(read);
+                    // A failure that never reached SNU retries at the floor and does not count toward backoff.
+                    var failures = !failed ? 0 : network ? entry.Failures : Math.Min(31, entry.Failures + 1);
                     var parse = read.Problems.Any(problem => problem.Kind is SourceProblemKind.ParseChanged or SourceProblemKind.ResponseTooLarge);
                     var retryAfter = read.Problems.Select(problem => problem.RetryAfter).Max() ?? TimeSpan.Zero;
-                    var due = failures == 0 ? Add(job.Start, _options.CatalogRefreshInterval)
-                        : Later(Add(job.Start, Backoff(failures, parse)), Add(MonotonicNow, retryAfter));
+                    var due = !failed ? Add(job.Start, _options.CatalogRefreshInterval)
+                        : Later(Add(job.Start, network ? StartFloor : Backoff(failures, parse)), Add(MonotonicNow, retryAfter));
                     _catalogs = _catalogs.SetItem(pair.Key, entry with { Due = due, Failures = failures,
                         Data = read.Data ?? entry.Data, LastSuccessfulAtUtc = read.Data is not null ? read.CompletedAtUtc : entry.LastSuccessfulAtUtc,
-                        ReasonCode = failures == 0 ? null : read.Problems[0].DiagnosticCode });
+                        ReasonCode = failed ? read.Problems[0].DiagnosticCode : null });
                 }
             }
             catch (OperationCanceledException) when (job.Cancellation.IsCancellationRequested) { }
@@ -48,8 +51,9 @@ public sealed partial class WatchMonitorLoop
                 committed.AddRange(progress.Committed);
                 if (progress.Outcome is { } outcome && _queries.TryGetValue(pair.Key, out var entry))
                 {
-                    var failures = outcome.Failed ? Math.Min(31, entry.Failures + 1) : 0;
-                    var fence = Later(entry.NotBefore, Add(job.Start, outcome.Failed ? Backoff(failures, outcome.ParseChanged) : StartFloor));
+                    var backoff = outcome.Failed && !outcome.NeverReachedSource;
+                    var failures = !outcome.Failed ? 0 : backoff ? Math.Min(31, entry.Failures + 1) : entry.Failures;
+                    var fence = Later(entry.NotBefore, Add(job.Start, backoff ? Backoff(failures, outcome.ParseChanged) : StartFloor));
                     fence = Later(fence, Add(outcome.ReceivedAt, outcome.RetryAfter ?? TimeSpan.Zero));
                     var next = entry with { Failures = failures, NotBefore = fence };
                     var due = next.Requested ? Later(fence, MonotonicNow) : AutomaticDue(pair.Key, next);

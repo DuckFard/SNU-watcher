@@ -23,6 +23,11 @@ public sealed record SourceProblem
     public SourceProblemKind Kind { get; }
     public string DiagnosticCode { get; }
     public TimeSpan? RetryAfter { get; }
+
+    /// <summary>The request never reached SNU: no name lookup, connection or secure connection to it.</summary>
+    public const string NetworkUnavailableCode = "network_unavailable";
+    /// <summary>True when nothing was sent to SNU, so a retry adds no load on it.</summary>
+    public bool IsNetworkUnreachable => Kind == SourceProblemKind.Unavailable && DiagnosticCode == NetworkUnavailableCode;
 }
 
 /// <summary>

@@ -20,7 +20,8 @@ public sealed partial class WatchMonitorLoop
     private sealed record QueryJob(PlannedWatchQuery Plan, TimeSpan Start, CancellationTokenSource Cancellation,
         TaskCompletionSource<WatchRefreshResult> Completion, ImmutableArray<TaskCompletionSource<WatchRefreshResult>> Waiters,
         Task<CommitProgress>? Work, ImmutableArray<SectionCompletion> Pending, TimeSpan CommitDue);
-    private sealed record AttemptOutcome(bool Failed, bool ParseChanged, TimeSpan? RetryAfter, TimeSpan ReceivedAt);
+    private sealed record AttemptOutcome(bool Failed, bool ParseChanged, TimeSpan? RetryAfter, TimeSpan ReceivedAt,
+        bool NeverReachedSource = false);
     private sealed record CommitProgress(ImmutableArray<SectionCompletion> Pending, ImmutableArray<SectionKey> Committed,
         AttemptOutcome? Outcome = null);
     private sealed class MonitorSourceDeferredException : Exception { }
@@ -44,6 +45,14 @@ public sealed partial class WatchMonitorLoop
         ? TimeSpan.MaxValue : value + delay;
     private static TimeSpan Remaining(TimeSpan due, TimeSpan now) => due > now ? due - now : TimeSpan.Zero;
     private static TimeSpan Later(TimeSpan first, TimeSpan second) => first > second ? first : second;
+    /// <summary>
+    /// A failed read whose every problem is a request that never reached SNU. It put no load on SNU, so it is retried at
+    /// the usual pace instead of backing off: a PC that started before its connection (Start with Windows before Wi-Fi)
+    /// or lost it for a while would otherwise wait up to 15 minutes to check again once it is back online.
+    /// </summary>
+    private static bool NeverReachedSource<T>(SourceRead<T> read) where T : class =>
+        read.Status != SourceReadStatus.Complete && !read.Problems.IsEmpty && read.Problems.All(problem => problem.IsNetworkUnreachable);
+
     private static TimeSpan Backoff(int failures, bool parse) => TimeSpan.FromSeconds(
         Math.Min(900, (parse ? 120 : 30) * Math.Pow(2, Math.Min(10, Math.Max(0, failures - 1)))));
 

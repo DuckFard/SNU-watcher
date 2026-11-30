@@ -1,6 +1,9 @@
 using System.Net;
+using System.Net.Http;
 using System.Text;
+using SnuWatcher.Application.Sources;
 using SnuWatcher.Infrastructure.Snu;
+using SnuWatcher.Infrastructure.Snu.Gateway;
 using Xunit;
 
 namespace SnuWatcher.Integration.Tests;
@@ -279,6 +282,26 @@ public sealed class SnuSourceTests
         Assert.DoesNotContain("private", error.Message);
         using var timeout = new SnuCourseSource(new HttpClient(new ThrowingHandler(new TaskCanceledException())));
         Assert.Equal(SourceFailureKind.Unavailable, (await Assert.ThrowsAsync<SnuSourceException>(() => timeout.GetCatalogAsync(2026))).Kind);
+    }
+
+    [Theory]
+    [InlineData(HttpRequestError.NameResolutionError, true)]
+    [InlineData(HttpRequestError.ConnectionError, true)]
+    [InlineData(HttpRequestError.SecureConnectionError, true)]
+    [InlineData(HttpRequestError.ResponseEnded, false)]
+    [InlineData(HttpRequestError.Unknown, false)]
+    public async Task OnlyARequestThatNeverReachedSnuIsReportedAsNetworkUnavailable(HttpRequestError cause, bool unreachable)
+    {
+        using var source = new SnuCourseSource(new HttpClient(new ThrowingHandler(new HttpRequestException(cause, "private transport detail"))));
+        var error = await Assert.ThrowsAsync<SnuSourceException>(() => source.GetCatalogAsync(2026));
+        Assert.Equal(SourceFailureKind.Unavailable, error.Kind);
+        Assert.Equal(unreachable, error.NeverReachedSource);
+        var problem = SourceFailureMapper.Map(error);
+        Assert.Equal(SourceProblemKind.Unavailable, problem.Kind);
+        Assert.Equal(unreachable ? SourceProblem.NetworkUnavailableCode : "source_unavailable", problem.DiagnosticCode);
+        Assert.Equal(unreachable, problem.IsNetworkUnreachable);
+        using var timeout = new SnuCourseSource(new HttpClient(new ThrowingHandler(new TaskCanceledException())));
+        Assert.False((await Assert.ThrowsAsync<SnuSourceException>(() => timeout.GetCatalogAsync(2026))).NeverReachedSource);
     }
 
     [Fact]

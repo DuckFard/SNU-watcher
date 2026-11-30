@@ -38,11 +38,18 @@ internal sealed class StoredPolicyFixture : IAsyncDisposable
             return send is null ? Json() : await send(request, token);
         })), Probe, new(TimeSpan.Zero), Clock, afterScopeReleased);
 
+    /// <summary>
+    /// A real-time ceiling that only stops a hung test; every wait here completes from the fake clock or a barrier.
+    /// It was 5 s, which a cold CI runner with coverage instrumentation exceeded once (a TimeoutException in place of
+    /// the cancellation the test expected).
+    /// </summary>
+    public static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(30);
+
     public async Task<T> AfterStartupAsync<T>(Task<T> operation)
     {
         await Clock.NextTimerAsync(TimeSpan.FromSeconds(2));
         Clock.Advance(TimeSpan.FromSeconds(2));
-        return await operation.WaitAsync(TimeSpan.FromSeconds(5));
+        return await operation.WaitAsync(HangGuard);
     }
 
     public static HttpResponseMessage Json() => new(HttpStatusCode.OK)

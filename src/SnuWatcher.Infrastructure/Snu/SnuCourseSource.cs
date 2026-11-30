@@ -251,7 +251,15 @@ public sealed partial class SnuCourseSource : IDisposable, IAsyncDisposable
             return new(data, receivedAtUtc);
         }
         catch (Exception error) when (error is HttpRequestException || error is IOException && error is not SourcePolicyBlockedException)
-        { facts.NetworkFailure(); throw new SnuSourceException(SourceFailureKind.Unavailable, "The public SNU data source could not be reached."); }
+        {
+            facts.NetworkFailure();
+            throw new SnuSourceException(SourceFailureKind.Unavailable, "The public SNU data source could not be reached.")
+            {
+                // Only failures before any HTTP request was sent; a dropped response may already have reached SNU.
+                NeverReachedSource = error is HttpRequestException { HttpRequestError:
+                    HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError or HttpRequestError.SecureConnectionError },
+            };
+        }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         { facts.Timeout(); throw new SnuSourceException(SourceFailureKind.Unavailable, "The public SNU request timed out."); }
     }

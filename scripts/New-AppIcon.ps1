@@ -119,6 +119,12 @@ try {
 finally { $file.Dispose() }
 Write-Host "Wrote $OutputPath ($($frames.Count) frames: $($sizes -join ', '))"
 
+# Windows notifications take their header icon from a separate image file, so the 256 px frame is also written
+# beside the icon as a PNG (the same bytes as the frame inside the .ico).
+$pngPath = [IO.Path]::ChangeExtension($OutputPath, '.png')
+[IO.File]::WriteAllBytes($pngPath, [byte[]]($frames | Where-Object { $_.Size -ge 256 } | Select-Object -First 1).Bytes)
+Write-Host "Wrote $pngPath"
+
 if ($PreviewPath) {
     # A review sheet: every frame at 1:1 and 4x (nearest neighbour) on light and dark backgrounds.
     $icons = foreach ($size in $sizes) { New-IconBitmap $size }

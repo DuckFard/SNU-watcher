@@ -25,7 +25,8 @@ public sealed partial class WatchMonitorLoop
         var parse = facts.Any(fact => fact.Outcome == CheckOutcome.ParseChanged)
             || read.Problems.Any(problem => problem.Kind is SourceProblemKind.ParseChanged or SourceProblemKind.ResponseTooLarge);
         var outcome = new AttemptOutcome(read.Status != SourceReadStatus.Complete || parse, parse,
-            read.Problems.Where(problem => problem.RetryAfter is not null).Select(problem => problem.RetryAfter).Max(), receivedAt);
+            read.Problems.Where(problem => problem.RetryAfter is not null).Select(problem => problem.RetryAfter).Max(), receivedAt,
+            !parse && NeverReachedSource(read));
         var progress = await CommitAsync(facts, cancellationToken).ConfigureAwait(false);
         return progress with { Outcome = outcome };
     }

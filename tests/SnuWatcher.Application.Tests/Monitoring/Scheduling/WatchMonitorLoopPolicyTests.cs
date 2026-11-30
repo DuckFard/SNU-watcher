@@ -161,6 +161,84 @@ public sealed class WatchMonitorLoopPolicyTests
     }
 
     [Fact]
+    public async Task ACatalogThatNeverReachedSnuRetriesAtTheFloorSoWatchesStartSoonAfterTheConnectionReturns()
+    {
+        // Start with Windows can run before Wi-Fi connects. Requests that never reached SNU put no load on it, so the
+        // catalog keeps retrying every 30 s instead of backing off to 15 minutes, and watches start once one succeeds.
+        var clock = new SplitMonitorClock();
+        var store = new FakeMonitorStore([Watch([Key()])]);
+        var count = 0;
+        await using var session = new Session(store, clock, configure: source => source.CatalogHandler = (query, _) =>
+            Task.FromResult(Interlocked.Increment(ref count) <= 6 ? NetworkFailure<CourseCatalogData>(clock) : Catalog(query, clock.GetUtcNow())));
+        for (var call = 1; call <= 6; call++)
+        {
+            await EventuallyAsync(() => session.Source.CatalogCalls.Length == call
+                && session.Loop.Snapshot.Catalogs.Single().ReasonCode == SourceProblem.NetworkUnavailableCode);
+            Assert.Empty(session.Source.SearchCalls);
+            clock.Advance(TimeSpan.FromSeconds(29));
+            await Task.Delay(20);
+            Assert.Equal(call, session.Source.CatalogCalls.Length);
+            clock.Advance(TimeSpan.FromSeconds(1));
+        }
+        await EventuallyAsync(() => session.Source.CatalogCalls.Length == 7);
+        await EventuallyAsync(() => session.Source.SearchCalls.Length == 1);
+        await EventuallyAsync(() => session.Loop.Snapshot.Catalogs.Single().ReasonCode is null);
+    }
+
+    [Fact]
+    public async Task ASourceFailureThatReachedSnuStillBacksOffEvenAfterNetworkFailures()
+    {
+        var clock = new SplitMonitorClock();
+        var store = new FakeMonitorStore([Watch([Key()])]);
+        var count = 0;
+        await using var session = new Session(store, clock, configure: source => source.CatalogHandler = (query, _) =>
+            Task.FromResult(Interlocked.Increment(ref count) switch
+            {
+                <= 3 => NetworkFailure<CourseCatalogData>(clock),
+                <= 5 => Failure<CourseCatalogData>(SourceProblemKind.Unavailable, clock),
+                _ => Catalog(query, clock.GetUtcNow()),
+            }));
+        for (var call = 1; call <= 3; call++)
+        {
+            await EventuallyAsync(() => session.Source.CatalogCalls.Length == call);
+            clock.Advance(TimeSpan.FromSeconds(30));
+        }
+        // The first failure that reached SNU starts the usual backoff at 30 s; the network failures did not count.
+        await EventuallyAsync(() => session.Source.CatalogCalls.Length == 4);
+        await EventuallyAsync(() => session.Loop.Snapshot.Catalogs.Single().ReasonCode == "source_failure");
+        clock.Advance(TimeSpan.FromSeconds(30));
+        await EventuallyAsync(() => session.Source.CatalogCalls.Length == 5);
+        await EventuallyAsync(() => session.Loop.Snapshot.Catalogs.Single().ReasonCode == "source_failure"
+            && !session.Loop.Snapshot.Catalogs.Single().LastSuccessfulAtUtc.HasValue);
+        clock.Advance(TimeSpan.FromSeconds(59));
+        await Task.Delay(20);
+        Assert.Equal(5, session.Source.CatalogCalls.Length);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await EventuallyAsync(() => session.Source.CatalogCalls.Length == 6);
+    }
+
+    [Fact]
+    public async Task AWatchCheckThatNeverReachedSnuKeepsTheNormalIntervalInsteadOfBackingOff()
+    {
+        var clock = new SplitMonitorClock();
+        var store = new FakeMonitorStore([Watch([Key()])]);
+        var count = 0;
+        await using var session = new Session(store, clock, configure: source => source.SearchHandler = (query, _) =>
+            Task.FromResult(Interlocked.Increment(ref count) <= 5 ? NetworkFailure<CourseSearchData>(clock) : Rows(query, [Key()], clock.GetUtcNow())));
+        for (var call = 1; call <= 5; call++)
+        {
+            await EventuallyAsync(() => session.Source.SearchCalls.Length == call
+                && session.Loop.Snapshot.Queries.Single().State == WatchMonitorWorkState.Waiting);
+            clock.Advance(TimeSpan.FromSeconds(59));
+            await Task.Delay(20);
+            Assert.Equal(call, session.Source.SearchCalls.Length);
+            clock.Advance(TimeSpan.FromSeconds(1));
+        }
+        await EventuallyAsync(() => session.Source.SearchCalls.Length == 6);
+        await EventuallyAsync(() => store.CommitCommands.Length >= 1);
+    }
+
+    [Fact]
     public async Task MetadataCacheReceiptIsNeverRestampedAndInactiveYearsStopRefreshing()
     {
         var clock = new SplitMonitorClock();
@@ -276,6 +354,8 @@ public sealed class WatchMonitorLoopPolicyTests
 
     private static SourceRead<T> Failure<T>(SourceProblemKind kind, TimeProvider clock, TimeSpan? retryAfter = null) where T : class =>
         new(SourceReadStatus.Failed, null, [new SourceProblem(kind, "source_failure", retryAfter)], clock.GetUtcNow());
+    private static SourceRead<T> NetworkFailure<T>(TimeProvider clock) where T : class =>
+        new(SourceReadStatus.Failed, null, [new SourceProblem(SourceProblemKind.Unavailable, SourceProblem.NetworkUnavailableCode)], clock.GetUtcNow());
     private static SourceRead<CourseCatalogData> Catalog(CatalogQuery query, DateTimeOffset at) =>
         new(SourceReadStatus.Complete, new(query, [new CatalogTerm(query.Year, "21", "Reported", null)], []), [], at);
     private static TaskCompletionSource<SourceRead<CourseSearchData>> NewRead() => new(TaskCreationOptions.RunContinuationsAsynchronously);

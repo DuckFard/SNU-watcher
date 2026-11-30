@@ -56,4 +56,4 @@ Write-ReleaseJson (Join-Path $releasePath 'BUILD-PROVENANCE.json') $provenance
 $lines = @(Get-ReleaseInventory $releasePath | Sort-Object path | ForEach-Object { $_.sha256 + '  ' + $_.path })
 [IO.File]::WriteAllText((Join-Path $releasePath 'SHA256SUMS.txt'), ($lines -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
 Assert-ReleaseAssetSet $releasePath $config $source.revision
-Write-Output "Unsigned preview release assets: $releasePath"
+Write-Output "Unsigned release assets: $releasePath"

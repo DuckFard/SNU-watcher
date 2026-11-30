@@ -37,7 +37,7 @@ public sealed class SnuStoredPolicyConcurrencyTests
         var first = source.GetCatalogAsync(2026);
         await fixture.Clock.NextTimerAsync(TimeSpan.FromSeconds(2));
         fixture.Clock.Advance(TimeSpan.FromSeconds(2));
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await entered.Task.WaitAsync(StoredPolicyFixture.HangGuard);
         var original = Assert.Single(fixture.Probe.Commands);
         var next = source.GetCatalogAsync(2026);
         var shutdown = source.DisposeAsync().AsTask();
@@ -53,8 +53,8 @@ public sealed class SnuStoredPolicyConcurrencyTests
             Assert.Equal(original.ReceivedAtUtc, original.CompletedAtUtc);
         }
         finally { release.TrySetResult(); }
-        await first.WaitAsync(TimeSpan.FromSeconds(5));
-        await shutdown.WaitAsync(TimeSpan.FromSeconds(5));
+        await first.WaitAsync(StoredPolicyFixture.HangGuard);
+        await shutdown.WaitAsync(StoredPolicyFixture.HangGuard);
         var stored = await fixture.Store.ReadSourcePolicyAsync(SourcePolicyIds.SnuSugang);
         Assert.Equal(original.CompletedAtUtc, stored.Progress.LastSuccessfulAtUtc);
     }
@@ -74,7 +74,7 @@ public sealed class SnuStoredPolicyConcurrencyTests
         var first = source.GetCatalogAsync(2026);
         await fixture.Clock.NextTimerAsync(TimeSpan.FromSeconds(2));
         fixture.Clock.Advance(TimeSpan.FromSeconds(2));
-        await releasedScope.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await releasedScope.Task.WaitAsync(StoredPolicyFixture.HangGuard);
         try
         {
             var policy = await fixture.Store.ReadSourcePolicyAsync(SourcePolicyIds.SnuSugang);
@@ -98,14 +98,14 @@ public sealed class SnuStoredPolicyConcurrencyTests
         fixture.Probe.HoldResume = async () => { entered.TrySetResult(); await release.Task; };
         var policy = await fixture.Store.ReadSourcePolicyAsync(SourcePolicyIds.SnuSugang);
         var resume = source.ResumeSourceAccessAsync(policy.Revision);
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await entered.Task.WaitAsync(StoredPolicyFixture.HangGuard);
         var queuedControl = source.RecoverSourcePolicyAsync();
         var shutdown = source.DisposeAsync().AsTask();
         try { Assert.False(shutdown.IsCompleted); }
         finally { release.TrySetResult(); }
-        Assert.True((await resume.WaitAsync(TimeSpan.FromSeconds(5))).Applied);
+        Assert.True((await resume.WaitAsync(StoredPolicyFixture.HangGuard)).Applied);
         await Assert.ThrowsAsync<ObjectDisposedException>(() => queuedControl);
-        await shutdown.WaitAsync(TimeSpan.FromSeconds(5));
+        await shutdown.WaitAsync(StoredPolicyFixture.HangGuard);
         Assert.Equal(1, fixture.Probe.ReadCalls);
     }
 
@@ -121,12 +121,12 @@ public sealed class SnuStoredPolicyConcurrencyTests
         var release = StoredPolicyFixture.Barrier();
         fixture.Probe.HoldRecord = async () => { entered.TrySetResult(); await release.Task; };
         var recovery = source.RecoverSourcePolicyAsync();
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await entered.Task.WaitAsync(StoredPolicyFixture.HangGuard);
         var shutdown = source.DisposeAsync().AsTask();
         try { Assert.False(shutdown.IsCompleted); Assert.Equal(1, fixture.HttpCalls); }
         finally { release.TrySetResult(); }
-        await recovery.WaitAsync(TimeSpan.FromSeconds(5));
-        await shutdown.WaitAsync(TimeSpan.FromSeconds(5));
+        await recovery.WaitAsync(StoredPolicyFixture.HangGuard);
+        await shutdown.WaitAsync(StoredPolicyFixture.HangGuard);
         Assert.Equal(2, fixture.Probe.Commands.Count);
         Assert.All(fixture.Probe.RecordTokensCancelable, cancelable => Assert.False(cancelable));
     }
