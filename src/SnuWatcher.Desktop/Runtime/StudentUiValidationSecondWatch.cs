@@ -51,6 +51,8 @@ internal static partial class StudentUiValidation
 
         await SelectWatchRowAsync(window, graph, firstId, ct);
         await SelectWatchRowAsync(window, graph, second.Id, ct);
+        // In the compact layout, Remove is on the details pane.
+        await ShowCompactPaneAsync(window, "DetailsNavigation", required: false);
         await InvokeCommandAsync(window, graph.Watches.RemoveCommand, ct);
         await EventuallyAsync(() => graph.Watches.State.Rows.Length == 1 && !graph.Watches.State.IsMutating, ct);
         await SelectWatchRowAsync(window, graph, firstId, ct);
@@ -71,6 +73,8 @@ internal static partial class StudentUiValidation
     /// <summary>Selects a watch the way a click does: through the list's own selection, never the view model.</summary>
     private static async Task SelectWatchRowAsync(StudentWindow window, StudentDesktopSession graph, Guid id, CancellationToken ct)
     {
+        // The compact layout (for example a laptop at 200%) shows one pane; opening a watch shows its details.
+        await ShowCompactPaneAsync(window, "ListNavigation", required: false);
         var grid = Named<DataGrid>(window, "WatchRows");
         var row = graph.Watches.State.Rows.SingleOrDefault(candidate => candidate.Id == id)
             ?? throw new InvalidOperationException("ui_watch_row_missing");
@@ -86,6 +90,7 @@ internal static partial class StudentUiValidation
 
     private static async Task SetResultTickAsync(StudentWindow window, StudentDesktopSession graph, SectionKey key, bool ticked)
     {
+        await ShowSearchPaneAsync(window, details: false);
         var results = Named<DataGrid>(window, "ResultsGrid");
         var item = graph.Search.Model.State.Rows.Single(row => row.Row.Key == key);
         results.ScrollIntoView(item); results.UpdateLayout();
