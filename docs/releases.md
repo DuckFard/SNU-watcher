@@ -1,10 +1,10 @@
-# Unsigned Windows preview releases
+# Unsigned Windows releases
 
-The owner authorized an **unsigned preview after all functional gates pass**. The first target is `0.1.0-preview.1`, tag `v0.1.0-preview.1`, with Windows numeric installer version `0.1.0.0`. The second, `0.1.0-preview.2` (tag `v0.1.0-preview.2`, numeric version `0.1.0.1`), the third, `0.1.0-preview.3` (tag `v0.1.0-preview.3`, numeric version `0.1.0.2`), and the fourth, `0.1.0-preview.4` (tag `v0.1.0-preview.4`, numeric version `0.1.0.3`), follow the same procedure with their own version in each asset name, tag and title. This document is a procedure, not evidence that a release has passed or been published. Read the current [progress](PROGRESS.md) and candidate-specific native acceptance before publishing.
+The owner authorized **unsigned releases after all functional gates pass**. Four previews were published as prereleases: `0.1.0-preview.1` to `0.1.0-preview.4` (tags `v0.1.0-preview.1` to `v0.1.0-preview.4`, Windows numeric versions `0.1.0.0` to `0.1.0.3`). **1.0.0** (tag `v1.0.0`, numeric version `1.0.0.0`) is the first full release and is marked Latest. Later releases follow the same procedure with their own version in each asset name, tag and title. This document is a procedure, not evidence that a release has passed or been published. Read the current [progress](PROGRESS.md) and candidate-specific native acceptance before publishing.
 
 Original project code remains MIT licensed. Microsoft Windows App SDK, Windows SDK, WebView2, .NET, SQLite and other components retain their own applicable terms. The installer presents `DISTRIBUTION-LICENSES.txt`, containing the original project license and exact collected upstream terms/notices. Installed `licenses/` preserves the individual files. This collection is not a new project EULA and does not relabel third-party code as MIT.
 
-This preview has no Authenticode publisher signature. Windows may show an unknown-publisher or reputation warning. SHA-256 checksums detect changed downloads; they do not establish publisher identity. Do not disable Windows security features. A future signing decision is separate from the authorized preview; it must not be silently described as already signed.
+Releases have no Authenticode publisher signature. Windows may show an unknown-publisher or reputation warning. SHA-256 checksums detect changed downloads; they do not establish publisher identity. Do not disable Windows security features. A future signing decision is separate from these releases; an unsigned release must not be described as signed.
 
 ## Build identity and package contents
 
@@ -20,7 +20,7 @@ The mandatory public asset set is exactly:
 
 | Asset | Purpose |
 | --- | --- |
-| `SnuCourseWatcher-0.1.0-preview.1-windows-x64-Setup.exe` | Self-contained per-user Windows 11 x64 installer |
+| `SnuCourseWatcher-<version>-windows-x64-Setup.exe` | Self-contained per-user Windows 11 x64 installer |
 | `SHA256SUMS.txt` | Lowercase SHA-256 for every other asset |
 | `THIRD-PARTY-NOTICES.txt` | The full distribution license/notice text shown by the installer |
 | `sbom.cdx.json` | CycloneDX 1.6 dependency inventory |
@@ -61,18 +61,18 @@ Do not edit the staged assets or reuse their directory for a replacement. Correc
 
 Only the owner-controlled release step follows after all gates pass. The GitHub connector currently lacks release-write tools, so use the already authenticated GitHub CLI. Do not print a token or change credentials. Prepare reviewed `release-notes.md` in an ignored local work directory, including:
 
-- Unsigned preview status, Windows 11 x64 support and the exact accepted source commit/installer SHA-256.
-- Verified functionality, remaining preview limitations and the test evidence links.
+- Unsigned status, Windows 11 x64 support and the exact accepted source commit/installer SHA-256.
+- Verified functionality, remaining limitations and the test evidence links.
 - Manual registration, monitoring policy, and the fact that alerts do not reserve a seat.
 - Checksum verification, component terms, manual upgrade and rollback instructions.
 
 Tag the already accepted, pushed source revision; verify its remote tag resolves to that exact commit before creating a release. Do not move/reuse an existing release tag. The following draft commands are for the final authorized release operation, not routine CI:
 
 ```powershell
-$tag = 'v0.1.0-preview.1'
+$tag = 'v1.0.0'
 $repo = 'DuckFard/SNU-watcher'
 # $sourceRevision is the full approved commit, not an unreviewed current branch.
-git tag -a $tag $sourceRevision -m 'SNU Watcher 0.1.0-preview.1 unsigned preview'
+git tag -a $tag $sourceRevision -m 'SNU Watcher 1.0.0 unsigned release'
 if ($LASTEXITCODE -ne 0) { throw 'Tag creation failed.' }
 git push origin $tag
 if ($LASTEXITCODE -ne 0) { throw 'Tag push failed.' }
@@ -80,7 +80,8 @@ gh api "repos/$repo/git/ref/tags/$tag"
 if ($LASTEXITCODE -ne 0) { throw 'Remote tag lookup failed.' }
 # For an annotated tag, inspect its returned tag object and confirm the peeled
 # commit is $sourceRevision before continuing.
-gh release create $tag --repo $repo --verify-tag --draft --prerelease --latest=false --title 'SNU Watcher 0.1.0-preview.1' --notes-file 'C:\absolute\path\to\release-notes.md'
+# A full release is marked Latest; a preview uses --prerelease --latest=false instead of --latest.
+gh release create $tag --repo $repo --verify-tag --draft --latest --title 'SNU Watcher 1.0.0' --notes-file 'C:\absolute\path\to\release-notes.md'
 if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed.' }
 $assets = @(Get-ChildItem -LiteralPath $assetPath -File | Sort-Object Name | Select-Object -ExpandProperty FullName)
 gh release upload $tag @assets --repo $repo
@@ -96,7 +97,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Release download failed.' }
 ./scripts/Confirm-ReleaseAssets.ps1 -AssetPath $downloadPath -ExpectedSourceRevision $sourceRevision
 # Compare the downloaded installer SHA-256 to the independently recorded native
 # acceptance SHA-256 before publishing the reviewed draft.
-gh release edit $tag --repo $repo --draft=false --prerelease --latest=false
+gh release edit $tag --repo $repo --draft=false --latest
 if ($LASTEXITCODE -ne 0) { throw 'Release publication failed.' }
 ```
 
@@ -106,9 +107,9 @@ GitHub build attestations are free for public repositories, but optional here. T
 
 ## Manual upgrade and rollback
 
-Download a newer qualified installer from this repository's Releases page, verify its checksums/source identity, quit SNU Watcher, and install in the same per-user location. From preview.4 the app announces a newer release once a day and opens its page on request, but it never downloads or installs anything itself. Preserve the previous known-good installer and its acceptance evidence. A repair must use the exact supported installer and preserve user data.
+Download a newer qualified installer from this repository's Releases page, verify its checksums/source identity, quit SNU Watcher, and install in the same per-user location. From 0.1.0-preview.4 the app announces a newer release once a day and opens its page on request, but it never downloads or installs anything itself. Preserve the previous known-good installer and its acceptance evidence. A repair must use the exact supported installer and preserve user data.
 
-If a preview is faulty, mark the release clearly as withdrawn and link the known-good release. Stop advertising the faulty download; do not rewrite its tag, checksum or binary. If removal is necessary, make that explicit in release notes and retain internal acceptance evidence. A replacement gets a new version/tag.
+If a release is faulty, mark it clearly as withdrawn and link the known-good release. Stop advertising the faulty download; do not rewrite its tag, checksum or binary. If removal is necessary, make that explicit in release notes and retain internal acceptance evidence. A replacement gets a new version/tag.
 
 Quit the app before any local data backup/restore. Follow the [migration and data compatibility guidance](migration.md); do not open a database with an older app unless its schema compatibility is verified. A raw local backup may contain private watch data and must stay on the student's device. Diagnostic export is not a database backup. Reinstalling an older program does not automatically roll back database migrations. If no safe earlier app/data pair exists, stop watching with the faulty app and use official SNU registration while the fix is qualified.
 
