@@ -64,7 +64,7 @@ Only the owner-controlled release step follows after all gates pass. The GitHub 
 - Unsigned status, Windows 11 x64 support and the exact accepted source commit/installer SHA-256.
 - Verified functionality, remaining limitations and the test evidence links.
 - Manual registration, monitoring policy, and the fact that alerts do not reserve a seat.
-- Checksum verification, component terms, manual upgrade and rollback instructions.
+- Download and installation guidance, component terms, manual upgrade and rollback instructions.
 
 Tag the already accepted, pushed source revision; verify its remote tag resolves to that exact commit before creating a release. Do not move/reuse an existing release tag. The following draft commands are for the final authorized release operation, not routine CI:
 
@@ -107,7 +107,7 @@ GitHub build attestations are free for public repositories, but optional here. T
 
 ## Manual upgrade and rollback
 
-Download a newer qualified installer from this repository's Releases page, verify its checksums/source identity, quit SNU Watcher, and install in the same per-user location. From 0.1.0-preview.4 the app announces a newer release once a day and opens its page on request, but it never downloads or installs anything itself. Preserve the previous known-good installer and its acceptance evidence. A repair must use the exact supported installer and preserve user data.
+Download a newer qualified installer from this repository's Releases page, quit SNU Watcher, and install in the same per-user location. From 0.1.0-preview.4 the app announces a newer release once a day and opens its page on request, but it never downloads or installs anything itself. Preserve the previous known-good installer and its acceptance evidence. A repair must use the exact supported installer and preserve user data.
 
 If a release is faulty, mark it clearly as withdrawn and link the known-good release. Stop advertising the faulty download; do not rewrite its tag, checksum or binary. If removal is necessary, make that explicit in release notes and retain internal acceptance evidence. A replacement gets a new version/tag.
 

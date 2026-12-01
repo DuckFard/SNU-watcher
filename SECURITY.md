@@ -1,6 +1,6 @@
 # Security policy
 
-Releases are unsigned Windows 11 x64 installers; they carry no Authenticode publisher signature. Obtain it only from the project's [GitHub Releases](https://github.com/DuckFard/SNU-watcher/releases), compare the downloaded installer with the published SHA-256 checksum, and read the release's limitations. Checksums establish byte identity with those published assets; they do not establish Authenticode identity or guarantee safety.
+Releases are unsigned Windows 11 x64 installers; they carry no Authenticode publisher signature. Obtain installers only from the project's [GitHub Releases](https://github.com/DuckFard/SNU-watcher/releases) and read the release's limitations. [Optional download verification](docs/code-signing-policy.md#optional-download-verification) is available separately from the installation steps.
 
 SNU Watcher does not accept SNU credentials or automate registration. The official registration and Genie destinations are fixed HTTPS links. Do not supply credentials, registration tokens, authenticated cookies or arbitrary URLs through issues or diagnostics.
 

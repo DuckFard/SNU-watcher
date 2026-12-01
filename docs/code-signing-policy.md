@@ -4,9 +4,18 @@
 
 ## What this means when you download
 
-- Windows SmartScreen may warn that the installer comes from an unknown publisher. Before running it, compare its SHA-256 with `SHA256SUMS.txt` from the same release, as described in the [README](../README.md#download), and download only from this repository's [releases](https://github.com/DuckFard/SNU-watcher/releases).
-- A checksum confirms the file matches what was published; it does not prove who published it.
+- Windows SmartScreen may warn that the installer comes from an unknown publisher. Download only from this repository's [releases](https://github.com/DuckFard/SNU-watcher/releases).
 - On a PC with Smart App Control turned on (Windows Security > App & browser control), Windows blocks unsigned apps and offers no "Run anyway", so SNU Watcher cannot start there.
+
+## Optional download verification
+
+Each release includes `SHA256SUMS.txt` for anyone who wants to confirm that a download matches the published asset. This check is optional and is not part of the installation steps. For example, calculate the installer's SHA-256 in PowerShell:
+
+```powershell
+Get-FileHash '.\SnuCourseWatcher-1.0.0-windows-x64-Setup.exe' -Algorithm SHA256
+```
+
+Compare the result with the installer's entry in `SHA256SUMS.txt` from the same release. A checksum confirms the file matches what was published; it does not prove who published it or guarantee safety.
 
 ## Checking a file
 

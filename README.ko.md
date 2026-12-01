@@ -39,19 +39,12 @@ SNU Watcher는 정원이 찬 강좌에 자리가 나기를 기다리는 서울�
 
 **Windows 11 x64**가 필요합니다. 설치 프로그램에 필요한 실행 환경이 포함되어 있어 다른 프로그램을 설치하지 않아도 됩니다.
 
-1. [1.0.0 릴리스](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.0.0)에서 `SnuCourseWatcher-1.0.0-windows-x64-Setup.exe`와 `SHA256SUMS.txt`를 내려받습니다. 이 저장소의 릴리스 파일만 사용하세요.
-2. (선택) 내려받은 파일이 게시된 파일과 같은지 PowerShell에서 확인합니다.
-
-   ```powershell
-   Get-FileHash '.\SnuCourseWatcher-1.0.0-windows-x64-Setup.exe' -Algorithm SHA256
-   ```
-
-   결과가 `E127CEBE3A8D056D15A64ACF012594382C62E75412A77CDF268F2B5CE82CCF80`이면 같은 파일입니다.
-3. 설치 프로그램을 실행합니다.
+1. [1.0.0 릴리스](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.0.0)에서 `SnuCourseWatcher-1.0.0-windows-x64-Setup.exe`를 내려받습니다. 이 저장소의 릴리스 파일만 사용하세요.
+2. 설치 프로그램을 실행한 뒤 SNU Watcher를 엽니다.
 
 ### "Windows의 PC 보호" 창이 뜨는 경우
 
-설치 프로그램은 코드 서명이 되어 있지 않아서, Windows SmartScreen이 **"Windows의 PC 보호"** 창과 함께 "알 수 없는 게시자"라고 표시할 수 있습니다. 위의 확인 값이 같다면 **추가 정보**를 누른 뒤 **실행**을 누르면 설치됩니다. 브라우저가 내려받기를 막으면 내려받기 목록에서 **유지**를 선택하세요.
+설치 프로그램은 코드 서명이 되어 있지 않아서, Windows SmartScreen이 **"Windows의 PC 보호"** 창과 함께 "알 수 없는 게시자"라고 표시할 수 있습니다. 설치 파일은 이 저장소의 [공식 릴리스](https://github.com/DuckFard/SNU-watcher/releases)에서만 내려받으세요.
 
 ### 스마트 앱 컨트롤이 켜져 있는 경우
 
