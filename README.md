@@ -116,21 +116,14 @@ SNU Watcher is an independent project and is not affiliated with or endorsed by 
 
 SNU Watcher targets **Windows 11 x64**. The installer includes its runtimes, so no development tools are needed.
 
-1. Download `SnuCourseWatcher-1.0.0-windows-x64-Setup.exe` and `SHA256SUMS.txt` from the [1.0.0 release](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.0.0).
-2. Before running it, check that its SHA-256 matches `SHA256SUMS.txt`:
-
-   ```powershell
-   Get-FileHash '.\SnuCourseWatcher-1.0.0-windows-x64-Setup.exe' -Algorithm SHA256
-   ```
-
-   The expected value is `E127CEBE3A8D056D15A64ACF012594382C62E75412A77CDF268F2B5CE82CCF80`.
-3. Run the installer.
+1. Download `SnuCourseWatcher-1.0.0-windows-x64-Setup.exe` from the [1.0.0 release](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.0.0).
+2. Run the installer and launch SNU Watcher.
 
 **Upgrading from a preview?** Quit SNU Watcher and run the new installer. It installs to the same per-user folder and keeps your watches, settings and alert history. Versions from 0.1.0-preview.4 tell you when a newer one is out; earlier previews do not, so check the Releases page if you are on one.
 
 **Start with Windows** is off until you turn it on in Settings. When it is on, SNU Watcher starts in the tray after you sign in, so your watches keep running after a restart.
 
-The installer is **not code-signed**, so Windows may show publisher or reputation warnings. Use only this repository's release assets. A checksum confirms the download matches the published file; it does not prove who published it. Dependency notices, a scoped SBOM and build metadata accompany the installer. See the [code signing policy](docs/code-signing-policy.md).
+The installer is **not code-signed**, so Windows may show publisher or reputation warnings. Use only this repository's release assets. Dependency notices, a scoped SBOM and build metadata accompany the installer. See the [code signing policy](docs/code-signing-policy.md).
 
 **Smart App Control:** on a PC where it is turned on (Windows Security > App & browser control), Windows blocks unsigned apps and offers no "Run anyway", so SNU Watcher cannot start there.
 
@@ -165,7 +158,7 @@ See [native validation](docs/native-validation.md) for instructions to build the
 - [Testing](docs/testing.md) — automated checks and coverage requirements.
 - [Privacy](docs/privacy.md) and [security policy](SECURITY.md) — local data, diagnostic sharing and vulnerability reporting.
 - [Releases](docs/releases.md) — unsigned packaging, verification, manual upgrade and recovery limits.
-- [Code signing policy](docs/code-signing-policy.md) — why releases are unsigned and how to check a download.
+- [Code signing policy](docs/code-signing-policy.md) — unsigned releases and Windows download warnings.
 
 ## License
 
