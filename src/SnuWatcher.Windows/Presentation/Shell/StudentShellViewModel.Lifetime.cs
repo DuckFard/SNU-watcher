@@ -74,6 +74,9 @@ public sealed partial class StudentShellViewModel
             Settings.PreferencesChanged -= PreferencesAccepted;
             Search.WatchSelection.WatchCreated -= WatchCreated;
             Search.Model.PropertyChanged -= SearchSelectionChanged;
+            Search.Model.PropertyChanged -= TermRecoveryChanged;
+            Search.LoadCurrentTermCommand.PropertyChanged -= TermRecoveryChanged;
+            Search.SearchCommand.PropertyChanged -= TermRecoveryChanged;
             Model.PropertyChanged -= ModelChanged;
         }).ConfigureAwait(false);
         var cancellation = routeStop.CancelAsync();

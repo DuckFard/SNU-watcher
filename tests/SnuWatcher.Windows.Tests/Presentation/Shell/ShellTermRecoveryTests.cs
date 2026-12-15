@@ -61,8 +61,38 @@ public sealed class ShellTermRecoveryTests
         Assert.Equal(2, fixture.Ports.HttpCalls);
     }
 
+    [Theory]
+    [InlineData(true, false, 2)]
+    [InlineData(false, false, 1)]
+    [InlineData(true, true, 1)]
+    public async Task ReconnectingDuringTheStartupReadRetriesAfterItFailsIfStillOnlineAndAwake(
+        bool online, bool suspended, int expectedReads)
+    {
+        await using var fixture = new ShellFixture();
+        Assert.False(await SignalAsync(fixture, ShellPorts.Runtime(online: false)));
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<SourceRead<CourseCatalogData>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Ports.CatalogHandler = (_, _) => { entered.TrySetResult(); return release.Task; };
+        var loading = fixture.Search.LoadCurrentTermCommand.ExecuteAsync();
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(await SignalAsync(fixture, ShellPorts.Runtime(online: true)));
+            Assert.False(await SignalAsync(fixture, ShellPorts.Runtime(online, suspended)));
+            Assert.Equal(1, fixture.Ports.HttpCalls);
+            fixture.Ports.CatalogHandler = (query, _) => Current(query);
+        }
+        finally { release.TrySetResult(Offline()); }
+        Assert.Equal(UiCommandOutcome.Completed, await loading);
+        await ReadSettledAsync(fixture);
+        Assert.Equal(expectedReads, fixture.Ports.HttpCalls);
+        Assert.Equal(expectedReads == 2 ? CourseUiLoadState.Complete : CourseUiLoadState.Failed,
+            fixture.Search.Model.State.CatalogState);
+        Assert.Equal(expectedReads == 2 ? null : "Ui.CurrentTermUnavailable", fixture.Search.Model.State.IssueKey);
+    }
+
     [Fact]
-    public async Task SignsDuringARunningReadDoNotStackAndASecondFailureKeepsTheNotice()
+    public async Task SignsDuringARunningReadCoalesceAndAnotherFailureKeepsTheNotice()
     {
         await using var fixture = new ShellFixture();
         await FailFirstReadAsync(fixture);
@@ -80,8 +110,9 @@ public sealed class ShellTermRecoveryTests
             Assert.Equal(CourseUiLoadState.Loading, fixture.Search.Model.State.CatalogState);
         }
         finally { release.TrySetResult(Offline()); }
+        await ShellFixture.EventuallyAsync(() => fixture.Ports.HttpCalls == 3);
         await ReadSettledAsync(fixture);
-        Assert.Equal(2, fixture.Ports.HttpCalls);
+        Assert.Equal(3, fixture.Ports.HttpCalls);
         var state = fixture.Search.Model.State;
         Assert.Null(state.SelectedTerm);
         Assert.Equal((CourseUiLoadState.Failed, "Ui.CurrentTermUnavailable"), (state.CatalogState, state.IssueKey));
@@ -91,7 +122,7 @@ public sealed class ShellTermRecoveryTests
         Assert.True(await SignalAsync(fixture, ShellPorts.Runtime(online: true, termLookupSuccess: FirstLookup.AddMinutes(5))));
         await ReadSettledAsync(fixture);
         Assert.NotNull(fixture.Search.Model.State.SelectedTerm);
-        Assert.Equal(3, fixture.Ports.HttpCalls);
+        Assert.Equal(4, fixture.Ports.HttpCalls);
     }
 
     [Fact]
@@ -116,9 +147,42 @@ public sealed class ShellTermRecoveryTests
     }
 
     [Fact]
-    public async Task ACanceledReadIsNotRetriedUntilTheStudentAsks()
+    public async Task ACompletedReadClearsThePendingRecoverySignal()
     {
         await using var fixture = new ShellFixture();
+        await SignalAsync(fixture, ShellPorts.Runtime(online: false));
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Ports.CatalogHandler = async (query, token) =>
+        {
+            entered.TrySetResult();
+            await release.Task.WaitAsync(token);
+            return await Current(query);
+        };
+        var loading = fixture.Search.LoadCurrentTermCommand.ExecuteAsync();
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(await SignalAsync(fixture, ShellPorts.Runtime(online: true)));
+        }
+        finally { release.TrySetResult(); }
+        Assert.Equal(UiCommandOutcome.Completed, await loading);
+        Assert.NotNull(fixture.Search.SelectedTerm);
+        Assert.Equal(1, fixture.Ports.HttpCalls);
+
+        await fixture.Dispatcher.InvokeAsync(() => fixture.Search.SelectedTerm = null);
+        fixture.Ports.CatalogHandler = (_, _) => Task.FromResult(Offline());
+        Assert.Equal(UiCommandOutcome.Completed, await fixture.Search.LoadCurrentTermCommand.ExecuteAsync());
+        Assert.Equal(CourseUiLoadState.Failed, fixture.Search.Model.State.CatalogState);
+        Assert.False(fixture.Search.LoadCurrentTermCommand.IsExecuting);
+        Assert.Equal(2, fixture.Ports.HttpCalls);
+    }
+
+    [Fact]
+    public async Task CancelClearsThePendingRecoverySignalAndAllowsManualRetry()
+    {
+        await using var fixture = new ShellFixture();
+        await SignalAsync(fixture, ShellPorts.Runtime(online: false));
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         fixture.Ports.CatalogHandler = async (_, token) =>
         {
@@ -128,12 +192,18 @@ public sealed class ShellTermRecoveryTests
         };
         var loading = fixture.Search.LoadCurrentTermCommand.ExecuteAsync();
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(await SignalAsync(fixture, ShellPorts.Runtime(online: true)));
         await fixture.Search.CancelCommand.ExecuteAsync();
         Assert.Equal(UiCommandOutcome.Canceled, await loading);
         Assert.Equal(CourseUiLoadState.Canceled, fixture.Search.Model.State.CatalogState);
-        await SignalAsync(fixture, ShellPorts.Runtime(online: false));
-        Assert.False(await SignalAsync(fixture, ShellPorts.Runtime(online: true, termLookupSuccess: FirstLookup)));
         Assert.Equal(1, fixture.Ports.HttpCalls);
+
+        // A later manual failure cannot consume the old signal.
+        fixture.Ports.CatalogHandler = (_, _) => Task.FromResult(Offline());
+        Assert.Equal(UiCommandOutcome.Completed, await fixture.Search.LoadCurrentTermCommand.ExecuteAsync());
+        Assert.Equal(CourseUiLoadState.Failed, fixture.Search.Model.State.CatalogState);
+        Assert.False(fixture.Search.LoadCurrentTermCommand.IsExecuting);
+        Assert.Equal(2, fixture.Ports.HttpCalls);
 
         // Try again still works.
         fixture.Ports.CatalogHandler = (query, _) => Current(query);

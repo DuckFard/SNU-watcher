@@ -68,6 +68,9 @@ public sealed partial class StudentShellViewModel : INotifyPropertyChanged, IAsy
         Settings.PreferencesChanged += PreferencesAccepted;
         Search.WatchSelection.WatchCreated += WatchCreated;
         Search.Model.PropertyChanged += SearchSelectionChanged;
+        Search.Model.PropertyChanged += TermRecoveryChanged;
+        Search.LoadCurrentTermCommand.PropertyChanged += TermRecoveryChanged;
+        Search.SearchCommand.PropertyChanged += TermRecoveryChanged;
     }
     /// <summary>Desktop-owned search child.</summary>
     public CourseSearchViewModel Search { get; }
@@ -132,8 +135,7 @@ public sealed partial class StudentShellViewModel : INotifyPropertyChanged, IAsy
             runtimeReceivedAt = clock.GetTimestamp();
         }
         PublishSource();
-        // Like Try again, and only while it is offered: one paced term read per sign, never a retry loop.
-        if (reachableAgain) _ = Search.RetryCurrentTermAfterRecoveryAsync();
+        if (reachableAgain) RecoverCurrentTerm(reachableAgain: true);
         if (committedGeneration is { } generation)
         {
             if (generation > dirtyGeneration) dirtyGeneration = generation;

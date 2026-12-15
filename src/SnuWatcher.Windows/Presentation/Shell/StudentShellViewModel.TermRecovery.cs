@@ -1,10 +1,36 @@
+using System.ComponentModel;
 using SnuWatcher.Application.Monitoring.Scheduling;
+using SnuWatcher.Windows.Presentation.Search;
 
 namespace SnuWatcher.Windows.Presentation.Shell;
 
 public sealed partial class StudentShellViewModel
 {
     private DateTimeOffset? latestTermLookupSuccess;
+    private bool pendingTermRecovery;
+
+    private void RecoverCurrentTerm(bool reachableAgain)
+    {
+        if (closed || (!reachableAgain && !pendingTermRecovery)) return;
+        var state = Search.Model.State;
+        if (state.SelectedTerm is not null || state.CatalogState == CourseUiLoadState.Canceled)
+        {
+            pendingTermRecovery = false;
+            return;
+        }
+
+        if (Search.LoadCurrentTermCommand.IsExecuting || Search.SearchCommand.IsExecuting)
+        {
+            if (reachableAgain && state.CatalogState == CourseUiLoadState.Loading) pendingTermRecovery = true;
+            return;
+        }
+
+        pendingTermRecovery = false;
+        if (runtime is { IsOnline: true, IsSuspended: false }) _ = Search.RetryCurrentTermAfterRecoveryAsync();
+    }
+
+    // A failed snapshot can publish before its command releases admission.
+    private void TermRecoveryChanged(object? sender, PropertyChangedEventArgs args) => RecoverCurrentTerm(reachableAgain: false);
 
     /// <summary>
     /// Whether this runtime snapshot is a sign the registration site may be reachable again: Windows reports a
