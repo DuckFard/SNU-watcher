@@ -1,0 +1,42 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories:
+      - /src/SnuWatcher.Application
+      - /src/SnuWatcher.Core
+      - /src/SnuWatcher.Desktop
+      - /src/SnuWatcher.Infrastructure
+      - /src/SnuWatcher.Windows
+      - /tests/SnuWatcher.Application.Tests
+      - /tests/SnuWatcher.Core.Tests
+      - /tests/SnuWatcher.Integration.Tests
+      - /tests/SnuWatcher.Windows.Tests
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Seoul
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    groups:
+      nuget-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Seoul
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    groups:
+      actions-minor-and-patch:
+        update-types:
+          - minor
+          - patch
