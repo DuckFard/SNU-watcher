@@ -46,6 +46,53 @@ public sealed class MonitoringRuntimeSessionTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => session.StartAsync());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OverLimitPersistedWatchesKeepMonitoringAtStartupAndAfterClockCorrection(bool atStartup)
+    {
+        await using var fixture = await StoreFixture.CreateAsync();
+        var expiry = WatchExpiry.FromLocalDate(new DateOnly(2026, 11, 1));
+        var older = await fixture.Store.CreateSubscriptionAsync(fixture.NewSection(StoreFixture.Key(course: "OLDER"), expiry: expiry));
+        fixture.Clock.Set(expiry.ExclusiveUtc);
+        var keys = Enumerable.Range(0, PersistenceLimits.MaxSections)
+            .Select(index => StoreFixture.Key((index % 1000).ToString("D3", System.Globalization.CultureInfo.InvariantCulture), $"TEST.{index / 1000}"));
+        await fixture.Store.CreateSubscriptionAsync(new(Guid.NewGuid(), "Group", SubscriptionKind.Group, keys, true, null, fixture.Clock.GetUtcNow()));
+        if (atStartup)
+        {
+            fixture.Clock.Set(expiry.ExclusiveUtc.AddSeconds(-1));
+            await fixture.ReopenAsync();
+        }
+
+        using var gate = new SemaphoreSlim(1, 1);
+        var clock = new SessionClock(fixture.Clock);
+        var pendingRead = new TaskCompletionSource<SourceRead<CourseSearchData>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var source = new Source(fixture.Store, clock) { Handler = (_, token) => pendingRead.Task.WaitAsync(token) };
+        await using var session = Session(fixture, source, new AlertChannel(), clock, gate);
+        await session.StartAsync();
+
+        if (!atStartup)
+        {
+            await UntilAsync(() => Task.FromResult(session.LatestSnapshot?.Queries.Sum(query => query.Scope.Length) == PersistenceLimits.MaxSections));
+            fixture.Clock.Set(expiry.ExclusiveUtc.AddSeconds(-1));
+            Assert.True(session.Wake());
+        }
+
+        var revived = Assert.Single(older.Members).Key;
+        await UntilAsync(() => Task.FromResult(session.Failure is not null
+            || session.LatestSnapshot?.Queries.Any(query => query.Scope.Contains(revived)) == true));
+        Assert.Null(session.Failure);
+        Assert.Equal(RuntimeSessionState.Running, session.State);
+        var limited = session.LatestSnapshot!;
+        Assert.Equal("watch_plan_limit_exceeded", limited.ReasonCode);
+        Assert.Equal(PersistenceLimits.MaxSections, limited.Queries.Sum(query => query.Scope.Length));
+        Assert.DoesNotContain(limited.Queries.SelectMany(query => query.Scope), key => key == StoreFixture.Key("999", "TEST.1"));
+        await session.ChangeAsync(new PauseSubscription(older.Id, older.DefinitionRevision, fixture.Clock.GetUtcNow()));
+        await UntilAsync(() => Task.FromResult(session.LatestSnapshot is { ReasonCode: null } snapshot
+            && snapshot.Queries.Sum(query => query.Scope.Length) == PersistenceLimits.MaxSections));
+        Assert.True((await session.StopAsync()).IsFinalized);
+    }
+
     [Fact]
     public async Task StartupRecoveryCompletesBeforeAnyNewSubmissionAndKeepsTheExistingBatchKey()
     {

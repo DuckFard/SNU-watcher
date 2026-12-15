@@ -104,7 +104,7 @@ public sealed partial class WatchMonitorLoop
         }).ToImmutableArray();
         var snapshot = new WatchMonitorSnapshot(_clock.GetUtcNow(), controls.Online, controls.Suspended, queries, _blocked,
             _catalogs.Values.OrderBy(entry => entry.Year).Select(entry =>
-                new WatchMonitorCatalogSnapshot(entry.Year, entry.LastSuccessfulAtUtc, entry.ReasonCode)).ToImmutableArray(), reason,
+                new WatchMonitorCatalogSnapshot(entry.Year, entry.LastSuccessfulAtUtc, entry.ReasonCode)).ToImmutableArray(), reason ?? _planningReason,
             _appliedProfile);
         Volatile.Write(ref _snapshot, snapshot);
         try { _observer?.TryWrite(new(snapshot, committed)); }

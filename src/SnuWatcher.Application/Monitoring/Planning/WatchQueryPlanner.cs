@@ -17,7 +17,8 @@ public static class WatchQueryPlanner
     /// <summary>
     /// Union active sections into exact course queries, with visible blocked sections. The default
     /// bound matches the store's active section limit. Callers can configure the planning bound
-    /// through 10000. Catalogs must contain at most one snapshot per academic year.
+    /// through 10000. Older watches get priority when active membership exceeds the bound.
+    /// Catalogs must contain at most one snapshot per academic year.
     /// </summary>
     public static WatchQueryPlan Plan(IEnumerable<SubscriptionSnapshot> subscriptions,
         IEnumerable<CourseCatalogData> catalogs, DateTimeOffset now, int maxUniqueSections = PersistenceLimits.MaxSections)
@@ -31,11 +32,12 @@ public static class WatchQueryPlanner
         var nowUtc = now.ToUniversalTime();
         var activeKeys = watches.Where(watch => watch.Status == WatchStatus.Active
                 && watch.Expiry?.IsExpiredAt(nowUtc) != true)
-            .SelectMany(watch => watch.Members.Select(member => member.Key))
+            .OrderBy(watch => watch.CreatedAtUtc).ThenBy(watch => watch.Id)
+            .SelectMany(watch => OrderKeys(watch.Members.Select(member => member.Key)))
             .Distinct().Take(maxUniqueSections + 1).ToImmutableArray();
-        if (activeKeys.Length > maxUniqueSections) throw new WatchQueryPlanLimitException(maxUniqueSections);
+        var limited = activeKeys.Length > maxUniqueSections;
 
-        var resolved = OrderKeys(activeKeys).Select(key => Resolve(key, catalogsByYear)).ToImmutableArray();
+        var resolved = OrderKeys(activeKeys.Take(maxUniqueSections)).Select(key => Resolve(key, catalogsByYear)).ToImmutableArray();
         var blocked = resolved.Where(row => row.ReasonCode is not null)
             .Select(row => new BlockedWatchSection(row.Key, row.ReasonCode!)).ToImmutableArray();
         var queries = resolved.Where(row => row.Term is not null)
@@ -44,7 +46,7 @@ public static class WatchQueryPlanner
             .ThenBy(group => group.Key.CourseCode, StringComparer.Ordinal)
             .Select(group => new PlannedWatchQuery(group.Key, OrderKeys(group.Select(row => row.Key)).ToImmutableArray()))
             .ToImmutableArray();
-        return new WatchQueryPlan(queries, blocked);
+        return new WatchQueryPlan(queries, blocked, limited ? WatchQueryPlan.SectionLimitReason : null);
     }
 
     private static (SectionKey Key, CatalogTerm? Term, string? ReasonCode) Resolve(SectionKey key,

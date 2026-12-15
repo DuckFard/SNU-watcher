@@ -258,6 +258,7 @@
   <sys:String x:Key="Ui.SourceAvailable">The last source request succeeded.</sys:String>
   <sys:String x:Key="Ui.SourceUnavailable">The last source request failed. Existing values may be out of date.</sys:String>
   <sys:String x:Key="Ui.SourceMaintenance">The source reports temporary unavailability.</sys:String>
+  <sys:String x:Key="Ui.WatchPlanningLimited">Some watched sections are not being checked. Pause or remove watches to free up space.</sys:String>
   <sys:String x:Key="Ui.TermUnavailable">The selected term could not be confirmed.</sys:String>
   <sys:String x:Key="Ui.Offline">No network connection is available.</sys:String>
   <sys:String x:Key="Ui.Suspended">Checks are suspended while the computer sleeps.</sys:String>
