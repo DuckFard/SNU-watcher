@@ -46,7 +46,7 @@
   <sys:String x:Key="Ui.DiagnosticsStorageWarning">로컬 저장 공간이 256 MiB 이상입니다. SNU Watcher는 경고만 표시하며 알림 기록 삭제나 모니터링 중지를 실행하지 않습니다. 장시간 사용 전 저장 공간을 확인하세요.</sys:String>
   <sys:String x:Key="Ui.DiagnosticsExportNote">새 파일 이름을 선택하세요. 기존 파일은 바꾸지 않습니다. 취소나 종료를 마치려면 저장 창을 닫아 주세요. 이 보고서는 데이터베이스 백업이 아니며 관심 강좌를 담지 않습니다. 관심 강좌는 관심 강좌 백업에서 저장하세요.</sys:String>
   <sys:String x:Key="Ui.WatchBackupTitle">관심 강좌 백업</sys:String>
-  <sys:String x:Key="Ui.WatchBackupNote">파일에는 수강 선택 정보가 들어 있으며 암호화되지 않습니다. 다른 사람과 공유하지 마세요. 기존 파일을 덮어쓰지 않으므로 새 파일 이름을 선택하세요.</sys:String>
+  <sys:String x:Key="Ui.WatchBackupNote">파일에는 수강 선택 정보가 들어 있으며 암호화되지 않습니다. 다른 사람과 공유하지 마세요. 기존 파일을 덮어쓰려면 저장 창에서 확인하세요.</sys:String>
   <sys:String x:Key="Ui.WatchBackupSave">관심 강좌를 파일로 저장…</sys:String>
   <sys:String x:Key="Ui.WatchBackupRestore">파일에서 관심 강좌 복원…</sys:String>
   <sys:String x:Key="Ui.WatchBackupSaving">관심 강좌를 저장하는 중입니다…</sys:String>
@@ -54,7 +54,7 @@
   <sys:String x:Key="Ui.WatchRestoreApplying">관심 강좌를 복원하는 중입니다…</sys:String>
   <sys:String x:Key="Ui.WatchBackupSaved">관심 강좌를 파일로 저장했습니다.</sys:String>
   <sys:String x:Key="Ui.WatchBackupSaveCanceled">저장을 취소했습니다.</sys:String>
-  <sys:String x:Key="Ui.WatchBackupSaveFailed">관심 강좌를 저장하지 못했습니다. 다시 시도하세요. 저장 실패 시 불완전한 파일이 남을 수 있으므로 새 파일 이름을 선택하세요.</sys:String>
+  <sys:String x:Key="Ui.WatchBackupSaveFailed">관심 강좌를 저장하지 못했습니다. 다시 시도하세요.</sys:String>
   <sys:String x:Key="Ui.WatchBackupInvalid">SNU Watcher 관심 강좌 백업 파일이 아니거나, 손상되었거나, 너무 크거나, 더 새로운 버전에서 만든 파일입니다. 아무것도 바꾸지 않았습니다.</sys:String>
   <sys:String x:Key="Ui.WatchBackupReadFailed">파일을 읽지 못했습니다. 아무것도 바꾸지 않았습니다.</sys:String>
   <sys:String x:Key="Ui.WatchRestorePreviewTitle">이 파일을 복원할까요?</sys:String>

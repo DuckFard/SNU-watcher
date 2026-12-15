@@ -46,7 +46,7 @@
   <sys:String x:Key="Ui.DiagnosticsStorageWarning">Local storage is at least 256 MiB. SNU Watcher only warns: it does not delete alert history or stop monitoring. Review storage before prolonged use.</sys:String>
   <sys:String x:Key="Ui.DiagnosticsExportNote">Choose a new filename; existing files are never replaced. Close the Save dialog to finish cancellation or shutdown. This report is not a database backup and does not contain your watches; use Back up watches for that.</sys:String>
   <sys:String x:Key="Ui.WatchBackupTitle">Back up watches</sys:String>
-  <sys:String x:Key="Ui.WatchBackupNote">Keep this file private. It contains your course choices and is unencrypted. Choose a new filename. Existing files are never replaced.</sys:String>
+  <sys:String x:Key="Ui.WatchBackupNote">Keep this file private. It contains your course choices and is unencrypted. Confirm in the Save dialog to replace an existing file.</sys:String>
   <sys:String x:Key="Ui.WatchBackupSave">Save watches to a file…</sys:String>
   <sys:String x:Key="Ui.WatchBackupRestore">Restore watches from a file…</sys:String>
   <sys:String x:Key="Ui.WatchBackupSaving">Saving watches…</sys:String>
@@ -54,7 +54,7 @@
   <sys:String x:Key="Ui.WatchRestoreApplying">Restoring watches…</sys:String>
   <sys:String x:Key="Ui.WatchBackupSaved">Your watches were saved to the file.</sys:String>
   <sys:String x:Key="Ui.WatchBackupSaveCanceled">The save was canceled.</sys:String>
-  <sys:String x:Key="Ui.WatchBackupSaveFailed">Your watches were not saved. Try again. If a save failed, an incomplete file may remain; choose a new filename.</sys:String>
+  <sys:String x:Key="Ui.WatchBackupSaveFailed">Your watches were not saved. Try again.</sys:String>
   <sys:String x:Key="Ui.WatchBackupInvalid">This file is not a SNU Watcher watch backup, or it is damaged, too large or from a newer version. Nothing was changed.</sys:String>
   <sys:String x:Key="Ui.WatchBackupReadFailed">The file could not be read. Nothing was changed.</sys:String>
   <sys:String x:Key="Ui.WatchRestorePreviewTitle">Restore this file?</sys:String>
