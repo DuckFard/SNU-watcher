@@ -63,6 +63,63 @@ function Assert-PassedResult($Result, [string]$RunId) {
     Assert-IntegerField $Result 'simulatedSendCount' 1 $true
 }
 
+function Assert-FailedResult($Result, [string]$RunId, [string]$Stage, [string[]]$FinishedStages) {
+    Assert-IntegerField $Result 'schemaVersion' 1
+    if ((Get-RequiredField $Result 'codePath') -cne 'monitor-validation' -or
+        (Get-RequiredField $Result 'testStatus') -cne 'FAILED' -or
+        (Get-RequiredField $Result 'code') -cne 'desktop_runtime_validation_failed' -or
+        (Get-RequiredField $Result 'runId') -cne $RunId -or
+        (Get-RequiredField $Result 'failedStage') -cne $Stage) { throw 'The failed runtime result does not name this run and its failed stage.' }
+    foreach ($name in @('profileGuarded', 'noLiveHttp', 'noOsNotifications', 'workersDrained')) { Assert-TrueField $Result $name }
+    Assert-IntegerField $Result 'httpRequests' 0
+    Assert-IntegerField $Result 'nativeNotificationCalls' 0
+    Assert-IntegerField $Result 'failedStageMilliseconds' 0 $true
+    Assert-IntegerField $Result 'failureStopMilliseconds' 0 $true
+    foreach ($name in @('exceptionType', 'innerExceptionType')) {
+        $type = Get-RequiredField $Result $name
+        if (($name -ceq 'exceptionType' -or $null -ne $type) -and ($type -isnot [string] -or $type -cnotmatch '^[A-Za-z_][A-Za-z0-9_.+]{0,255}$')) {
+            throw ('The failed runtime result must name an exception by its type alone: ' + $name)
+        }
+    }
+    $finished = Get-RequiredField $Result 'stageMilliseconds'
+    if ($finished -isnot [PSCustomObject]) { throw 'The failed runtime result must time its finished stages.' }
+    $names = @($finished.PSObject.Properties | ForEach-Object { $_.Name })
+    if (($names -join ',') -cne ($FinishedStages -join ',')) { throw 'The failed runtime result has unexpected finished stages.' }
+    foreach ($entry in $names) { Assert-IntegerField $finished $entry 0 $true }
+}
+
+function Get-LoggedField($Object, [string]$Name) {
+    $found = @($Object.PSObject.Properties | Where-Object { $_.Name -ceq $Name })
+    if ($found.Count -ne 1) { return '(missing)' }
+    if ($null -eq $found[0].Value) { return '(null)' }
+    return [string]$found[0].Value
+}
+
+# The private profile lives outside the uploaded artifacts. After a failed or timed-out run, copy its results into
+# the artifacts and log each one's code and stage. This never throws, so the run's own failure stays the reported error.
+function Save-PrivateResultEvidence([string]$ProfileRoot, [string]$Destination) {
+    try {
+        Assert-OrdinaryDirectoryChain $ProfileRoot $false
+        $results = @(Get-ChildItem -LiteralPath $ProfileRoot -File -Force | Where-Object { $_.Name -cmatch '^result-\d+\.json$' })
+        if ($results.Count -eq 0) { Write-Output 'The private profile has no result-*.json: the app ended before writing one.'; return }
+        $null = [IO.Directory]::CreateDirectory($Destination)
+        Assert-OrdinaryDirectoryChain $Destination $false
+        foreach ($file in $results) {
+            try {
+                if (($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or $file.Length -gt 65536) { throw 'It is not an ordinary bounded file.' }
+                $copy = Join-Path $Destination $file.Name
+                [IO.File]::Copy($file.FullName, $copy, $false)
+                $result = Read-BoundedJson $copy
+                Write-Output ('Private result ' + $file.Name + ': testStatus=' + (Get-LoggedField $result 'testStatus') +
+                    ' code=' + (Get-LoggedField $result 'code') + ' failedStage=' + (Get-LoggedField $result 'failedStage') +
+                    ' exceptionType=' + (Get-LoggedField $result 'exceptionType'))
+                Write-Output ($result | ConvertTo-Json -Depth 4 -Compress)
+            } catch { Write-Output ('Private result ' + $file.Name + ' could not be copied or read: ' + $_.Exception.Message) }
+        }
+        Write-Output ('Private results copied to ' + $Destination)
+    } catch { Write-Output ('Private results could not be collected: ' + $_.Exception.Message) }
+}
+
 function Invoke-OwnedDesktop([string]$Exe, [string]$Argument, [string]$Name, [string]$RunRoot) {
     $stdout = Join-Path $RunRoot ($Name + '.stdout.txt')
     $stderr = Join-Path $RunRoot ($Name + '.stderr.json')
@@ -140,23 +197,28 @@ $markerBytes = [Text.UTF8Encoding]::new($false).GetBytes($markerText)
 $marker = [IO.File]::Open($markerPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
 try { $marker.Write($markerBytes, 0, $markerBytes.Length); $marker.Flush() } finally { $marker.Dispose() }
 
-$valid = Invoke-OwnedDesktop $exe ('--monitor-validation=' + $runId) 'valid' $runRoot
-if ($valid.ExitCode -ne 0) { throw ('The private desktop runtime exited unsuccessfully; inspect ' + $valid.Stderr) }
-if ([IO.File]::ReadAllText($valid.Stdout).Trim().Length -ne 0 -or [IO.File]::ReadAllText($valid.Stderr).Trim().Length -ne 0) {
-    throw 'Successful private runtime validation must keep stdout and stderr empty.'
-}
-Assert-OrdinaryDirectoryChain $profileRoot $false
-$markerInfo = Get-Item -LiteralPath $markerPath -Force
-if ($markerInfo.PSIsContainer -or ($markerInfo.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or $markerInfo.Length -ne $markerBytes.Length) {
-    throw 'The private validation marker is no longer an ordinary bounded file.'
-}
-if ([IO.File]::ReadAllText($markerPath, [Text.UTF8Encoding]::new($false, $true)) -cne $markerText) { throw 'The private validation marker changed.' }
-$resultPath = Join-Path $profileRoot ('result-' + $valid.ProcessId + '.json')
-$result = Read-BoundedJson $resultPath
-Assert-PassedResult $result $runId
-$database = Get-Item -LiteralPath (Join-Path $profileRoot 'watches.sqlite3') -Force
-if ($database.PSIsContainer -or ($database.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or $database.Length -lt 16) {
-    throw 'The private runtime did not preserve an ordinary database file.'
+try {
+    $valid = Invoke-OwnedDesktop $exe ('--monitor-validation=' + $runId) 'valid' $runRoot
+    if ($valid.ExitCode -ne 0) { throw ('The private desktop runtime exited unsuccessfully; inspect ' + $valid.Stderr) }
+    if ([IO.File]::ReadAllText($valid.Stdout).Trim().Length -ne 0 -or [IO.File]::ReadAllText($valid.Stderr).Trim().Length -ne 0) {
+        throw 'Successful private runtime validation must keep stdout and stderr empty.'
+    }
+    Assert-OrdinaryDirectoryChain $profileRoot $false
+    $markerInfo = Get-Item -LiteralPath $markerPath -Force
+    if ($markerInfo.PSIsContainer -or ($markerInfo.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or $markerInfo.Length -ne $markerBytes.Length) {
+        throw 'The private validation marker is no longer an ordinary bounded file.'
+    }
+    if ([IO.File]::ReadAllText($markerPath, [Text.UTF8Encoding]::new($false, $true)) -cne $markerText) { throw 'The private validation marker changed.' }
+    $resultPath = Join-Path $profileRoot ('result-' + $valid.ProcessId + '.json')
+    $result = Read-BoundedJson $resultPath
+    Assert-PassedResult $result $runId
+    $database = Get-Item -LiteralPath (Join-Path $profileRoot 'watches.sqlite3') -Force
+    if ($database.PSIsContainer -or ($database.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or $database.Length -lt 16) {
+        throw 'The private runtime did not preserve an ordinary database file.'
+    }
+} catch {
+    Save-PrivateResultEvidence $profileRoot $runRoot
+    throw
 }
 [IO.File]::WriteAllText((Join-Path $runRoot 'result.json'), ($result | ConvertTo-Json -Depth 8 -Compress), [Text.UTF8Encoding]::new($false))
 
@@ -171,5 +233,36 @@ if ((Get-RequiredField $rejection 'codePath') -cne 'monitor-validation' -or
     (Get-RequiredField $rejection 'testStatus') -cne 'REJECTED' -or
     (Get-RequiredField $rejection 'code') -cne 'invalid_validation_argument') { throw 'Malformed validation input fell outside its private rejection path.' }
 if (Test-Path -LiteralPath (Join-Path $profileRoot ('result-' + $invalid.ProcessId + '.json'))) { throw 'An invalid validation prefix wrote to the marked profile.' }
+
+# An in-app failure must explain itself from the uploaded evidence alone. A database file that is not SQLite fails the
+# first stage: the app must exit 2 privately, and its copied FAILED result must name that stage and the exception type.
+$failureRunId = [Guid]::NewGuid().ToString('N')
+$failureProfileRoot = [IO.Path]::GetFullPath((Join-Path $validationParent $failureRunId))
+if (![string]::Equals([IO.Path]::GetDirectoryName($failureProfileRoot), $validationParent, [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'Refusing a runtime validation directory outside its fixed parent.'
+}
+Assert-OrdinaryDirectoryChain $failureProfileRoot $true
+if ([IO.Directory]::Exists($failureProfileRoot) -or [IO.File]::Exists($failureProfileRoot)) { throw 'A fresh private failure run is required; existing files are never overlaid.' }
+$null = [IO.Directory]::CreateDirectory($failureProfileRoot)
+Assert-OrdinaryDirectoryChain $failureProfileRoot $false
+Write-Output ('Private failure profile: ' + $failureProfileRoot)
+[IO.File]::WriteAllText((Join-Path $failureProfileRoot 'runtime-validation.json'),
+    ('{"format":"snu-runtime-validation-v1","runId":"' + $failureRunId + '"}'), [Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText((Join-Path $failureProfileRoot 'watches.sqlite3'), ('This file is not a SQLite database. ' * 32), [Text.UTF8Encoding]::new($false))
+$failure = Invoke-OwnedDesktop $exe ('--monitor-validation=' + $failureRunId) 'failure' $runRoot
+if ($failure.ExitCode -ne 2 -or [IO.File]::ReadAllText($failure.Stdout).Trim().Length -ne 0 -or [IO.File]::ReadAllText($failure.Stderr).Trim().Length -ne 0) {
+    throw 'A failing private validation did not exit 2 with its result kept in the profile.'
+}
+$failureEvidence = Join-Path $runRoot 'forced-failure'
+$failureLog = @(Save-PrivateResultEvidence $failureProfileRoot $failureEvidence)
+$failureLog
+$failureResultPath = Join-Path $failureEvidence ('result-' + $failure.ProcessId + '.json')
+if (!(Test-Path -LiteralPath $failureResultPath -PathType Leaf) -or @(Get-ChildItem -LiteralPath $failureEvidence -Force).Count -ne 1) {
+    throw 'The failed run''s private result was not copied into the artifacts.'
+}
+Assert-FailedResult (Read-BoundedJson $failureResultPath) $failureRunId 'openHost' @()
+$loggedStage = 'Private result result-' + $failure.ProcessId + '.json: testStatus=FAILED code=desktop_runtime_validation_failed failedStage=openHost exceptionType=*'
+if (@($failureLog | Where-Object { $_ -clike $loggedStage }).Count -ne 1) { throw 'The failed run''s code and stage were not logged.' }
+Write-Output 'A forced in-app failure left a FAILED result naming its stage and exception type, and it was copied into the artifacts.'
 $result | ConvertTo-Json -Depth 8 -Compress
 Write-Output 'Published desktop private-runtime validation passed with simulated notification acceptance. No live HTTP or OS notification was used.'
