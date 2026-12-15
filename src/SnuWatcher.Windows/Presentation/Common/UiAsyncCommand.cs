@@ -39,6 +39,8 @@ public sealed partial class UiAsyncCommand : ICommand, INotifyPropertyChanged, I
     /// <summary>Whether cancellation was requested for the current or most recent execution.</summary>
     public bool IsCancellationRequested { get { lock (sync) return current?.CancellationRequested == true; } }
 
+    internal Task<UiCommandOutcome> LatestExecution { get { lock (sync) return lastRun; } }
+
     /// <summary>Dispatcher-published changes to command lifetime state.</summary>
     public event PropertyChangedEventHandler? PropertyChanged;
 

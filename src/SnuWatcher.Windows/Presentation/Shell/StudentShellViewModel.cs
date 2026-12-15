@@ -39,7 +39,7 @@ public sealed partial class StudentShellViewModel : INotifyPropertyChanged, IAsy
     /// <param name="dashboard">Owned runtime dashboard facade.</param>
     /// <param name="termHints">Owned runtime display-hint facade.</param>
     /// <param name="dispatcher">The same serialized UI dispatcher used by all three child controllers.</param>
-    /// <param name="clock">Clock used only for local status projection.</param>
+    /// <param name="clock">Clock used for local status projection and term recovery timing.</param>
     /// <param name="isDemo">Explicit private demonstration label.</param>
     /// <param name="controls">Optional host source-control bridge.</param>
     /// <param name="reportError">Fixed diagnostic observer.</param>
@@ -69,8 +69,10 @@ public sealed partial class StudentShellViewModel : INotifyPropertyChanged, IAsy
         Search.WatchSelection.WatchCreated += WatchCreated;
         Search.Model.PropertyChanged += SearchSelectionChanged;
         Search.Model.PropertyChanged += TermRecoveryChanged;
+        Search.LoadCatalogCommand.PropertyChanged += TermRecoveryChanged;
         Search.LoadCurrentTermCommand.PropertyChanged += TermRecoveryChanged;
         Search.SearchCommand.PropertyChanged += TermRecoveryChanged;
+        Search.PageCommand.PropertyChanged += TermRecoveryChanged;
     }
     /// <summary>Desktop-owned search child.</summary>
     public CourseSearchViewModel Search { get; }
@@ -132,6 +134,7 @@ public sealed partial class StudentShellViewModel : INotifyPropertyChanged, IAsy
             var next = snapshot.Queries.Select(query => query.NextCheckIn).Where(value => value is not null).Min();
             reachableAgain = SourceMayBeReachableAgain(snapshot);
             runtime = new(snapshot.IsOnline, snapshot.IsSuspended, snapshot.ReasonCode, next);
+            if (!snapshot.IsOnline || snapshot.IsSuspended) DropTermFollowUps();
             runtimeReceivedAt = clock.GetTimestamp();
         }
         PublishSource();
