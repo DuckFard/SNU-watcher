@@ -68,6 +68,9 @@ public sealed partial class StudentShellViewModel : INotifyPropertyChanged, IAsy
         Settings.PreferencesChanged += PreferencesAccepted;
         Search.WatchSelection.WatchCreated += WatchCreated;
         Search.Model.PropertyChanged += SearchSelectionChanged;
+        Search.Model.PropertyChanged += TermRecoveryChanged;
+        Search.LoadCurrentTermCommand.PropertyChanged += TermRecoveryChanged;
+        Search.SearchCommand.PropertyChanged += TermRecoveryChanged;
     }
     /// <summary>Desktop-owned search child.</summary>
     public CourseSearchViewModel Search { get; }
@@ -123,13 +126,16 @@ public sealed partial class StudentShellViewModel : INotifyPropertyChanged, IAsy
         RequireUi();
         if (closed) return;
         this.failure ??= failure;
+        var reachableAgain = false;
         if (snapshot is not null)
         {
             var next = snapshot.Queries.Select(query => query.NextCheckIn).Where(value => value is not null).Min();
+            reachableAgain = SourceMayBeReachableAgain(snapshot);
             runtime = new(snapshot.IsOnline, snapshot.IsSuspended, snapshot.ReasonCode, next);
             runtimeReceivedAt = clock.GetTimestamp();
         }
         PublishSource();
+        if (reachableAgain) RecoverCurrentTerm(reachableAgain: true);
         if (committedGeneration is { } generation)
         {
             if (generation > dirtyGeneration) dirtyGeneration = generation;

@@ -102,7 +102,7 @@ Read cached notification/source status and storage sizes, and export a small pri
 
 ## How it works
 
-1. **Find the course you want.** SNU Watcher reads the current term from the registration site and shows it above the search box, so there is no term to select. Use "KR | EN" at the top right to switch language.
+1. **Find the course you want.** SNU Watcher reads the current term from the registration site and shows it above the search box, so there is no term to select. If it can't be read, for example when the computer starts without a connection, it is read again by itself when Windows reports the connection is back or a watch check reaches the site. If the connection returns while the lookup is still running, the app waits for that lookup to finish and retries once if it fails and the computer is still online and awake. Use "KR | EN" at the top right to switch language.
 2. **Add a section, or a group of acceptable sections,** to your watchlist.
 3. **Keep SNU Watcher running** while it checks for availability changes, or turn on Start with Windows in Settings.
 4. **When a seat opens,** click the notification to open the [official SNU registration site](https://sugang.snu.ac.kr/sugang/co/co010.action) and register yourself.

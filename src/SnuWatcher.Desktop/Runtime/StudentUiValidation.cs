@@ -94,6 +94,9 @@ internal static partial class StudentUiValidation
             Require(initial.All(result => result == UiCommandOutcome.Completed) && source.CatalogCalls <= 1
                 && source.InteractiveSearchCalls == 0 && source.WatchSearchCalls == 0 && source.DetailsCalls == 0
                 && initialPreferenceReads == 1 && graph.Search.Model.State.SelectedTerm is null, "ui_local_initialization_requested_source");
+            // That first read fails as it does when the app starts without a connection; the journey then reconnects.
+            source.FailCatalog = true;
+            await host.Session.SetOnlineAsync(false, deadline.Token);
             source.ReleaseCatalog();
             await PumpUiAsync(window);
             _stage = "glyph_guard_self_checks";
