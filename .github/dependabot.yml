@@ -11,6 +11,7 @@ updates:
       - /tests/SnuWatcher.Core.Tests
       - /tests/SnuWatcher.Integration.Tests
       - /tests/SnuWatcher.Windows.Tests
+      - /tests/upgrade/Read
     schedule:
       interval: weekly
       day: monday
