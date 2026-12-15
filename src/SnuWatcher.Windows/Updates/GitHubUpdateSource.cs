@@ -18,6 +18,7 @@ public sealed class GitHubUpdateSource : IUpdateSource, IDisposable
 {
     private readonly HttpClient client;
     private readonly ProductInfoHeaderValue userAgent;
+    private readonly bool includePrereleases;
 
     /// <summary>Uses its own anonymous connection, identified only as SnuWatcher/<paramref name="appVersion"/>.</summary>
     public GitHubUpdateSource(ReleaseVersion appVersion)
@@ -34,6 +35,7 @@ public sealed class GitHubUpdateSource : IUpdateSource, IDisposable
         ArgumentNullException.ThrowIfNull(appVersion);
         ArgumentNullException.ThrowIfNull(handler);
         userAgent = new ProductInfoHeaderValue("SnuWatcher", appVersion.ToString());
+        includePrereleases = appVersion.Preview is not null;
         client = new HttpClient(handler, disposeHandler: true) { Timeout = TimeSpan.FromSeconds(20) };
     }
 
@@ -59,7 +61,7 @@ public sealed class GitHubUpdateSource : IUpdateSource, IDisposable
             while (length < buffer.Length && (read = await stream.ReadAsync(buffer.AsMemory(length), cancellationToken).ConfigureAwait(false)) > 0)
                 length += read;
         }
-        return GitHubReleaseFeed.Newest(buffer.AsSpan(0, length));
+        return GitHubReleaseFeed.Newest(buffer.AsSpan(0, length), includePrereleases);
     }
 
     /// <inheritdoc/>

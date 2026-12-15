@@ -127,10 +127,10 @@ public sealed record WatchBackupDocument
 /// <summary>Result of an explicit save. A dialog stays owned until dismissed; a completed write survives late cancellation.</summary>
 public enum WatchBackupSaveOutcome { Saved, Canceled }
 
-/// <summary>Student-chosen backup files. Implementations never replace an existing file and read at most <see cref="WatchBackupLimits.MaximumBytes"/>.</summary>
+/// <summary>Student-chosen backup files. Implementations read at most <see cref="WatchBackupLimits.MaximumBytes"/>.</summary>
 public interface IWatchBackupFileAction
 {
-    /// <summary>Asks for a new destination and writes the bytes there, create-new only.</summary>
+    /// <summary>Asks for a destination and confirms before replacing an existing backup.</summary>
     Task<WatchBackupSaveOutcome> SaveAsync(ReadOnlyMemory<byte> content, CancellationToken cancellationToken = default);
     /// <summary>Asks for a file and returns its bytes, or null when the student cancels. A larger file is refused as <see cref="WatchBackupRejection.TooLarge"/>.</summary>
     Task<ReadOnlyMemory<byte>?> OpenAsync(CancellationToken cancellationToken = default);

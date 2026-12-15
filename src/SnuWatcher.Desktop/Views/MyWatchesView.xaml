@@ -45,6 +45,7 @@
           <TextBlock present:CountText.Message="{Binding State.BulkSummary.SkippedMessage}" Visibility="Collapsed" TextWrapping="Wrap"/>
           <TextBlock present:CountText.Message="{Binding State.BulkSummary.ConflictMessage}" Visibility="Collapsed" TextWrapping="Wrap"/>
           <TextBlock present:CountText.Message="{Binding State.BulkSummary.FailedMessage}" Visibility="Collapsed" TextWrapping="Wrap"/>
+          <TextBlock present:CountText.Message="{Binding State.BulkSummary.LimitMessage}" Visibility="Collapsed" TextWrapping="Wrap"/>
           <TextBlock present:CountText.Message="{Binding State.BulkSummary.UncertainMessage}" Visibility="Collapsed" TextWrapping="Wrap"/>
           <TextBlock present:CountText.Message="{Binding State.BulkSummary.NotAttemptedMessage}" Visibility="Collapsed" TextWrapping="Wrap"/>
           <TextBlock present:CountText.Message="{Binding State.BulkSummary.ReloadFailedMessage}" Visibility="Collapsed" TextWrapping="Wrap"/>

@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.Win32;
 using SnuWatcher.Application.Watches.Backup;
 using SnuWatcher.Windows.Presentation.Common;
+using SnuWatcher.Windows.Presentation.Settings;
 
 namespace SnuWatcher.Desktop.Presentation;
 
@@ -22,7 +23,7 @@ internal sealed class WatchBackupFileAction(IUiDispatcher dispatcher) : IWatchBa
             {
                 Title = Text("Ui.WatchBackupSave", "Save watches to a file"),
                 Filter = Filter, DefaultExt = ".json", AddExtension = true,
-                FileName = "snu-watcher-watches.json", OverwritePrompt = false, CheckPathExists = true,
+                FileName = "snu-watcher-watches.json", OverwritePrompt = true, CheckPathExists = true,
             };
             if (dialog.ShowDialog() == true) selected = dialog.FileName;
         }, cancellationToken).ConfigureAwait(false);

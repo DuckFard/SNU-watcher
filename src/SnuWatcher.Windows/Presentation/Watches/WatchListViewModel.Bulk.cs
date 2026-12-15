@@ -84,7 +84,7 @@ public sealed partial class WatchListViewModel
     {
         if (!await mutationGate.WaitAsync(0, token).ConfigureAwait(false)) return;
         var targets = ImmutableArray<WatchDefinitionSummary>.Empty;
-        int marked = 0, applied = 0, conflicts = 0, failed = 0, uncertain = 0, attempted = 0, selectionSkipped = 0;
+        int marked = 0, applied = 0, conflicts = 0, failed = 0, limitRefusals = 0, uncertain = 0, attempted = 0, selectionSkipped = 0;
         var removed = ImmutableHashSet<Guid>.Empty;
         var reloadFailed = false;
         try
@@ -144,6 +144,7 @@ public sealed partial class WatchListViewModel
                     if (attempted != attemptedBefore) uncertain++;
                     throw;
                 }
+                catch (ActiveSectionLimitException) when (attempted != attemptedBefore) { limitRefusals++; }
                 catch (Exception) when (attempted != attemptedBefore) { failed++; }
             }
             token.ThrowIfCancellationRequested();
@@ -170,7 +171,7 @@ public sealed partial class WatchListViewModel
         Task PublishBulkAsync()
         {
             var summary = new WatchBulkSummary(action, marked, applied, marked - targets.Length, selectionSkipped,
-                conflicts, failed, uncertain, targets.Length - attempted - selectionSkipped, reloadFailed);
+                conflicts, failed, limitRefusals, uncertain, targets.Length - attempted - selectionSkipped, reloadFailed);
             return dispatcher.InvokeAsync(() =>
             {
                 if (stopping) return;

@@ -53,10 +53,11 @@ internal static partial class StudentUiValidation
         Require(original.Kind == SubscriptionKind.Group && original.Sections.Contains(StudentUiValidationSource.Key012),
             "ui_watch_backup_export_invalid");
 
+        await File.WriteAllTextAsync(files.ExportPath, "{}", token);
         await InvokeCommandAsync(window, settings.SaveWatchBackupCommand, token);
-        var retained = await WatchBackupFiles.ReadAsync(files.ExportPath, token);
-        Require(settings.BackupModel.State.IssueKey == "Ui.WatchBackupSaveFailed" && bytes.Span.SequenceEqual(retained.Span),
-            "ui_watch_backup_replaced_file");
+        Require(settings.BackupModel.State.IssueKey == "Ui.WatchBackupSaved", "ui_watch_backup_replace_failed");
+        var replacement = WatchBackupJson.Parse(await WatchBackupFiles.ReadAsync(files.ExportPath, token));
+        Require(replacement.Watches.Any(watch => watch.Id == existingId), "ui_watch_backup_replacement_invalid");
 
         var fixture = new WatchBackupEntry(Guid.NewGuid(), "Restored watch (Demo)", SubscriptionKind.Section,
             [StudentUiValidationSource.Key012], true, null, WatchBackupStatus.Paused);

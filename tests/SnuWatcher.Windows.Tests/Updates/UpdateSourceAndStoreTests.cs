@@ -39,6 +39,47 @@ public sealed class GitHubUpdateSourceTests
     }
 
     [Theory]
+    [InlineData("1.0.0", "1.0.1", "full release notes")]
+    [InlineData("1.0.0-preview.1", "1.1.0-preview.1", "preview notes")]
+    public async Task UpdateFeedUsesTheInstalledVersionToChooseTheReleaseAndNotes(
+        string installed, string expectedVersion, string expectedNotes)
+    {
+        const string feed = """
+            [
+              {"tag_name":"v1.1.0-preview.1","prerelease":true,"body":"preview notes"},
+              {"tag_name":"v1.0.1","prerelease":false,"body":"full release notes"},
+              {"tag_name":"v1.0.0","body":"older release notes"}
+            ]
+            """;
+        using var source = new GitHubUpdateSource(V(installed), new Handler(_ => Json(feed)));
+
+        var newest = await source.GetNewestAsync(CancellationToken.None);
+
+        Assert.Equal(expectedVersion, newest?.Version.ToString());
+        Assert.Equal(expectedNotes, newest?.Notes);
+    }
+
+    [Fact]
+    public async Task AFullReleaseSkipsPreviewTagsWithoutThePrereleaseFlag()
+    {
+        const string feed = """[{"tag_name":"v1.1.0-preview.1"},{"tag_name":"v1.0.1"}]""";
+        using var source = new GitHubUpdateSource(V("1.0.0"), new Handler(_ => Json(feed)));
+
+        Assert.Equal("1.0.1", (await source.GetNewestAsync(CancellationToken.None))?.Version.ToString());
+    }
+
+    [Theory]
+    [InlineData("true")]
+    [InlineData("null")]
+    public async Task AFullReleaseFindsNoUpdateWhenEveryEntryIsMarkedPrerelease(string flag)
+    {
+        var feed = $$"""[{"tag_name":"v1.1.0","prerelease":{{flag}}}]""";
+        using var source = new GitHubUpdateSource(V("1.0.0"), new Handler(_ => Json(feed)));
+
+        Assert.Null(await source.GetNewestAsync(CancellationToken.None));
+    }
+
+    [Theory]
     [InlineData(HttpStatusCode.Forbidden)]
     [InlineData(HttpStatusCode.NotFound)]
     [InlineData(HttpStatusCode.Found)]

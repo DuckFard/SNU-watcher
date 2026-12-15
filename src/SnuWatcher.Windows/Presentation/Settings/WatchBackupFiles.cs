@@ -4,15 +4,15 @@ using System.Threading;
 using System.Threading.Tasks;
 using SnuWatcher.Application.Watches.Backup;
 
-namespace SnuWatcher.Desktop.Presentation;
+namespace SnuWatcher.Windows.Presentation.Settings;
 
 /// <summary>
-/// Bounded file work for student-chosen watch backups, off the UI thread. Saving creates a new file only; reading
-/// refuses anything over <see cref="WatchBackupLimits.MaximumBytes"/> before parsing.
+/// Bounded file work for student-chosen watch backups, off the UI thread. Reading refuses anything over
+/// <see cref="WatchBackupLimits.MaximumBytes"/> before parsing.
 /// </summary>
-internal static class WatchBackupFiles
+public static class WatchBackupFiles
 {
-    /// <summary>Writes and flushes one create-new file; an existing destination is never replaced. Once writing begins it is retained despite late cancellation.</summary>
+    /// <summary>Flushes a temporary file before moving it over the destination. Once writing begins it is retained despite late cancellation.</summary>
     public static Task<WatchBackupSaveOutcome> SaveAsync(string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken = default)
     {
         RequireFilePath(path);
@@ -20,9 +20,24 @@ internal static class WatchBackupFiles
         return Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough);
-            file.Write(content.Span); file.Flush(flushToDisk: true);
-            return WatchBackupSaveOutcome.Saved;
+            var temporary = Path.Combine(Path.GetDirectoryName(path)!, Path.GetRandomFileName());
+            var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough);
+            try
+            {
+                using (file)
+                {
+                    file.Write(content.Span);
+                    file.Flush(flushToDisk: true);
+                }
+                File.Move(temporary, path, overwrite: true);
+                return WatchBackupSaveOutcome.Saved;
+            }
+            catch
+            {
+                try { File.Delete(temporary); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+                throw;
+            }
         }, cancellationToken);
     }
 

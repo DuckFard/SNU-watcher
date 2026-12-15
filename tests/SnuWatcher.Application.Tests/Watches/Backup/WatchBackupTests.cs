@@ -240,6 +240,25 @@ public sealed class WatchBackupTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new WatchRestoreResult(1, 0, 0, WatchRestoreStop.Completed));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunnerKeepsConfirmedAdditionsWhenTheNextCreateFailsOrReturnsAnotherWatch(bool mismatchedId)
+    {
+        var plan = WatchRestorePlan.Create(WatchBackupDocument.FromSubscriptions(Saved(), new Version(1, 0), Now), [], Now);
+        var runtime = new Runtime
+        {
+            FailAt = mismatchedId ? 0 : 2,
+            Failure = new IOException("storage failure"),
+            MismatchedIdAt = mismatchedId ? 2 : 0,
+        };
+
+        var result = await WatchRestoreRunner.RestoreAsync(plan, runtime, TimeProvider.System);
+
+        Assert.Equal(new WatchRestoreResult(2, 1, 0, WatchRestoreStop.Failed), result);
+        Assert.Equal([("create", Active), ("paused", Paused)], runtime.Calls);
+    }
+
     private static void AssertRejected(byte[] bytes, WatchBackupRejection expected) =>
         Assert.Equal(expected, Assert.Throws<WatchBackupFormatException>(() => WatchBackupJson.Parse(bytes)).Rejection);
 
@@ -271,7 +290,8 @@ public sealed class WatchBackupTests
     {
         internal List<(string, Guid)> Calls { get; } = [];
         internal List<NewSubscription> Commands { get; } = [];
-        internal int FailAt, CancelAt;
+        internal int FailAt, CancelAt, MismatchedIdAt;
+        internal Exception? Failure;
         internal Action? OnCreate;
 
         public Task<SubscriptionSnapshot> CreateAsync(NewSubscription command, CancellationToken cancellationToken = default) => Create("create", command);
@@ -280,10 +300,11 @@ public sealed class WatchBackupTests
         private Task<SubscriptionSnapshot> Create(string kind, NewSubscription command)
         {
             Calls.Add((kind, command.Id)); Commands.Add(command); OnCreate?.Invoke();
-            if (Calls.Count == FailAt) throw new InvalidOperationException("refused");
+            if (Calls.Count == FailAt) throw Failure ?? new InvalidOperationException("refused");
             if (Calls.Count == CancelAt) throw new OperationCanceledException();
             var status = kind == "paused" ? WatchStatus.Paused : WatchStatus.Active;
-            var created = new SubscriptionSnapshot(command.Id, 1, 1, command.Kind, command.Label, status, command.InitialNoticeEnabled,
+            var id = Calls.Count == MismatchedIdAt ? Guid.NewGuid() : command.Id;
+            var created = new SubscriptionSnapshot(id, 1, 1, command.Kind, command.Label, status, command.InitialNoticeEnabled,
                 command.Expiry, command.CreatedAtUtc, command.Sections.Select(key => new MemberSnapshot(key, 0, null)));
             return Task.FromResult(created);
         }
