@@ -272,6 +272,57 @@ public sealed class WatchBulkTests
     }
 
     [Fact]
+    public async Task ConfirmedRemoveSkipsTheRemainingWatchWhenAnAdmittedPageMoveClearsItsMark()
+    {
+        await using var fixture = new WatchPresentationFixture { RowsPerPage = 2 };
+        for (var id = 1; id <= 4; id++) fixture.Add(id);
+        var model = fixture.ViewModel;
+        await model.ReloadCommand.ExecuteAsync();
+        await Mark(fixture, 1, 2);
+        await model.RemoveMarkedCommand.ExecuteAsync();
+
+        var firstStarted = Barrier<bool>();
+        var releaseFirst = Barrier<bool>();
+        fixture.Change = async (command, token) =>
+        {
+            if (command.Id == Id(1))
+            {
+                firstStarted.TrySetResult(true);
+                await releaseFirst.Task.WaitAsync(token);
+            }
+            return fixture.Apply(command);
+        };
+        fixture.ReadPage = async (cursor, token) =>
+        {
+            fixture.ReadPage = null;
+            await firstStarted.Task.WaitAsync(token);
+            return await fixture.ReadWatchPageAsync(cursor, cancellationToken: token);
+        };
+
+        Task<UiCommandOutcome> confirm = Task.FromResult(UiCommandOutcome.Unavailable);
+        Task<UiCommandOutcome> next = Task.FromResult(UiCommandOutcome.Unavailable);
+        try
+        {
+            await fixture.Dispatcher.InvokeAsync(() =>
+            {
+                confirm = model.ConfirmRemoveMarkedCommand.ExecuteAsync();
+                next = model.NextCommand.ExecuteAsync();
+            });
+            Assert.Equal(UiCommandOutcome.Completed, await next.WaitAsync(Deadline));
+            Assert.Equal([Id(3), Id(4)], model.State.Rows.Select(row => row.Id));
+            Assert.Empty(model.State.MarkedIds);
+        }
+        finally { releaseFirst.TrySetResult(true); }
+
+        Assert.Equal(UiCommandOutcome.Completed, await confirm.WaitAsync(Deadline));
+        Assert.Equal(Id(1), Assert.IsType<RemoveSubscription>(Assert.Single(fixture.Changes)).Id);
+        Assert.NotNull(fixture.Find(Id(2)));
+        var summary = model.State.BulkSummary!;
+        Assert.Equal((2, 1, 1, 0), (summary.Marked, summary.Applied, summary.Skipped, summary.NotAttempted));
+        Assert.Equal("Ui.BulkSkippedOne", summary.SkippedMessage!.Key);
+    }
+
+    [Fact]
     public async Task BulkActionsWaitForAMutationAndAPendingSelectionAndStopWithTheList()
     {
         await using var fixture = new WatchPresentationFixture();

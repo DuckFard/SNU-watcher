@@ -100,10 +100,13 @@ public enum WatchBulkAction
 /// <summary>What one bulk action did. Counts never claim more than each watch's own result proves.</summary>
 public sealed record WatchBulkSummary
 {
-    internal WatchBulkSummary(WatchBulkAction action, int marked, int applied, int skipped, int conflicts, int failed,
-        int uncertain, int notAttempted, bool reloadFailed)
+    private readonly int selectionSkipped;
+
+    internal WatchBulkSummary(WatchBulkAction action, int marked, int applied, int ineligible, int selectionSkipped,
+        int conflicts, int failed, int uncertain, int notAttempted, bool reloadFailed)
     {
-        Action = action; Marked = marked; Applied = applied; Skipped = skipped; Conflicts = conflicts; Failed = failed;
+        Action = action; Marked = marked; Applied = applied; Skipped = ineligible + selectionSkipped; Conflicts = conflicts; Failed = failed;
+        this.selectionSkipped = selectionSkipped;
         Uncertain = uncertain; NotAttempted = notAttempted; ReloadFailed = reloadFailed;
     }
     /// <summary>The action applied.</summary>
@@ -112,7 +115,7 @@ public sealed record WatchBulkSummary
     public int Marked { get; }
     /// <summary>Watches whose change was saved.</summary>
     public int Applied { get; }
-    /// <summary>Marked watches the action does not apply to.</summary>
+    /// <summary>Watches that were ineligible or no longer marked on the current page.</summary>
     public int Skipped { get; }
     /// <summary>Watches that changed elsewhere since they were shown.</summary>
     public int Conflicts { get; }
@@ -130,9 +133,10 @@ public sealed record WatchBulkSummary
     public WatchCountMessage Headline => Applied == 0 ? new($"Ui.Bulk{Verb}None")
         : Applied == Marked ? new(Applied == 1 ? $"Ui.Bulk{Verb}One" : $"Ui.Bulk{Verb}", Applied)
         : new($"Ui.Bulk{Verb}Some", Applied, Marked);
-    /// <summary>Marked watches the action did not apply to.</summary>
+    /// <summary>Watches that were ineligible or no longer marked on the current page.</summary>
     public WatchCountMessage? SkippedMessage => Skipped == 0 ? null
-        : Counted(Action == WatchBulkAction.Pause ? "Ui.BulkSkippedPause" : "Ui.BulkSkippedResume", Skipped);
+        : Counted(selectionSkipped > 0 ? "Ui.BulkSkipped"
+            : Action == WatchBulkAction.Pause ? "Ui.BulkSkippedPause" : "Ui.BulkSkippedResume", Skipped);
     /// <summary>Watches that changed elsewhere.</summary>
     public WatchCountMessage? ConflictMessage => Conflicts == 0 ? null : Counted("Ui.BulkConflict", Conflicts);
     /// <summary>Watches that could not be changed.</summary>

@@ -14,7 +14,7 @@ public sealed partial class WatchListViewModel
     public UiAsyncCommand ResumeMarkedCommand { get; }
     /// <summary>Asks to confirm removing the marked watches; nothing changes until it is confirmed.</summary>
     public UiAsyncCommand RemoveMarkedCommand { get; }
-    /// <summary>Removes exactly the watches the pending confirmation names.</summary>
+    /// <summary>Removes confirmed watches that are still marked on the current page.</summary>
     public UiAsyncCommand ConfirmRemoveMarkedCommand { get; }
     /// <summary>Withdraws the pending confirmation and keeps the marks.</summary>
     public UiAsyncCommand CancelRemoveMarkedCommand { get; }
@@ -78,13 +78,13 @@ public sealed partial class WatchListViewModel
     /// <summary>
     /// Applies one action to each marked watch through the same runtime command path as the single-watch commands, with
     /// each watch's own shown revision, strictly one after another. A conflict or failure on one watch never stops or
-    /// undoes the others; only cancellation or disposal stops the remaining ones.
+    /// undoes the others. A watch that leaves the marked page is skipped.
     /// </summary>
     private async Task BulkCoreAsync(WatchBulkAction action, CancellationToken token)
     {
         if (!await mutationGate.WaitAsync(0, token).ConfigureAwait(false)) return;
         var targets = ImmutableArray<WatchDefinitionSummary>.Empty;
-        int marked = 0, applied = 0, conflicts = 0, failed = 0, uncertain = 0, attempted = 0;
+        int marked = 0, applied = 0, conflicts = 0, failed = 0, uncertain = 0, attempted = 0, selectionSkipped = 0;
         var removed = ImmutableHashSet<Guid>.Empty;
         var reloadFailed = false;
         try
@@ -107,7 +107,6 @@ public sealed partial class WatchListViewModel
             {
                 token.ThrowIfCancellationRequested();
                 if (stopping) break;
-                attempted++;
                 var now = clock.GetUtcNow();
                 SubscriptionChange command = action switch
                 {
@@ -115,9 +114,26 @@ public sealed partial class WatchListViewModel
                     WatchBulkAction.Resume => new ResumeSubscription(watch.Id, watch.DefinitionRevision, now),
                     _ => new RemoveSubscription(watch.Id, watch.DefinitionRevision, now),
                 };
+                var attemptedBefore = attempted;
                 try
                 {
-                    await commands.ChangeAsync(command, token).ConfigureAwait(false);
+                    Task<SubscriptionSnapshot>? change = null;
+                    await dispatcher.InvokeAsync(() =>
+                    {
+                        if (stopping) return;
+                        token.ThrowIfCancellationRequested();
+                        var state = State;
+                        if (!state.MarkedIds.Contains(watch.Id) || !state.Rows.Any(row => row.Id == watch.Id))
+                        {
+                            selectionSkipped++;
+                            return;
+                        }
+                        // Serialize admission with page publication. The runtime executes the change off the dispatcher.
+                        attempted++;
+                        change = commands.ChangeAsync(command, token);
+                    }).ConfigureAwait(false);
+                    if (change is null) continue;
+                    await change.ConfigureAwait(false);
                     applied++;
                     if (action == WatchBulkAction.Remove) removed = removed.Add(watch.Id);
                 }
@@ -125,10 +141,10 @@ public sealed partial class WatchListViewModel
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
                     // The commit may still finish after this caller stops waiting, as with Ui.SavePending.
-                    uncertain++;
+                    if (attempted != attemptedBefore) uncertain++;
                     throw;
                 }
-                catch (Exception) { failed++; }
+                catch (Exception) when (attempted != attemptedBefore) { failed++; }
             }
             token.ThrowIfCancellationRequested();
             Guid? selected = null;
@@ -153,8 +169,8 @@ public sealed partial class WatchListViewModel
 
         Task PublishBulkAsync()
         {
-            var summary = new WatchBulkSummary(action, marked, applied, marked - targets.Length, conflicts, failed, uncertain,
-                targets.Length - attempted, reloadFailed);
+            var summary = new WatchBulkSummary(action, marked, applied, marked - targets.Length, selectionSkipped,
+                conflicts, failed, uncertain, targets.Length - attempted - selectionSkipped, reloadFailed);
             return dispatcher.InvokeAsync(() =>
             {
                 if (stopping) return;

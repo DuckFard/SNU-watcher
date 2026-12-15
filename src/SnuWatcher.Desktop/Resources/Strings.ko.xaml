@@ -162,6 +162,8 @@
   <sys:String x:Key="Ui.BulkRemovedOne">관심 강좌 1개를 삭제했습니다.</sys:String>
   <sys:String x:Key="Ui.BulkRemovedSome">관심 강좌 {1}개 중 {0}개를 삭제했습니다.</sys:String>
   <sys:String x:Key="Ui.BulkRemovedNone">삭제한 관심 강좌가 없습니다.</sys:String>
+  <sys:String x:Key="Ui.BulkSkipped">관심 강좌 {0}개를 건너뛰었습니다.</sys:String>
+  <sys:String x:Key="Ui.BulkSkippedOne">관심 강좌 1개를 건너뛰었습니다.</sys:String>
   <sys:String x:Key="Ui.BulkSkippedPause">조회 중이 아닌 {0}개는 건너뛰었습니다.</sys:String>
   <sys:String x:Key="Ui.BulkSkippedPauseOne">조회 중이 아닌 1개는 건너뛰었습니다.</sys:String>
   <sys:String x:Key="Ui.BulkSkippedResume">일시 중지 상태가 아니거나 종료 날짜가 지난 {0}개는 건너뛰었습니다.</sys:String>

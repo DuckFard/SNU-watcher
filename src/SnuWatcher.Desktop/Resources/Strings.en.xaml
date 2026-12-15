@@ -162,6 +162,8 @@
   <sys:String x:Key="Ui.BulkRemovedOne">1 watch removed.</sys:String>
   <sys:String x:Key="Ui.BulkRemovedSome">{0} of {1} watches removed.</sys:String>
   <sys:String x:Key="Ui.BulkRemovedNone">No watches were removed.</sys:String>
+  <sys:String x:Key="Ui.BulkSkipped">{0} watches were skipped.</sys:String>
+  <sys:String x:Key="Ui.BulkSkippedOne">1 watch was skipped.</sys:String>
   <sys:String x:Key="Ui.BulkSkippedPause">{0} were skipped because they are not active.</sys:String>
   <sys:String x:Key="Ui.BulkSkippedPauseOne">1 was skipped because it is not active.</sys:String>
   <sys:String x:Key="Ui.BulkSkippedResume">{0} were skipped because they are not paused or their end date has passed.</sys:String>
