@@ -113,6 +113,35 @@ public sealed class WatchBulkTests
         Assert.Null(fixture.ViewModel.State.MessageKey);
     }
 
+    [Theory]
+    [InlineData(1, "Ui.BulkResumedSome")]
+    [InlineData(2, "Ui.BulkResumedNone")]
+    public async Task BulkResumeReportsSectionLimitRefusalsSeparately(int refused, string headlineKey)
+    {
+        await using var fixture = new WatchPresentationFixture();
+        fixture.Add(1, status: WatchStatus.Paused);
+        fixture.Add(2, status: WatchStatus.Paused);
+        fixture.Change = (command, _) => command.Id == Id(1) || refused == 2
+            ? Task.FromException<SubscriptionSnapshot>(new ActiveSectionLimitException())
+            : Task.FromResult(fixture.Apply(command));
+        var model = fixture.ViewModel;
+        await model.ReloadCommand.ExecuteAsync();
+        await Mark(fixture, 1, 2);
+
+        Assert.Equal(UiCommandOutcome.Completed, await model.ResumeMarkedCommand.ExecuteAsync().WaitAsync(Deadline));
+
+        var summary = Assert.IsType<WatchBulkSummary>(model.State.BulkSummary);
+        Assert.Equal(0, summary.Failed);
+        Assert.Null(summary.FailedMessage);
+        Assert.Equal(2 - refused, summary.Applied);
+        Assert.Equal(2, summary.Marked);
+        Assert.Equal(new WatchCountMessage(headlineKey, 2 - refused, refused == 1 ? 2 : 0), summary.Headline);
+        Assert.Equal(refused, summary.LimitRefusals);
+        Assert.Equal(new WatchCountMessage(refused == 1 ? "Ui.BulkLimitOne" : "Ui.BulkLimit", refused), summary.LimitMessage);
+        Assert.Equal(WatchStatus.Paused, fixture.Find(Id(1))!.Subscription.Status);
+        Assert.Equal(refused == 1 ? WatchStatus.Active : WatchStatus.Paused, fixture.Find(Id(2))!.Subscription.Status);
+    }
+
     [Fact]
     public async Task CancellationDuringAChangeLeavesThatResultUncertainAndTriesNoMore()
     {

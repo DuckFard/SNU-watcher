@@ -201,6 +201,8 @@
   <sys:String x:Key="Ui.BulkConflictOne">1 changed elsewhere; review it and try again.</sys:String>
   <sys:String x:Key="Ui.BulkFailed">{0} could not be changed. Check their current status before retrying.</sys:String>
   <sys:String x:Key="Ui.BulkFailedOne">1 could not be changed. Check its current status before retrying.</sys:String>
+  <sys:String x:Key="Ui.BulkLimit">{0} could not be resumed because SNU Watcher's section limit would be exceeded. Pause or remove some watches first.</sys:String>
+  <sys:String x:Key="Ui.BulkLimitOne">1 could not be resumed because SNU Watcher's section limit would be exceeded. Pause or remove some watches first.</sys:String>
   <sys:String x:Key="Ui.BulkUncertain">The result for 1 watch is uncertain. Check its current status before retrying.</sys:String>
   <sys:String x:Key="Ui.BulkNotAttempted">{0} were not changed because the action stopped.</sys:String>
   <sys:String x:Key="Ui.BulkNotAttemptedOne">1 was not changed because the action stopped.</sys:String>

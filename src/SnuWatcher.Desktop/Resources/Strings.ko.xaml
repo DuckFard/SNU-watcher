@@ -201,6 +201,8 @@
   <sys:String x:Key="Ui.BulkConflictOne">1개는 다른 곳에서 변경되었습니다. 확인한 후 다시 시도하세요.</sys:String>
   <sys:String x:Key="Ui.BulkFailed">{0}개는 변경하지 못했습니다. 다시 시도하기 전에 현재 상태를 확인하세요.</sys:String>
   <sys:String x:Key="Ui.BulkFailedOne">1개는 변경하지 못했습니다. 다시 시도하기 전에 현재 상태를 확인하세요.</sys:String>
+  <sys:String x:Key="Ui.BulkLimit">확인할 수 있는 분반 수를 초과하여 관심 강좌 {0}개를 재개하지 못했습니다. 다른 관심 강좌를 먼저 일시 중지하거나 삭제하세요.</sys:String>
+  <sys:String x:Key="Ui.BulkLimitOne">확인할 수 있는 분반 수를 초과하여 관심 강좌 1개를 재개하지 못했습니다. 다른 관심 강좌를 먼저 일시 중지하거나 삭제하세요.</sys:String>
   <sys:String x:Key="Ui.BulkUncertain">관심 강좌 1개의 결과가 확실하지 않습니다. 다시 시도하기 전에 현재 상태를 확인하세요.</sys:String>
   <sys:String x:Key="Ui.BulkNotAttempted">작업이 중단되어 {0}개는 변경하지 않았습니다.</sys:String>
   <sys:String x:Key="Ui.BulkNotAttemptedOne">작업이 중단되어 1개는 변경하지 않았습니다.</sys:String>

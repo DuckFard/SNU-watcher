@@ -103,10 +103,11 @@ public sealed record WatchBulkSummary
     private readonly int selectionSkipped;
 
     internal WatchBulkSummary(WatchBulkAction action, int marked, int applied, int ineligible, int selectionSkipped,
-        int conflicts, int failed, int uncertain, int notAttempted, bool reloadFailed)
+        int conflicts, int failed, int limitRefusals, int uncertain, int notAttempted, bool reloadFailed)
     {
         Action = action; Marked = marked; Applied = applied; Skipped = ineligible + selectionSkipped; Conflicts = conflicts; Failed = failed;
         this.selectionSkipped = selectionSkipped;
+        LimitRefusals = limitRefusals;
         Uncertain = uncertain; NotAttempted = notAttempted; ReloadFailed = reloadFailed;
     }
     /// <summary>The action applied.</summary>
@@ -121,6 +122,8 @@ public sealed record WatchBulkSummary
     public int Conflicts { get; }
     /// <summary>Watches whose change failed without being saved.</summary>
     public int Failed { get; }
+    /// <summary>Watches that could not be resumed because of the active section limit.</summary>
+    public int LimitRefusals { get; }
     /// <summary>Watches whose change was interrupted with an unknown result.</summary>
     public int Uncertain { get; }
     /// <summary>Watches not tried because the action was canceled first.</summary>
@@ -141,6 +144,8 @@ public sealed record WatchBulkSummary
     public WatchCountMessage? ConflictMessage => Conflicts == 0 ? null : Counted("Ui.BulkConflict", Conflicts);
     /// <summary>Watches that could not be changed.</summary>
     public WatchCountMessage? FailedMessage => Failed == 0 ? null : Counted("Ui.BulkFailed", Failed);
+    /// <summary>Watches that could not be resumed because of the active section limit.</summary>
+    public WatchCountMessage? LimitMessage => LimitRefusals == 0 ? null : Counted("Ui.BulkLimit", LimitRefusals);
     /// <summary>A watch whose result is unknown; at most one, because changes run one at a time.</summary>
     public WatchCountMessage? UncertainMessage => Uncertain == 0 ? null : new("Ui.BulkUncertain", Uncertain);
     /// <summary>Watches not tried.</summary>
