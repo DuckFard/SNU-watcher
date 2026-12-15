@@ -1,3 +1,5 @@
+using SnuWatcher.Application.Persistence;
+
 namespace SnuWatcher.Application.Monitoring.Scheduling;
 
 public enum WatchMonitorProfile { Faster, Normal, LowActivity }
@@ -6,7 +8,7 @@ public enum WatchMonitorProfile { Faster, Normal, LowActivity }
 public sealed record WatchMonitorOptions
 {
     public WatchMonitorOptions(WatchMonitorProfile profile = WatchMonitorProfile.Normal, int maxConcurrentQueries = 4,
-        int maxUniqueSections = 2000, int maxCommitAttempts = 3, int jitterPercent = 5,
+        int maxUniqueSections = PersistenceLimits.MaxSections, int maxCommitAttempts = 3, int jitterPercent = 5,
         TimeSpan? recoveryStagger = null, TimeSpan? catalogRefreshInterval = null, TimeSpan? commitRetryDelay = null,
         long initialPreferencesRevision = 0)
     {

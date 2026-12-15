@@ -33,6 +33,8 @@ The latest completed attempt and the last successful counts are separate facts. 
 
 [Legacy migration](migration.md) documents explicit source selection, bounded read-only snapshots, catalog confirmation, historical provenance, the atomic idempotent import ledger and backup/recovery boundaries. Imported counts never initialize a live baseline or acknowledge an alert.
 
+The store checks the union of distinct section keys from effectively active watches before creating or resuming a watch, in the same write transaction as the mutation. Membership comes from each watch’s current activation generation, and an expiry boundary at or before the transaction’s evaluation time excludes that watch. A rejected change leaves the watch catalog untouched. The store and the default monitor share the 2,000-section limit.
+
 ## Source admission and freshness
 
 `ICourseSource` returns immutable complete, partial or failed reads. Catalog selectors remain opaque and exact. Section keys retain all six identity fields, including leading-zero sections; there is no current-term or alias fallback. Verified rows from a partial search remain usable, while absent or invalid rows stay unknown. Original page receipt times and query completion remain distinct. Fixed diagnostic codes cross the Application boundary; raw server messages do not.

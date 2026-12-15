@@ -16,11 +16,11 @@ public static class WatchQueryPlanner
 
     /// <summary>
     /// Union active sections into exact course queries, with visible blocked sections. The default
-    /// 2000-section bound (configurable through 10000) limits this operation's resources; it is not
-    /// a persistence capacity. Catalogs must contain at most one snapshot per academic year.
+    /// bound matches the store's active section limit. Callers can configure the planning bound
+    /// through 10000. Catalogs must contain at most one snapshot per academic year.
     /// </summary>
     public static WatchQueryPlan Plan(IEnumerable<SubscriptionSnapshot> subscriptions,
-        IEnumerable<CourseCatalogData> catalogs, DateTimeOffset now, int maxUniqueSections = 2000)
+        IEnumerable<CourseCatalogData> catalogs, DateTimeOffset now, int maxUniqueSections = PersistenceLimits.MaxSections)
     {
         if (maxUniqueSections is < 1 or > 10_000) throw new ArgumentOutOfRangeException(nameof(maxUniqueSections));
         var watches = PersistenceValidation.Snapshot(subscriptions, MaximumInputSubscriptions, nameof(subscriptions));

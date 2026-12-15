@@ -39,6 +39,10 @@ public sealed partial class WatchListViewModel
             await dispatcher.InvokeAsync(() => SetMessage(pageLoaded && detailsLoaded
                 ? "Ui.WatchSaved" : "Ui.WatchSavedReloadFailed")).ConfigureAwait(false);
         }
+        catch (ActiveSectionLimitException)
+        {
+            await dispatcher.InvokeAsync(() => SetMessage("Ui.ActiveSectionLimit")).ConfigureAwait(false);
+        }
         catch (StoreVersionConflictException)
         {
             var selected = State.SelectedId;
