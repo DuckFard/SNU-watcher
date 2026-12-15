@@ -123,13 +123,17 @@ public sealed partial class StudentShellViewModel : INotifyPropertyChanged, IAsy
         RequireUi();
         if (closed) return;
         this.failure ??= failure;
+        var reachableAgain = false;
         if (snapshot is not null)
         {
             var next = snapshot.Queries.Select(query => query.NextCheckIn).Where(value => value is not null).Min();
+            reachableAgain = SourceMayBeReachableAgain(snapshot);
             runtime = new(snapshot.IsOnline, snapshot.IsSuspended, snapshot.ReasonCode, next);
             runtimeReceivedAt = clock.GetTimestamp();
         }
         PublishSource();
+        // Like Try again, and only while it is offered: one paced term read per sign, never a retry loop.
+        if (reachableAgain) _ = Search.RetryCurrentTermAfterRecoveryAsync();
         if (committedGeneration is { } generation)
         {
             if (generation > dirtyGeneration) dirtyGeneration = generation;
