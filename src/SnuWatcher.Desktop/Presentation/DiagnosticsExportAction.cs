@@ -22,7 +22,7 @@ internal sealed class DiagnosticsExportAction(IUiDispatcher dispatcher) : IDiagn
             {
                 Title = System.Windows.Application.Current.TryFindResource("Ui.DiagnosticsExport") as string ?? "Export diagnostics",
                 Filter = "JSON (*.json)|*.json", DefaultExt = ".json", AddExtension = true,
-                FileName = "snu-watcher-diagnostics.json", OverwritePrompt = false, CheckPathExists = true,
+                FileName = "snu-watcher-diagnostics.json", OverwritePrompt = true, CheckPathExists = true,
             };
             if (dialog.ShowDialog() == true) selected = dialog.FileName;
         }, cancellationToken).ConfigureAwait(false);

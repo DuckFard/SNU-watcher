@@ -78,22 +78,58 @@ public sealed class DiagnosticsTests
     }
 
     [Fact]
-    public async Task ExportCreatesNewFileAndNeverOverwritesAnExistingSelection()
+    public async Task SecondSaveReplacesAnExistingReport()
     {
-        var directory = Path.Combine(Path.GetTempPath(), "SnuWatcher-diagnostics-test-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory); var path = Path.Combine(directory, "report.json");
-        var other = Path.Combine(directory, "canceled.json");
+        var directory = Directory.CreateTempSubdirectory("SnuWatcher-diagnostics-test-");
+        var path = Path.Combine(directory.FullName, "report.json");
+        var snapshot = Snapshot();
         try
         {
-            Assert.Equal(DiagnosticsExportOutcome.Saved, await DiagnosticsFileExporter.SaveAsync(path, Snapshot()));
-            var original = await File.ReadAllBytesAsync(path);
-            await Assert.ThrowsAsync<IOException>(() => DiagnosticsFileExporter.SaveAsync(path, Snapshot()));
-            Assert.Equal(original, await File.ReadAllBytesAsync(path));
-            using var canceled = new CancellationTokenSource(); canceled.Cancel();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => DiagnosticsFileExporter.SaveAsync(other, Snapshot(), canceled.Token));
-            Assert.False(File.Exists(other));
+            await File.WriteAllTextAsync(path, "previous report");
+
+            Assert.Equal(DiagnosticsExportOutcome.Saved, await DiagnosticsFileExporter.SaveAsync(path, snapshot));
+
+            Assert.Equal(DiagnosticsJson.Serialize(snapshot), await File.ReadAllBytesAsync(path));
         }
-        finally { File.Delete(path); File.Delete(other); Directory.Delete(directory); }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public async Task SavingOverALockedReportPreservesItAndLeavesNoTemporaryFile()
+    {
+        var directory = Directory.CreateTempSubdirectory("SnuWatcher-diagnostics-test-");
+        var path = Path.Combine(directory.FullName, "report.json");
+        try
+        {
+            await File.WriteAllTextAsync(path, "previous report");
+
+            using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var error = await Record.ExceptionAsync(() => DiagnosticsFileExporter.SaveAsync(path, Snapshot()));
+                Assert.True(error is IOException or UnauthorizedAccessException, error?.ToString());
+            }
+
+            Assert.Equal("previous report", await File.ReadAllTextAsync(path));
+            Assert.Empty(directory.GetFiles("*.tmp"));
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public async Task SaveCanceledBeforeWritingCreatesNoReportOrTemporaryFile()
+    {
+        var directory = Directory.CreateTempSubdirectory("SnuWatcher-diagnostics-test-");
+        var path = Path.Combine(directory.FullName, "report.json");
+        try
+        {
+            using var canceled = new CancellationTokenSource();
+            canceled.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => DiagnosticsFileExporter.SaveAsync(path, Snapshot(), canceled.Token));
+
+            Assert.Empty(directory.GetFiles());
+        }
+        finally { directory.Delete(recursive: true); }
     }
 
     [Fact]

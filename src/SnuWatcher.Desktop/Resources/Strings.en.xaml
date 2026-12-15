@@ -36,7 +36,7 @@
   <sys:String x:Key="Ui.DiagnosticsChecked">Local diagnostics refreshed.</sys:String>
   <sys:String x:Key="Ui.DiagnosticsSaved">The diagnostics report was saved.</sys:String>
   <sys:String x:Key="Ui.DiagnosticsCanceled">The export was canceled.</sys:String>
-  <sys:String x:Key="Ui.DiagnosticsFailed">Diagnostics did not complete. Try again. If a save failed, an incomplete file may remain; choose a new filename.</sys:String>
+  <sys:String x:Key="Ui.DiagnosticsFailed">Diagnostics did not complete. Try again.</sys:String>
   <sys:String x:Key="Ui.DiagnosticsMeasured">Last local measurement:</sys:String>
   <sys:String x:Key="Ui.DiagnosticsStorageNote">File sizes in bytes. A dash means missing or unavailable, never zero. Sidecars can appear or disappear while the app runs. Check records older than 7 days are removed automatically. Watches and alert history are kept.</sys:String>
   <sys:String x:Key="Ui.DiagnosticsDatabase">Database</sys:String>
@@ -44,7 +44,7 @@
   <sys:String x:Key="Ui.DiagnosticsShm">Shared-memory file (SHM)</sys:String>
   <sys:String x:Key="Ui.DiagnosticsStorageUnavailable">Some file metadata is unavailable. A complete storage total cannot be determined.</sys:String>
   <sys:String x:Key="Ui.DiagnosticsStorageWarning">Local storage is at least 256 MiB. SNU Watcher only warns: it does not delete alert history or stop monitoring. Review storage before prolonged use.</sys:String>
-  <sys:String x:Key="Ui.DiagnosticsExportNote">Choose a new filename; existing files are never replaced. Close the Save dialog to finish cancellation or shutdown. This report is not a database backup and does not contain your watches; use Back up watches for that.</sys:String>
+  <sys:String x:Key="Ui.DiagnosticsExportNote">Confirm in the Save dialog to replace an existing file. Close the Save dialog to finish cancellation or shutdown. This report is not a database backup and does not contain your watches; use Back up watches for that.</sys:String>
   <sys:String x:Key="Ui.WatchBackupTitle">Back up watches</sys:String>
   <sys:String x:Key="Ui.WatchBackupNote">Keep this file private. It contains your course choices and is unencrypted. Confirm in the Save dialog to replace an existing file.</sys:String>
   <sys:String x:Key="Ui.WatchBackupSave">Save watches to a file…</sys:String>
