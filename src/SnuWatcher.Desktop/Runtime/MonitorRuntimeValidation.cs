@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -36,27 +37,37 @@ internal static class MonitorRuntimeValidation
         WindowsMonitoringHost? host = null;
         var source = new MonitorRuntimeValidationSource();
         var channel = new MonitorRuntimeValidationChannel();
+        // A FAILED result names the stage that failed and times each one, so a CI failure explains itself.
+        var stages = new RuntimeValidationStages();
         try
         {
             profile = RuntimeProfile.OpenValidationRun(runId);
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+            stages.Begin("openHost");
             var opened = await WindowsMonitoringHost.OpenValidationAsync(profile, () => source, channel,
                 cancellationToken: deadline.Token);
             host = opened.Host ?? throw new InvalidOperationException("validation_owner_already_owned");
             if (source.Calls != 0) throw new InvalidOperationException("validation_empty_host_requested_source");
+            stages.Begin("createWatch");
             var watchId = Guid.NewGuid();
             await host.Session.CreateAsync(new(watchId, "Private runtime validation", SubscriptionKind.Section,
                 [MonitorRuntimeValidationSource.Key], true, null, DateTimeOffset.UtcNow), deadline.Token);
+            stages.Begin("waitForAlert");
             var envelope = await channel.Invoked.Task.WaitAsync(deadline.Token);
+            stages.Begin("stop");
             var stopped = await StopAndRetryAsync(host);
             if (!stopped) throw new InvalidOperationException("validation_stop_blocked");
             await host.DisposeAsync();
-            var reopened = await VerifyReopenAsync(profile, watchId, envelope, deadline.Token);
+            stages.Begin("reopenCheck");
+            if (!await VerifyReopenAsync(profile, watchId, envelope, deadline.Token))
+                throw new InvalidOperationException("validation_proof_incomplete");
+            stages.Begin("ownerHandoff");
             var handoff = await DatabaseOwnerGate.TryAcquireAsync(profile.ApplicationId, deadline.Token);
             var handedOff = handoff.Disposition == DatabaseOwnerDisposition.Acquired && handoff.Lease is not null;
             if (handoff.Lease is not null) await handoff.Lease.DisposeAsync();
-            if (!reopened || !handedOff || !source.IsDisposed || channel.Calls != 1)
-                throw new InvalidOperationException("validation_proof_incomplete");
+            if (!handedOff) throw new InvalidOperationException("validation_proof_incomplete");
+            stages.Begin("finalProof");
+            if (!source.IsDisposed || channel.Calls != 1) throw new InvalidOperationException("validation_proof_incomplete");
             WriteResult(profile, new
             {
                 schemaVersion = 1, codePath = "monitor-validation", testStatus = "PASSED", code = "desktop_runtime_validation_passed",
@@ -68,9 +79,12 @@ internal static class MonitorRuntimeValidation
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
+            var failure = stages.Fail(error);
             if (error is WindowsMonitoringHostStartupException retained) host = retained.Host;
+            var stopStarted = Stopwatch.GetTimestamp();
             var drained = host is null || await StopAndRetryAsync(host);
             if (drained && host is not null) await host.DisposeAsync();
+            var failureStopMilliseconds = (long)Stopwatch.GetElapsedTime(stopStarted).TotalMilliseconds;
             var code = drained ? "desktop_runtime_validation_failed" : "validation_stop_blocked";
             if (profile is not null)
             {
@@ -82,6 +96,9 @@ internal static class MonitorRuntimeValidation
                         runId = runId.ToString("N"), profileGuarded = true, noLiveHttp = true, httpRequests = 0,
                         noOsNotifications = true, nativeNotificationCalls = 0, simulatedAcceptance = channel.Calls > 0,
                         simulatedSendCount = channel.Calls, workersDrained = drained, ownerHandoff = false,
+                        failedStage = failure.Stage, failedStageMilliseconds = failure.StageMilliseconds,
+                        stageMilliseconds = failure.FinishedStageMilliseconds, exceptionType = failure.ExceptionType,
+                        innerExceptionType = failure.InnerExceptionType, failureStopMilliseconds,
                     });
                 }
                 catch (Exception writeFailure) when (writeFailure is IOException or UnauthorizedAccessException or InvalidOperationException)
