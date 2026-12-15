@@ -70,6 +70,7 @@ Test output goes to the ignored `artifacts/` folder and grows fast: one UI journ
 - Don't install, uninstall or run SNU Watcher on the maintainer's PC outside the test scripts. Clean-machine checks run in the maintainer's VM ([docs/native-validation.md](docs/native-validation.md)).
 - When you fix a bug, add a test that fails before your change and passes after it.
 - Work on a branch and open a pull request into `main`. Don't push to `main`, merge, tag, publish a release, change the version in `release.json` or sign anything. The maintainer does those ([docs/releases.md](docs/releases.md)).
+- Dependabot opens dependency pull requests. Don't edit them, merge them, or base a branch on them.
 - Write commit subjects as `type: what changed` in plain lower-case words, with `fix:`, `feat:`, `test:`, `docs:` or `release:`. Don't add AI attribution or co-author lines to commits or pull requests.
 - Keep personal data out of the repo: no real watch databases, logs, screenshots with personal details, or paths that contain a user name.
 - Don't write passwords, tokens or other secrets to files, in the repo or anywhere else on the maintainer's PC. If a step needs one, ask the maintainer.
