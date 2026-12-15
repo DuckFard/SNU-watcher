@@ -21,7 +21,8 @@ public sealed partial class StudentShellViewModel
 
         if (Search.LoadCurrentTermCommand.IsExecuting || Search.SearchCommand.IsExecuting)
         {
-            if (reachableAgain && state.CatalogState == CourseUiLoadState.Loading) pendingTermRecovery = true;
+            if (reachableAgain && state.CatalogState is CourseUiLoadState.Loading or CourseUiLoadState.Failed)
+                pendingTermRecovery = true;
             return;
         }
 

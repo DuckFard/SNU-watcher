@@ -92,6 +92,30 @@ public sealed class ShellTermRecoveryTests
     }
 
     [Fact]
+    public async Task ReconnectingWhenFailureIsPublishedRetriesAfterTheCommandFinishes()
+    {
+        await using var fixture = new ShellFixture();
+        await SignalAsync(fixture, ShellPorts.Runtime(online: false));
+        fixture.Ports.CatalogHandler = (_, _) => Task.FromResult(Offline());
+        int? readsAtRecovery = null;
+        fixture.Search.Model.PropertyChanged += (_, _) =>
+        {
+            if (readsAtRecovery is not null || !fixture.Search.LoadCurrentTermCommand.IsExecuting
+                || fixture.Search.Model.State.CatalogState != CourseUiLoadState.Failed) return;
+            fixture.Ports.CatalogHandler = (query, _) => Current(query);
+            fixture.Shell.UpdateRuntime(ShellPorts.Runtime(online: true), null);
+            readsAtRecovery = fixture.Ports.HttpCalls;
+        };
+
+        Assert.Equal(UiCommandOutcome.Completed, await fixture.Search.LoadCurrentTermCommand.ExecuteAsync());
+        Assert.Equal(1, readsAtRecovery);
+        await ReadSettledAsync(fixture);
+        Assert.Equal(2, fixture.Ports.HttpCalls);
+        Assert.NotNull(fixture.Search.SelectedTerm);
+        Assert.Null(fixture.Search.Model.State.IssueKey);
+    }
+
+    [Fact]
     public async Task SignsDuringARunningReadCoalesceAndAnotherFailureKeepsTheNotice()
     {
         await using var fixture = new ShellFixture();
