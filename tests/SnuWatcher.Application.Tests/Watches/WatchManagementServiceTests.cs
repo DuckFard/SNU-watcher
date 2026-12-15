@@ -24,6 +24,7 @@ public sealed class WatchManagementServiceTests
 
     [Theory]
     [InlineData("create")]
+    [InlineData("createPaused")]
     [InlineData("change")]
     [InlineData("import")]
     public async Task MutationUsesTheSharedGateThroughCompletionAndForwardsExactCommandAndToken(string operation)
@@ -55,6 +56,7 @@ public sealed class WatchManagementServiceTests
 
     [Theory]
     [InlineData("create")]
+    [InlineData("createPaused")]
     [InlineData("change")]
     [InlineData("import")]
     public async Task CanceledWaitCannotInvokeStoreOrReleaseAnotherOwnersGate(string operation)
@@ -73,6 +75,7 @@ public sealed class WatchManagementServiceTests
 
     [Theory]
     [InlineData("create")]
+    [InlineData("createPaused")]
     [InlineData("change")]
     [InlineData("import")]
     public async Task StoreFailurePropagatesUnchangedAndReleasesGate(string operation)
@@ -92,6 +95,7 @@ public sealed class WatchManagementServiceTests
 
     [Theory]
     [InlineData("create")]
+    [InlineData("createPaused")]
     [InlineData("change")]
     [InlineData("import")]
     public async Task NullCommandFailsWithoutAcquiringGate(string operation)
@@ -106,49 +110,12 @@ public sealed class WatchManagementServiceTests
         Assert.Equal(0, gate.CurrentCount);
     }
 
-    [Fact]
-    public async Task CreatePausedHoldsTheGateAcrossCreateAndPauseAndFinishesThePauseUncancelled()
-    {
-        using var gate = new SemaphoreSlim(1, 1);
-        using var cancellation = new CancellationTokenSource();
-        var store = new MutationStore { OnMutation = () => { Assert.Equal(0, gate.CurrentCount); return Task.CompletedTask; } };
-        var command = (NewSubscription)Command("create");
-
-        await new WatchManagementService(store, gate).CreatePausedAsync(command, TimeProvider.System, cancellation.Token);
-
-        Assert.Same(command, store.Calls[0].Command);
-        Assert.Equal(cancellation.Token, store.Calls[0].Token);
-        var pause = Assert.IsType<PauseSubscription>(store.Calls[1].Command);
-        Assert.Equal((command.Id, 1L), (pause.Id, pause.ExpectedRevision));
-        Assert.Equal(CancellationToken.None, store.Calls[1].Token);
-        Assert.Equal(1, gate.CurrentCount);
-    }
-
-    [Fact]
-    public async Task FailedPauseAfterCreateReportsTheCommittedActiveWatch()
-    {
-        using var gate = new SemaphoreSlim(1, 1);
-        var failure = new StoreVersionConflictException();
-        var calls = 0;
-        var store = new MutationStore { OnMutation = () => ++calls == 2 ? Task.FromException(failure) : Task.CompletedTask };
-        var service = new WatchManagementService(store, gate);
-
-        var error = await Assert.ThrowsAsync<WatchPauseAfterCreateException>(() =>
-            service.CreatePausedAsync((NewSubscription)Command("create"), TimeProvider.System));
-
-        Assert.Same(failure, error.InnerException);
-        Assert.Equal(WatchStatus.Active, error.Created.Status);
-        Assert.Equal(1, gate.CurrentCount);
-        await Assert.ThrowsAsync<ArgumentNullException>(() => service.CreatePausedAsync(null!, TimeProvider.System));
-        await Assert.ThrowsAsync<ArgumentNullException>(() => service.CreatePausedAsync((NewSubscription)Command("create"), null!));
-    }
-
     private static object Command(string operation)
     {
         var creation = new NewSubscription(Guid.NewGuid(), "Statistics", SubscriptionKind.Section, [Key], true, null, Now);
         return operation switch
         {
-            "create" => creation,
+            "create" or "createPaused" => creation,
             "change" => new PauseSubscription(creation.Id, 7, Now),
             _ => new LegacyImportBatch([new(new(2026, "U000200002", "F32.102", "012"), Key, creation)]),
         };
@@ -158,6 +125,7 @@ public sealed class WatchManagementServiceTests
         CancellationToken token) => operation switch
     {
         "create" => await service.CreateAsync((NewSubscription)command, token),
+        "createPaused" => await service.CreatePausedAsync((NewSubscription)command, token),
         "change" => await service.ChangeAsync((SubscriptionChange)command, token),
         _ => await service.ImportLegacyAsync((LegacyImportBatch)command, token),
     };
@@ -167,13 +135,20 @@ public sealed class WatchManagementServiceTests
         public Func<Task> OnMutation { get; init; } = () => Task.CompletedTask;
         public object? Command { get; private set; }
         public CancellationToken Token { get; private set; }
-        public List<(object Command, CancellationToken Token)> Calls { get; } = [];
         public object? Result { get; private set; }
 
         public async Task<SubscriptionSnapshot> CreateSubscriptionAsync(NewSubscription command, CancellationToken token)
         {
             await MutateAsync(command, token);
             var result = Snapshot(command.Id);
+            Result = result;
+            return result;
+        }
+
+        public async Task<SubscriptionSnapshot> CreatePausedSubscriptionAsync(NewSubscription command, CancellationToken token)
+        {
+            await MutateAsync(command, token);
+            var result = Snapshot(command.Id, WatchStatus.Paused);
             Result = result;
             return result;
         }
@@ -199,12 +174,11 @@ public sealed class WatchManagementServiceTests
         {
             Command = command;
             Token = token;
-            Calls.Add((command, token));
             await OnMutation();
         }
 
-        private static SubscriptionSnapshot Snapshot(Guid id) =>
-            new(id, 1, 1, SubscriptionKind.Section, "Statistics", WatchStatus.Active, true, null, Now, [new(Key, 0, null)]);
+        private static SubscriptionSnapshot Snapshot(Guid id, WatchStatus status = WatchStatus.Active) =>
+            new(id, 1, 1, SubscriptionKind.Section, "Statistics", status, true, null, Now, [new(Key, 0, null)]);
 
         public Task<IssuedCheck> IssueCheckAsync(CheckIssue issue, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<ImmutableArray<SubscriptionSnapshot>> ListSubscriptionsAsync(CancellationToken cancellationToken) => throw new NotSupportedException();

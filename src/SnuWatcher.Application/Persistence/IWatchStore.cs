@@ -14,6 +14,8 @@ public interface IWatchStore
     Task<IssuedCheck> IssueCheckAsync(CheckIssue issue, CancellationToken cancellationToken);
     /// <summary>Create and read the activation watermark in the same transaction as attempt issuance uses.</summary>
     Task<SubscriptionSnapshot> CreateSubscriptionAsync(NewSubscription command, CancellationToken cancellationToken);
+    /// <summary>Atomically create a paused watch and its membership.</summary>
+    Task<SubscriptionSnapshot> CreatePausedSubscriptionAsync(NewSubscription command, CancellationToken cancellationToken);
     /// <summary>CAS definition revision; resume starts a generation, rename/expiry edits preserve initialization.</summary>
     Task<SubscriptionSnapshot> ChangeSubscriptionAsync(SubscriptionChange command, CancellationToken cancellationToken);
     Task<ImmutableArray<SubscriptionSnapshot>> ListSubscriptionsAsync(CancellationToken cancellationToken);

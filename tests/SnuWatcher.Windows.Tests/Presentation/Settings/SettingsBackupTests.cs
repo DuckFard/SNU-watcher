@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using SnuWatcher.Application.Monitoring.Hosting;
 using SnuWatcher.Application.Persistence;
-using SnuWatcher.Application.Watches;
 using SnuWatcher.Application.Watches.Backup;
 using SnuWatcher.Core;
 using SnuWatcher.Windows.Presentation.Common;
@@ -90,24 +89,9 @@ public sealed class SettingsBackupTests
         ports.Known = [nowPresent.Id];
         await model.ConfirmRestoreCommand.ExecuteAsync();
         Assert.Equal(added.Id, Assert.Single(ports.Created).Id);
-        Assert.Equal(new WatchRestoreResult(2, 1, 0, WatchRestoreStop.Failed), model.BackupModel.State.Result);
+        Assert.Equal(new WatchRestoreResult(2, 1, WatchRestoreStop.Failed), model.BackupModel.State.Result);
         Assert.Equal("Ui.WatchRestorePartial", model.BackupModel.State.IssueKey);
         Assert.Null(model.BackupModel.State.Preview);
-    }
-
-    [Fact]
-    public async Task FailedPauseShowsTheAddedWatchAndOffersThePauseGuidance()
-    {
-        await using var dispatcher = new DedicatedUiDispatcher();
-        var paused = Entry(status: WatchBackupStatus.Paused);
-        var ports = new BackupPorts { Content = File(paused) };
-        await using var model = CreateModel(dispatcher, ports);
-        await model.OpenWatchBackupCommand.ExecuteAsync();
-        await model.ConfirmRestoreCommand.ExecuteAsync();
-
-        Assert.Equal(paused.Id, Assert.Single(ports.Created).Id);
-        Assert.Equal(new WatchRestoreResult(1, 1, 1, WatchRestoreStop.Completed), model.BackupModel.State.Result);
-        Assert.True(model.BackupModel.State.HasUnpausedWatches);
     }
 
     [Fact]
@@ -138,9 +122,9 @@ public sealed class SettingsBackupTests
         new(new SettingsStore(), new SettingsProfile(), dispatcher, new SettingsClock(),
             watchBackup: ports, watchCommands: ports, backupFiles: ports, applicationVersion: new Version(1, 2));
 
-    private static WatchBackupEntry Entry(bool expired = false, WatchBackupStatus status = WatchBackupStatus.Active) =>
+    private static WatchBackupEntry Entry(bool expired = false) =>
         new(Guid.NewGuid(), "Fixture", SubscriptionKind.Section, [new SectionKey(2026, "W", "01", "722.451", "012", "00")],
-            true, expired ? new DateOnly(2026, 10, 31) : null, status);
+            true, expired ? new DateOnly(2026, 10, 31) : null, WatchBackupStatus.Active);
 
     private static ReadOnlyMemory<byte> File(params WatchBackupEntry[] entries) =>
         WatchBackupJson.Serialize(new(new Version(1, 2), SettingsClock.Now, entries));
@@ -166,11 +150,8 @@ public sealed class SettingsBackupTests
             return Task.FromResult(new SubscriptionSnapshot(command.Id, 1, 1, command.Kind, command.Label, WatchStatus.Active,
                 command.InitialNoticeEnabled, command.Expiry, command.CreatedAtUtc, command.Sections.Select(key => new MemberSnapshot(key, 0, null))));
         }
-        public async Task<SubscriptionSnapshot> CreatePausedAsync(NewSubscription command, CancellationToken cancellationToken = default)
-        {
-            var created = await CreateAsync(command, cancellationToken);
-            throw new WatchPauseAfterCreateException(created, new IOException("private store detail"));
-        }
+        public Task<SubscriptionSnapshot> CreatePausedAsync(NewSubscription command, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
         public Task<SubscriptionSnapshot> ChangeAsync(SubscriptionChange command, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
         public Task<OwnedRefreshResult> RefreshAsync(SectionKey key, CancellationToken cancellationToken = default) =>

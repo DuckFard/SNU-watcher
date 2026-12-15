@@ -7,23 +7,29 @@ namespace SnuWatcher.Infrastructure.Persistence;
 
 public sealed partial class SqliteWatchStore
 {
-    public Task<SubscriptionSnapshot> CreateSubscriptionAsync(NewSubscription command, CancellationToken cancellationToken = default)
+    public Task<SubscriptionSnapshot> CreateSubscriptionAsync(NewSubscription command, CancellationToken cancellationToken = default) =>
+        CreateSubscriptionAsync(command, initiallyPaused: false, cancellationToken);
+
+    public Task<SubscriptionSnapshot> CreatePausedSubscriptionAsync(NewSubscription command, CancellationToken cancellationToken = default) =>
+        CreateSubscriptionAsync(command, initiallyPaused: true, cancellationToken);
+
+    private Task<SubscriptionSnapshot> CreateSubscriptionAsync(NewSubscription command, bool initiallyPaused, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
         return _lane.ExecuteAsync(connection =>
         {
             using var transaction = BeginWrite(connection);
-            var result = CreateWithinTransaction(connection, transaction, command);
+            var result = CreateWithinTransaction(connection, transaction, command, initiallyPaused);
             transaction.Commit();
             return result.Subscription;
         }, cancellationToken);
     }
 
     private (SubscriptionSnapshot Subscription, bool Created) CreateWithinTransaction(SqliteConnection connection,
-        SqliteTransaction transaction, NewSubscription command)
+        SqliteTransaction transaction, NewSubscription command, bool initiallyPaused = false)
     {
         var id = command.Id.ToString("N");
-        var facts = StoreWire.CreateFacts(command);
+        var facts = StoreWire.CreateFacts(command, initiallyPaused);
         var original = (string?)Scalar(connection, transaction, "SELECT createFacts FROM Subscriptions WHERE id=$id;", ("$id", id));
         if (original is not null)
         {
@@ -40,6 +46,8 @@ public sealed partial class SqliteWatchStore
         var watermark = Metadata(connection, transaction, "issuedOrdinal");
         var snapshot = new SubscriptionSnapshot(command.Id, 1, 1, command.Kind, command.Label, WatchStatus.Active,
             command.InitialNoticeEnabled, command.Expiry, command.CreatedAtUtc, command.Sections.Select(k => new MemberSnapshot(k, watermark, null)));
+        // Apply the pause to the in-memory snapshot so the first persisted state is paused.
+        if (initiallyPaused) snapshot = ApplyChange(snapshot, new PauseSubscription(snapshot.Id, snapshot.DefinitionRevision, now), watermark);
         Run(connection, transaction, "INSERT INTO Subscriptions(id,createFacts,snapshot) VALUES($id,$facts,$snapshot);",
             ("$id", id), ("$facts", facts), ("$snapshot", StoreWire.Subscription(snapshot)));
         InsertMembers(connection, transaction, snapshot);

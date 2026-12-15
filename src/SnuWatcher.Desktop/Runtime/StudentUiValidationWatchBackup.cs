@@ -73,7 +73,7 @@ internal static partial class StudentUiValidation
         await RequireReachableAsync(BoundButton(window, settings.ConfirmRestoreCommand), window, "ui_watch_backup_confirm_unreachable");
         await InvokeCommandAsync(window, settings.ConfirmRestoreCommand, token);
         var restored = (await host.WatchBackup.ListSubscriptionsAsync(token)).Single(watch => watch.Id == fixture.Id);
-        Require(settings.BackupModel.State.Result is { Added: 1, NotPaused: 0, Stop: WatchRestoreStop.Completed }
+        Require(settings.BackupModel.State.Result is { Added: 1, Stop: WatchRestoreStop.Completed }
             && restored.Status == WatchStatus.Paused && restored.InitialNoticeEnabled
             && restored.Members.Single().Key == StudentUiValidationSource.Key012
             && files.SaveIntents == 2 && files.OpenIntents == 2 && source.Calls == requests, "ui_watch_backup_restore_invalid");

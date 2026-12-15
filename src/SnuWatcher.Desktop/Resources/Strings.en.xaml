@@ -71,7 +71,6 @@
   <sys:String x:Key="Ui.WatchRestorePartial">The restore stopped before every watch was added. Restore the same file again to add the rest.</sys:String>
   <sys:String x:Key="Ui.WatchRestoreStopped">The restore was stopped. Restore the same file again to add any watch that is missing.</sys:String>
   <sys:String x:Key="Ui.WatchRestoreAdded">Watches added:</sys:String>
-  <sys:String x:Key="Ui.WatchRestoreNotPaused">Some watches saved as paused could not be paused and are active now. Pause them in My watches.</sys:String>
   <sys:String x:Key="Ui.Unofficial">An unofficial companion for SNU students</sys:String>
   <sys:String x:Key="Ui.MuteNotificationSound">Mute notification sound</sys:String>
   <sys:String x:Key="Ui.NotificationSoundNote">Applies after saving. Windows notification settings can also silence alerts.</sys:String>

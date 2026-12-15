@@ -9,11 +9,7 @@ namespace SnuWatcher.Windows.Presentation.Settings;
 public sealed record WatchRestorePreview(int Total, int ToAdd, int AlreadyPresent, int Skipped);
 
 /// <summary>The watch backup card: a fixed status key, an optional restore preview and the last restore's known result.</summary>
-public sealed record SettingsBackupState(bool IsBusy, string? IssueKey, WatchRestorePreview? Preview, WatchRestoreResult? Result)
-{
-    /// <summary>Some watches saved as paused were added but are active.</summary>
-    public bool HasUnpausedWatches => Result is { NotPaused: > 0 };
-}
+public sealed record SettingsBackupState(bool IsBusy, string? IssueKey, WatchRestorePreview? Preview, WatchRestoreResult? Result);
 
 public sealed partial class SettingsViewModel
 {

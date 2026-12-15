@@ -1,7 +1,6 @@
 using SnuWatcher.Application.Monitoring.Hosting;
 using SnuWatcher.Application.Monitoring.Scheduling;
 using SnuWatcher.Application.Persistence;
-using SnuWatcher.Application.Watches;
 using SnuWatcher.Application.Watches.Backup;
 using SnuWatcher.Application.Tests.Monitoring.Scheduling;
 using Xunit;
@@ -51,20 +50,21 @@ public sealed class RuntimeNarrowInterfacesTests
         var command = new NewSubscription(Guid.NewGuid(), "통계학", SubscriptionKind.Section, [MonitorFixture.Key()], false, null, MonitorFixture.Now);
         var paused = new SubscriptionSnapshot(command.Id, 2, 1, command.Kind, command.Label, WatchStatus.Paused, false, null,
             command.CreatedAtUtc, [new(MonitorFixture.Key(), 0, null)]);
-        fixture.Mutations.Change = (change, token) =>
+        fixture.Mutations.CreatePaused = (actual, _) =>
         {
-            Assert.Equal(CancellationToken.None, token);
-            return Task.FromResult(Assert.IsType<PauseSubscription>(change).Id == command.Id ? paused : null!);
+            Assert.Same(command, actual);
+            return Task.FromResult(paused);
         };
         Assert.Same(paused, await watches.CreatePausedAsync(command));
+        Assert.Equal(0, fixture.Mutations.Creates);
 
-        fixture.Mutations.Change = (_, _) => throw new StoreVersionConflictException();
-        var refused = await Assert.ThrowsAsync<WatchPauseAfterCreateException>(() => watches.CreatePausedAsync(command));
-        Assert.Equal(WatchStatus.Active, refused.Created.Status);
+        fixture.Mutations.CreatePaused = (_, _) => throw new InvalidOperationException("refused");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => watches.CreatePausedAsync(command));
         Assert.Null(fixture.Session.Failure);
 
-        fixture.Mutations.Change = (_, _) => throw new IOException("disk");
-        await Assert.ThrowsAsync<WatchPauseAfterCreateException>(() => watches.CreatePausedAsync(command));
+        fixture.Mutations.CreatePaused = (_, _) => throw new IOException("disk");
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => watches.CreatePausedAsync(command));
+        Assert.Equal("The runtime could not complete the saved operation.", error.Message);
         Assert.Equal(RuntimeFailureKind.SavedState, fixture.Session.Failure?.Kind);
         await Assert.ThrowsAsync<ArgumentNullException>(() => watches.CreatePausedAsync(null!));
     }

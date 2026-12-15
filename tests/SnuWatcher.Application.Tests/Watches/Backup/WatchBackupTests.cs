@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json.Nodes;
 using SnuWatcher.Application.Monitoring.Hosting;
 using SnuWatcher.Application.Persistence;
-using SnuWatcher.Application.Watches;
 using SnuWatcher.Application.Watches.Backup;
 using SnuWatcher.Core;
 using Xunit;
@@ -214,7 +213,7 @@ public sealed class WatchBackupTests
 
         var result = await WatchRestoreRunner.RestoreAsync(plan, runtime, TimeProvider.System);
 
-        Assert.Equal((2, 2, 0, WatchRestoreStop.Completed), (result.Planned, result.Added, result.NotPaused, result.Stop));
+        Assert.Equal((2, 2, WatchRestoreStop.Completed), (result.Planned, result.Added, result.Stop));
         Assert.Equal([("create", Active), ("paused", Paused)], runtime.Calls);
         var created = runtime.Commands[0];
         Assert.Equal(("통계 그룹", true, new DateOnly(2026, 12, 31)), (created.Label, created.InitialNoticeEnabled, created.Expiry!.LocalDate));
@@ -222,17 +221,13 @@ public sealed class WatchBackupTests
     }
 
     [Fact]
-    public async Task RunnerReportsUnpausedWatchesRefusalsAndCancellation()
+    public async Task RunnerReportsRefusalsAndCancellation()
     {
         var plan = WatchRestorePlan.Create(WatchBackupDocument.FromSubscriptions(Saved(), new Version(1, 0), Now), [], Now);
 
-        var unpaused = new Runtime { PauseFails = true };
-        var result = await WatchRestoreRunner.RestoreAsync(plan, unpaused, TimeProvider.System);
-        Assert.Equal((2, 1, WatchRestoreStop.Completed), (result.Added, result.NotPaused, result.Stop));
-
         var refused = new Runtime { FailAt = 2 };
-        result = await WatchRestoreRunner.RestoreAsync(plan, refused, TimeProvider.System);
-        Assert.Equal((1, 0, WatchRestoreStop.Failed), (result.Added, result.NotPaused, result.Stop));
+        var result = await WatchRestoreRunner.RestoreAsync(plan, refused, TimeProvider.System);
+        Assert.Equal((1, WatchRestoreStop.Failed), (result.Added, result.Stop));
 
         using var cancellation = new CancellationTokenSource();
         var canceled = new Runtime { OnCreate = cancellation.Cancel };
@@ -242,7 +237,7 @@ public sealed class WatchBackupTests
         var throwing = new Runtime { CancelAt = 1 };
         result = await WatchRestoreRunner.RestoreAsync(plan, throwing, TimeProvider.System);
         Assert.Equal((0, WatchRestoreStop.Canceled), (result.Added, result.Stop));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new WatchRestoreResult(1, 0, 0, WatchRestoreStop.Completed));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new WatchRestoreResult(1, 0, WatchRestoreStop.Completed));
     }
 
     private static void AssertRejected(byte[] bytes, WatchBackupRejection expected) =>
@@ -276,7 +271,6 @@ public sealed class WatchBackupTests
     {
         internal List<(string, Guid)> Calls { get; } = [];
         internal List<NewSubscription> Commands { get; } = [];
-        internal bool PauseFails;
         internal int FailAt, CancelAt;
         internal Action? OnCreate;
 
@@ -288,9 +282,9 @@ public sealed class WatchBackupTests
             Calls.Add((kind, command.Id)); Commands.Add(command); OnCreate?.Invoke();
             if (Calls.Count == FailAt) throw new InvalidOperationException("refused");
             if (Calls.Count == CancelAt) throw new OperationCanceledException();
-            var created = new SubscriptionSnapshot(command.Id, 1, 1, command.Kind, command.Label, WatchStatus.Active, command.InitialNoticeEnabled,
+            var status = kind == "paused" ? WatchStatus.Paused : WatchStatus.Active;
+            var created = new SubscriptionSnapshot(command.Id, 1, 1, command.Kind, command.Label, status, command.InitialNoticeEnabled,
                 command.Expiry, command.CreatedAtUtc, command.Sections.Select(key => new MemberSnapshot(key, 0, null)));
-            if (kind == "paused" && PauseFails) throw new WatchPauseAfterCreateException(created, new InvalidOperationException());
             return Task.FromResult(created);
         }
 

@@ -237,6 +237,7 @@ internal sealed class FakeMonitorStore : IWatchStore
         _ => throw new InvalidOperationException("Unexpected fixture commit effects."),
     };
 
+    public Task<SubscriptionSnapshot> CreatePausedSubscriptionAsync(NewSubscription command, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<SubscriptionSnapshot> CreateSubscriptionAsync(NewSubscription command, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<SubscriptionSnapshot> ChangeSubscriptionAsync(SubscriptionChange command, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<ImmutableArray<PendingDelivery>> ReadPendingDeliveriesAsync(int limit, CancellationToken cancellationToken) => throw new NotSupportedException();

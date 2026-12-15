@@ -243,8 +243,6 @@
             <TextBlock Text="{DynamicResource Ui.WatchRestoreAdded}" Style="{StaticResource Student.Label}" Margin="0,0,8,0"/>
             <TextBlock Text="{Binding BackupModel.State.Result.Added}" Style="{StaticResource Student.Label}"/>
           </WrapPanel>
-          <TextBlock Text="{DynamicResource Ui.WatchRestoreNotPaused}" Style="{StaticResource Student.Label}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"
-                     Visibility="{Binding BackupModel.State.HasUnpausedWatches, Converter={StaticResource Settings.BooleanVisibility}}"/>
         </StackPanel>
       </Border>
       <Border Style="{StaticResource Student.Card}">

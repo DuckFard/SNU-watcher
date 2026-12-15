@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using SnuWatcher.Application.Migration;
 using SnuWatcher.Application.Persistence;
-using SnuWatcher.Application.Watches;
 using SnuWatcher.Core;
 
 namespace SnuWatcher.Application.Monitoring.Hosting;
@@ -17,20 +16,7 @@ public sealed partial class MonitoringRuntimeSession
     Task<SubscriptionSnapshot> IRuntimeWatchCommands.CreatePausedAsync(NewSubscription command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        return Admit(token => MutateAsync(async () =>
-        {
-            try { return await _watches.CreatePausedAsync(command, _clock, token).ConfigureAwait(false); }
-            catch (WatchPauseAfterCreateException error)
-            {
-                // The active watch is committed: wake actors for it. A storage failure in the pause still stops the runtime.
-                var inner = error.InnerException;
-                if (inner is not (ArgumentException or KeyNotFoundException or OperationCanceledException)
-                    && (inner is not InvalidOperationException || inner is ObjectDisposedException))
-                    _hub.ReportFailure(RuntimeFailureKind.SavedState, "runtime_command_failed");
-                WakeActors();
-                throw;
-            }
-        }), cancellationToken);
+        return Admit(token => MutateAsync(() => _watches.CreatePausedAsync(command, token)), cancellationToken);
     }
 
     public Task<SubscriptionSnapshot> ChangeAsync(SubscriptionChange command, CancellationToken cancellationToken = default)

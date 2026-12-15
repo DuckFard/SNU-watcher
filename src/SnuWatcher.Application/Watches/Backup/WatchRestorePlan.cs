@@ -46,20 +46,18 @@ public enum WatchRestoreStop { Completed, Failed, Canceled }
 
 /// <summary>
 /// The known outcome of one restore. <see cref="Added"/> counts watches whose creation was confirmed.
-/// <see cref="NotPaused"/> counts watches saved as paused that were created but could not be paused afterwards.
 /// </summary>
 public sealed record WatchRestoreResult
 {
-    public WatchRestoreResult(int planned, int added, int notPaused, WatchRestoreStop stop)
+    public WatchRestoreResult(int planned, int added, WatchRestoreStop stop)
     {
-        if (planned < 0 || added < 0 || added > planned || notPaused < 0 || notPaused > added || !Enum.IsDefined(stop)
+        if (planned < 0 || added < 0 || added > planned || !Enum.IsDefined(stop)
             || stop == WatchRestoreStop.Completed && added != planned) throw new ArgumentOutOfRangeException(nameof(added));
-        Planned = planned; Added = added; NotPaused = notPaused; Stop = stop;
+        Planned = planned; Added = added; Stop = stop;
     }
 
     public int Planned { get; }
     public int Added { get; }
-    public int NotPaused { get; }
     public WatchRestoreStop Stop { get; }
 }
 
@@ -70,10 +68,8 @@ public sealed record WatchRestoreResult
 public static class WatchRestoreRunner
 {
     /// <summary>
-    /// Creates each planned watch with its original identity and settings. A watch saved as paused is created and paused
-    /// under one hold of the lifecycle gate. If that pause fails, the watch stays added and active and is counted in
-    /// <see cref="WatchRestoreResult.NotPaused"/>. Stops at the first refused create or at cancellation and reports exactly
-    /// what is known to have been added. Restoring the same file again adds only what is still missing.
+    /// Restores each watch with its saved settings and initial status. Stops at the first refusal or cancellation,
+    /// preserving confirmed additions. Retrying adds only missing watches.
     /// </summary>
     public static async Task<WatchRestoreResult> RestoreAsync(WatchRestorePlan plan, IRuntimeWatchCommands commands,
         TimeProvider clock, CancellationToken cancellationToken = default)
@@ -81,10 +77,10 @@ public static class WatchRestoreRunner
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(clock);
-        int added = 0, notPaused = 0;
+        var added = 0;
         foreach (var entry in plan.ToAdd)
         {
-            if (cancellationToken.IsCancellationRequested) return new(plan.ToAdd.Length, added, notPaused, WatchRestoreStop.Canceled);
+            if (cancellationToken.IsCancellationRequested) return new(plan.ToAdd.Length, added, WatchRestoreStop.Canceled);
             var command = entry.ToNewSubscription(clock.GetUtcNow());
             SubscriptionSnapshot created;
             try
@@ -93,21 +89,16 @@ public static class WatchRestoreRunner
                     ? await commands.CreatePausedAsync(command, cancellationToken).ConfigureAwait(false)
                     : await commands.CreateAsync(command, cancellationToken).ConfigureAwait(false);
             }
-            catch (WatchPauseAfterCreateException error) when (error.Created.Id == entry.Id)
-            {
-                added++; notPaused++;
-                continue;
-            }
             catch (OperationCanceledException)
             {
                 // An admitted create may still commit; restoring again later adds it only if it is missing.
-                return new(plan.ToAdd.Length, added, notPaused, WatchRestoreStop.Canceled);
+                return new(plan.ToAdd.Length, added, WatchRestoreStop.Canceled);
             }
-            catch (Exception error) when (IsRefusal(error)) { return new(plan.ToAdd.Length, added, notPaused, WatchRestoreStop.Failed); }
+            catch (Exception error) when (IsRefusal(error)) { return new(plan.ToAdd.Length, added, WatchRestoreStop.Failed); }
             if (created.Id != entry.Id) throw new InvalidOperationException("The runtime returned another watch.");
             added++;
         }
-        return new(plan.ToAdd.Length, added, notPaused, WatchRestoreStop.Completed);
+        return new(plan.ToAdd.Length, added, WatchRestoreStop.Completed);
     }
 
     // Admission closed, store bounds or conflicts, and the runtime's wrapped saved-state failure all arrive as these.
