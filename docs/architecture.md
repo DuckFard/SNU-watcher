@@ -17,6 +17,8 @@ The solution and shared build properties pin .NET, enable nullable analysis, and
 
 Windows presentation controllers publish immutable snapshots through an explicit UI dispatcher. Search editing does not request data; catalog loading and search are explicit owned commands. A section can enter a watch only through its catalog-confirmed full identity and the current verified search results. Saved counts, current availability, loading status and failed source evidence remain separate. The offline term-label cache cannot establish a valid source selector.
 
+My watches searches a group's own term through the interactive gateway when the student chooses **Add sections**. It searches distinct group course codes sequentially and offers the verified rows that are not already members. Confirmation uses the revision captured when the search started.
+
 `StudentDesktopSession` owns search, watchlist, settings and shell controllers, a local age timer, and a bounded operating-system state bridge. It consumes runtime hints and marshals UI updates; age ticks do not query SQLite or SNU. The shell coalesces committed-change hints into watchlist reloads and preserves failed reloads for retry. Preference updates use revision-checked storage and preserve unrelated draft edits.
 
 The app owns both the desktop session and `WindowsMonitoringHost`. It supervises failures from each, closes admission, starts their drains concurrently, and retains ownership when finalization is blocked. The graph never disposes the host. Actual host workers and observers are joined before process shutdown; an asynchronous wrapper completing is not permission to release a still-running owner.
@@ -26,6 +28,8 @@ Views own visual resources and input routing. They use system colors, English/Ko
 ## Domain state and persistence
 
 M3 established durable subscription/member state, atomic observation/event/outbox writes, replay-safe receipts, legacy import and lifecycle/send ordering. M4 extends that store through separate source-policy, batch-delivery, recovery and paged-work capabilities; all capabilities in one runtime must represent the same logical database. The external Application patch's storage and scheduling contracts are not adopted. The Python reducer/tests remain a behavioral reference, not the desktop host's production engine. PDF import is excluded.
+
+Group additions share the watch lifecycle gate and advance the definition and catalog revisions in one transaction. New member rows use the current activation generation and issuance watermark. The existing rows and section baselines stay intact. Only checks issued after the addition can initialize the new members and apply the group's initial-notice preference to them.
 
 The store verifies the pinned native SQLite identity before opening a file, recognizes its schema before journal changes, and rechecks a fresh schema under the write reservation to avoid concurrent initialization races. Schema upgrades preserve a verified pre-upgrade backup. Operations execute on a bounded background lane with private-cache connections, foreign keys and explicit durability. Completion health, valid baseline, member initialization, event, recipients, outbox and receipt share one transaction. Identical replay returns its original event ID before version checks; conflicting replay fails. [ADR 0002](decisions/0002-domain-persistence.md) and the [dependency record](sqlite-dependencies.md) describe the contract and runtime evidence.
 

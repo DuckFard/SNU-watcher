@@ -26,6 +26,7 @@ internal sealed record StudentUiJourney
     public bool LeadingZeroLookup { get; init; }
     public bool DetailsQuotaSeparated { get; init; }
     public bool GroupWatch { get; init; }
+    public bool GroupAddition { get; init; }
     public bool AutoRoutedWatch { get; init; }
     public bool PauseResume { get; init; }
     public bool Rename { get; init; }
@@ -203,6 +204,11 @@ internal static partial class StudentUiValidation
         await RequireSecondWatchOpensAsync(window, graph, created.Id, ct);
         // A compact reference capture selects the list; lifecycle actions belong to the details pane.
         await ShowCompactPaneAsync(window, "DetailsNavigation", required: false);
+
+        _stage = "group_addition";
+        source.ShowAdditionalSection();
+        await VerifyGroupAdditionAsync(window, graph, ct);
+        proof = proof with { GroupAddition = true };
 
         _stage = "lifecycle";
         await InvokeCommandAsync(window, graph.Watches.PauseCommand, ct);

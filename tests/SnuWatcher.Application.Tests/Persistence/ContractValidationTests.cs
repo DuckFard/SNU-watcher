@@ -81,6 +81,20 @@ public sealed class ContractValidationTests
     }
 
     [Fact]
+    public void AddSectionsNeedsBoundedUniqueSameTermSections()
+    {
+        var id = Guid.NewGuid();
+        Assert.Throws<ArgumentException>(() => new AddSubscriptionSections(id, 1, Now, []));
+        Assert.Throws<ArgumentException>(() => new AddSubscriptionSections(id, 1, Now, [Key(), null!]));
+        Assert.Throws<ArgumentException>(() => new AddSubscriptionSections(id, 1, Now,
+            [Key(), new SectionKey(2026, "1", "U000200001", "F32.102", "013", "000")]));
+        Assert.Throws<ArgumentException>(() => new AddSubscriptionSections(id, 1, Now,
+            Enumerable.Range(0, PersistenceLimits.MaxSections + 1).Select(index => Key((index % 1000).ToString("000")))));
+        Assert.Throws<ArgumentException>(() => new AddSubscriptionSections(id, 2, Now, [Key("013"), Key("013")]));
+        Assert.Equal(Key("013"), Assert.Single(new AddSubscriptionSections(id, 2, Now, [Key("013")]).Sections));
+    }
+
+    [Fact]
     public void SectionSnapshotKeepsNewerUnknownHealthSeparateFromOlderValidBaseline()
     {
         var baseline = new SeatBaseline(Key(), new SeatCount(119, 120), QuotaMeaning.EnrolledOverQuota, 1, Now);

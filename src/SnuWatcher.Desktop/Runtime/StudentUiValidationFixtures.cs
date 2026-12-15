@@ -31,7 +31,9 @@ internal sealed class StudentUiValidationSource(StudentUiValidationClock clock) 
     internal const string Selector = "U000200002U000300002";
     internal static SectionKey Key012 { get; } = new(Year, "U000200002", "U000300002", "F32.102", "012", "0");
     internal static SectionKey Key013 { get; } = new(Year, "U000200002", "U000300002", "F32.102", "013", "0");
+    internal static SectionKey Key014 { get; } = new(Year, "U000200002", "U000300002", "F32.102", "014", "0");
     private int _catalogs, _interactive, _watch, _details, _disposed, _failInteractive, _holdDetails, _holdCatalog;
+    private int _showAdditionalSection;
     private readonly TaskCompletionSource _releaseDetails = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _releaseCatalog = new(TaskCreationOptions.RunContinuationsAsynchronously);
     internal TaskCompletionSource DetailsEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -42,6 +44,7 @@ internal sealed class StudentUiValidationSource(StudentUiValidationClock clock) 
     internal int Calls => CatalogCalls + InteractiveSearchCalls + WatchSearchCalls + DetailsCalls;
     internal bool IsDisposed => Volatile.Read(ref _disposed) != 0;
     internal bool FailInteractiveSearch { set => Volatile.Write(ref _failInteractive, value ? 1 : 0); }
+    internal void ShowAdditionalSection() => Volatile.Write(ref _showAdditionalSection, 1);
     internal void HoldDetails() => Volatile.Write(ref _holdDetails, 1);
     internal void ReleaseDetails() => _releaseDetails.TrySetResult();
 
@@ -95,6 +98,8 @@ internal sealed class StudentUiValidationSource(StudentUiValidationClock clock) 
         ImmutableArray<CourseSearchRow> all = !inTerm ? []
             : query.CourseCode == Key012.CourseCode ? ImmutableArray.Create(Row(Key012, 40), Row(Key013, 39))
             : browse ? BrowseRows() : [];
+        if (inTerm && query.CourseCode == Key014.CourseCode && Volatile.Read(ref _showAdditionalSection) != 0)
+            all = all.Add(Row(Key014, 40));
         if (query.Page is not { } page)
             return Task.FromResult(new SourceRead<CourseSearchData>(SourceReadStatus.Complete, new(query, all, 1), [], clock.GetUtcNow()));
         // A paged query reads one ten-row page and reports the listing's total and last page, as the site does.

@@ -4,6 +4,7 @@
              xmlns:present="clr-namespace:SnuWatcher.Desktop.Presentation"
              SizeChanged="OnViewSizeChanged">
   <UserControl.Resources>
+    <present:SectionSelectionConverter x:Key="Watch.SectionSelected"/>
     <!-- The rows are re-projected every few seconds, which makes a new view whose current item is the first row. The list
          below must not follow that current item: it would select the first watch again each time and undo a click. -->
     <CollectionViewSource x:Key="WatchGroups" Source="{Binding State.Rows}">
@@ -144,7 +145,59 @@
               <Button Content="{DynamicResource Ui.Pause}" Command="{Binding PauseCommand}" Style="{StaticResource Student.SecondaryButton}"/>
               <Button Content="{DynamicResource Ui.Resume}" Command="{Binding ResumeCommand}" Style="{StaticResource Student.SecondaryButton}"/>
               <Button Content="{DynamicResource Ui.Remove}" Command="{Binding RemoveCommand}" Style="{StaticResource Student.SecondaryButton}"/>
+              <Button x:Name="AddSectionsButton" Content="{DynamicResource Ui.AddSections}" Command="{Binding Additions.SearchCommand}">
+                <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Student.SecondaryButton}">
+                  <Setter Property="Visibility" Value="Collapsed"/>
+                  <Style.Triggers><DataTrigger Binding="{Binding CanAddSections}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                </Style></Button.Style>
+              </Button>
             </WrapPanel>
+            <StackPanel Margin="0,0,0,10">
+              <StackPanel.Style><Style TargetType="StackPanel">
+                <Setter Property="Visibility" Value="Collapsed"/>
+                <Style.Triggers><DataTrigger Binding="{Binding Additions.Model.State.IsOpen}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+              </Style></StackPanel.Style>
+              <TextBlock present:ResourceText.Key="{Binding Additions.Model.State.IssueKey}" TextWrapping="Wrap"
+                         Style="{StaticResource Student.Label}" AutomationProperties.LiveSetting="Polite"/>
+              <TextBlock present:ResourceText.Key="{Binding Additions.Model.State.SaveIssueKey}" TextWrapping="Wrap"
+                         Style="{StaticResource Student.Label}" AutomationProperties.LiveSetting="Polite"/>
+              <ListBox x:Name="AdditionalSections" ItemsSource="{Binding Additions.Model.State.Rows}" MaxHeight="190"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{DynamicResource Ui.AddSections}">
+                <ListBox.Style><Style TargetType="ListBox">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding Additions.Model.State.Rows.IsEmpty}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    <DataTrigger Binding="{Binding State.IsMutating}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
+                  </Style.Triggers>
+                </Style></ListBox.Style>
+                <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style></ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate><DataTemplate>
+                  <CheckBox Click="OnAdditionalSectionClicked" AutomationProperties.Name="{Binding}" Padding="4">
+                    <CheckBox.IsChecked>
+                      <MultiBinding Mode="OneWay" Converter="{StaticResource Watch.SectionSelected}">
+                        <Binding Path="Key"/>
+                        <Binding Path="DataContext.Additions.Model.State.SelectedKeys" RelativeSource="{RelativeSource AncestorType=ListBox}"/>
+                      </MultiBinding>
+                    </CheckBox.IsChecked>
+                    <StackPanel>
+                      <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Instructor}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </CheckBox>
+                </DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+              <TextBlock Text="{DynamicResource Ui.GroupSectionLimit}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
+                <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Student.Label}">
+                  <Setter Property="Visibility" Value="Collapsed"/>
+                  <Style.Triggers><DataTrigger Binding="{Binding Additions.Model.State.ExceedsSectionLimit}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                </Style></TextBlock.Style>
+              </TextBlock>
+              <WrapPanel>
+                <Button x:Name="ConfirmAddSectionsButton" Content="{DynamicResource Ui.AddSelectedSections}" Command="{Binding Additions.SaveCommand}"
+                        Style="{StaticResource Student.PrimaryButton}"/>
+                <Button Content="{DynamicResource Ui.Cancel}" Command="{Binding Additions.CancelCommand}"
+                        Style="{StaticResource Student.SecondaryButton}"/>
+              </WrapPanel>
+            </StackPanel>
             <Label Content="{DynamicResource Ui.WatchLabel}" Target="{Binding ElementName=RenameField}" Padding="0"/>
             <DockPanel LastChildFill="True">
               <Button DockPanel.Dock="Right" Content="{DynamicResource Ui.Rename}" Command="{Binding RenameCommand}" Style="{StaticResource Student.SecondaryButton}" Margin="8,4,0,10"/>
