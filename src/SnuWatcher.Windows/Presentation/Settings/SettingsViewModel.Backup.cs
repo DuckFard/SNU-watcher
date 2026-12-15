@@ -9,7 +9,11 @@ namespace SnuWatcher.Windows.Presentation.Settings;
 public sealed record WatchRestorePreview(int Total, int ToAdd, int AlreadyPresent, int Skipped);
 
 /// <summary>The watch backup card: a fixed status key, an optional restore preview and the last restore's known result.</summary>
-public sealed record SettingsBackupState(bool IsBusy, string? IssueKey, WatchRestorePreview? Preview, WatchRestoreResult? Result);
+public sealed record SettingsBackupState(bool IsBusy, string? IssueKey, WatchRestorePreview? Preview, WatchRestoreResult? Result)
+{
+    /// <summary>The same limit message shown when adding or resuming a watch.</summary>
+    public string? RefusalMessageKey => Result is { Refused: > 0 } ? "Ui.ActiveSectionLimit" : null;
+}
 
 public sealed partial class SettingsViewModel
 {

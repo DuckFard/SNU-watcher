@@ -89,9 +89,25 @@ public sealed class SettingsBackupTests
         ports.Known = [nowPresent.Id];
         await model.ConfirmRestoreCommand.ExecuteAsync();
         Assert.Equal(added.Id, Assert.Single(ports.Created).Id);
-        Assert.Equal(new WatchRestoreResult(2, 1, WatchRestoreStop.Failed), model.BackupModel.State.Result);
+        Assert.Equal(new WatchRestoreResult(2, 1, 0, WatchRestoreStop.Failed), model.BackupModel.State.Result);
         Assert.Equal("Ui.WatchRestorePartial", model.BackupModel.State.IssueKey);
         Assert.Null(model.BackupModel.State.Preview);
+    }
+
+    [Fact]
+    public async Task RestoreShowsTheLimitMessageAndCountAndAddsTheRemainingWatch()
+    {
+        await using var dispatcher = new DedicatedUiDispatcher();
+        var refused = Entry();
+        var added = Entry();
+        var ports = new BackupPorts { Content = File(refused, added), AtSectionLimit = refused.Id };
+        await using var model = CreateModel(dispatcher, ports);
+        await model.OpenWatchBackupCommand.ExecuteAsync();
+        await model.ConfirmRestoreCommand.ExecuteAsync();
+
+        Assert.Equal(added.Id, Assert.Single(ports.Created).Id);
+        Assert.Equal(new WatchRestoreResult(2, 1, 1, WatchRestoreStop.Completed), model.BackupModel.State.Result);
+        Assert.Equal("Ui.ActiveSectionLimit", model.BackupModel.State.RefusalMessageKey);
     }
 
     [Fact]
@@ -133,6 +149,7 @@ public sealed class SettingsBackupTests
     {
         public ReadOnlyMemory<byte>? Content { get; init; }
         public Guid? Refused { get; init; }
+        public Guid? AtSectionLimit { get; init; }
         public ImmutableHashSet<Guid> Known { get; set; } = [];
         public ImmutableArray<NewSubscription> Created { get; private set; } = [];
         public Func<ReadOnlyMemory<byte>, CancellationToken, Task<WatchBackupSaveOutcome>>? Save { get; init; }
@@ -145,6 +162,7 @@ public sealed class SettingsBackupTests
             Task.FromResult(Known.Intersect(ids));
         public Task<SubscriptionSnapshot> CreateAsync(NewSubscription command, CancellationToken cancellationToken = default)
         {
+            if (command.Id == AtSectionLimit) throw new ActiveSectionLimitException();
             if (command.Id == Refused) throw new InvalidOperationException("private store detail");
             Created = Created.Add(command);
             return Task.FromResult(new SubscriptionSnapshot(command.Id, 1, 1, command.Kind, command.Label, WatchStatus.Active,

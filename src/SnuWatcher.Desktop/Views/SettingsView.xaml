@@ -243,6 +243,16 @@
             <TextBlock Text="{DynamicResource Ui.WatchRestoreAdded}" Style="{StaticResource Student.Label}" Margin="0,0,8,0"/>
             <TextBlock Text="{Binding BackupModel.State.Result.Added}" Style="{StaticResource Student.Label}"/>
           </WrapPanel>
+          <StackPanel>
+            <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
+              <DataTrigger Binding="{Binding BackupModel.State.RefusalMessageKey}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+            </Style.Triggers></Style></StackPanel.Style>
+            <WrapPanel Margin="0,4,0,0">
+              <TextBlock Text="{DynamicResource Ui.WatchRestoreRefused}" Style="{StaticResource Student.Label}" Margin="0,0,8,0"/>
+              <TextBlock Text="{Binding BackupModel.State.Result.Refused}" Style="{StaticResource Student.Label}"/>
+            </WrapPanel>
+            <TextBlock presentation:ResourceText.Key="{Binding BackupModel.State.RefusalMessageKey}" Style="{StaticResource Student.Label}" AutomationProperties.LiveSetting="Polite"/>
+          </StackPanel>
         </StackPanel>
       </Border>
       <Border Style="{StaticResource Student.Card}">

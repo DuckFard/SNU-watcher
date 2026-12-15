@@ -42,12 +42,12 @@ public sealed partial class SqliteWatchStore
             throw new InvalidOperationException("The selected watch end date has already passed.");
         if ((long)Scalar(connection, transaction, "SELECT count(*) FROM Subscriptions;")! >= PersistenceLimits.MaxSections)
             throw new InvalidOperationException("The watch collection has reached its bound.");
-        EnsureActiveSectionLimit(connection, transaction, command.Sections, now);
+        if (!initiallyPaused) EnsureActiveSectionLimit(connection, transaction, command.Sections, now);
         var watermark = Metadata(connection, transaction, "issuedOrdinal");
         var snapshot = new SubscriptionSnapshot(command.Id, 1, 1, command.Kind, command.Label, WatchStatus.Active,
             command.InitialNoticeEnabled, command.Expiry, command.CreatedAtUtc, command.Sections.Select(k => new MemberSnapshot(k, watermark, null)));
         // Apply the pause to the in-memory snapshot so the first persisted state is paused.
-        if (initiallyPaused) snapshot = ApplyChange(snapshot, new PauseSubscription(snapshot.Id, snapshot.DefinitionRevision, now), watermark);
+        if (initiallyPaused) snapshot = ApplyChange(snapshot, new PauseSubscription(snapshot.Id, snapshot.DefinitionRevision, now), watermark, now);
         Run(connection, transaction, "INSERT INTO Subscriptions(id,createFacts,snapshot) VALUES($id,$facts,$snapshot);",
             ("$id", id), ("$facts", facts), ("$snapshot", StoreWire.Subscription(snapshot)));
         InsertMembers(connection, transaction, snapshot);

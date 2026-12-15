@@ -237,7 +237,7 @@ public sealed class WatchBackupTests
         var throwing = new Runtime { CancelAt = 1 };
         result = await WatchRestoreRunner.RestoreAsync(plan, throwing, TimeProvider.System);
         Assert.Equal((0, WatchRestoreStop.Canceled), (result.Added, result.Stop));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new WatchRestoreResult(1, 0, WatchRestoreStop.Completed));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new WatchRestoreResult(1, 0, 0, WatchRestoreStop.Completed));
     }
 
     private static void AssertRejected(byte[] bytes, WatchBackupRejection expected) =>

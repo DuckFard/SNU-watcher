@@ -402,12 +402,47 @@ public sealed class MonitoringRuntimeSessionTests
         Assert.Equal(3, (await fresh.Store.ListSubscriptionsAsync(default)).Length);
     }
 
+    [Fact]
+    public async Task RestoreContinuesAfterTwoGroupsWouldExceedTheActiveSectionLimit()
+    {
+        await using var fixture = await StoreFixture.CreateAsync();
+        var limit = PersistenceLimits.MaxSections;
+        var now = fixture.Clock.GetUtcNow();
+        var first = new WatchBackupEntry(Guid.NewGuid(), "First group", SubscriptionKind.Group,
+            Enumerable.Range(0, limit - 1).Select(BackupSection), true, null, WatchBackupStatus.Active);
+        var refused = new WatchBackupEntry(Guid.NewGuid(), "Over limit", SubscriptionKind.Group,
+            [BackupSection(limit - 1), BackupSection(limit)], true, null, WatchBackupStatus.Active);
+        var next = new WatchBackupEntry(Guid.NewGuid(), "At the limit", SubscriptionKind.Section,
+            [BackupSection(limit - 1)], true, null, WatchBackupStatus.Active);
+        var paused = new WatchBackupEntry(Guid.NewGuid(), "Starts paused", SubscriptionKind.Section,
+            [BackupSection(limit + 1)], true, null, WatchBackupStatus.Paused);
+        var file = new WatchBackupDocument(new Version(1, 0), now, [first, refused, next, paused]);
+        var before = await fixture.Store.ReadWatchPageAsync();
+
+        var restored = await RestoreAsync(fixture, file);
+
+        Assert.Equal((3, 1, WatchRestoreStop.Completed), (restored.Result.Added, restored.Result.Refused, restored.Result.Stop));
+        await fixture.ReopenAsync();
+        Assert.Null(await fixture.Store.FindSubscriptionAsync(refused.Id));
+        Assert.Equal(before.CurrentCatalogRevision + 3, (await fixture.Store.ReadWatchPageAsync()).CurrentCatalogRevision);
+        var saved = (await fixture.Store.ListSubscriptionsAsync()).ToDictionary(watch => watch.Id);
+        Assert.Equal(3, saved.Count);
+        Assert.Equal(WatchStatus.Active, saved[first.Id].Status);
+        Assert.Equal(WatchStatus.Active, saved[next.Id].Status);
+        Assert.Equal(WatchStatus.Paused, saved[paused.Id].Status);
+    }
+
+    private static SectionKey BackupSection(int index) =>
+        StoreFixture.Key((index % 1_000).ToString("D3", System.Globalization.CultureInfo.InvariantCulture),
+            "TEST." + (index / 1_000).ToString(System.Globalization.CultureInfo.InvariantCulture));
+
     private static async Task<(WatchRestorePlan Plan, WatchRestoreResult Result)> RestoreAsync(StoreFixture fixture, WatchBackupDocument file)
     {
         using var gate = new SemaphoreSlim(1, 1);
         var clock = new SessionClock(fixture.Clock);
         await using var session = Session(fixture, new Source(fixture.Store, clock), new AlertChannel(), clock, gate);
         await session.StartAsync();
+        await session.SetOnlineAsync(false);
         var plan = WatchRestorePlan.Create(file, await session.WatchBackup.FindSavedAsync([.. file.Watches.Select(watch => watch.Id)]), clock.GetUtcNow());
         var result = await WatchRestoreRunner.RestoreAsync(plan, session, clock);
         Assert.True((await session.StopAsync()).IsFinalized);
