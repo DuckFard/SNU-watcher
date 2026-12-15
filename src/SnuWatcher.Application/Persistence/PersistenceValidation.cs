@@ -43,10 +43,13 @@ internal static class PersistenceValidation
         return result;
     }
 
-    internal static ImmutableArray<SectionKey> Sections(IEnumerable<SectionKey> sections)
+    internal static ImmutableArray<SectionKey> Sections(IEnumerable<SectionKey> sections, bool requireUnique = false)
     {
-        var result = Snapshot(sections, PersistenceLimits.MaxSections, nameof(sections)).Distinct().ToImmutableArray();
+        var snapshot = Snapshot(sections, PersistenceLimits.MaxSections, nameof(sections));
+        var result = snapshot.Distinct().ToImmutableArray();
         if (result.IsEmpty) throw new ArgumentException("At least one section is required.", nameof(sections));
+        if (requireUnique && result.Length != snapshot.Length)
+            throw new ArgumentException("Sections must be unique.", nameof(sections));
         var first = result[0];
         if (result.Any(k => k.Year != first.Year || k.SemesterCode != first.SemesterCode || k.DetailSemesterCode != first.DetailSemesterCode))
             throw new ArgumentException("Sections must belong to one full academic term.", nameof(sections));

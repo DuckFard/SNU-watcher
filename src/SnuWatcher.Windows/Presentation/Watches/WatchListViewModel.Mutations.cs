@@ -8,7 +8,8 @@ public sealed partial class WatchListViewModel
 {
     private enum WatchEdit { Pause, Resume, Remove, Rename, Expiry }
 
-    private UiAsyncCommand MutationCommand(WatchEdit edit) => new(token => ChangeCoreAsync(edit, token), dispatcher, CommandFailure, () =>
+    private UiAsyncCommand MutationCommand(WatchEdit edit) => new(token => ChangeCoreAsync(() => Change(edit, State), token,
+        edit == WatchEdit.Expiry ? "Ui.ExpiryInvalid" : "Ui.WatchLabelInvalid"), dispatcher, CommandFailure, () =>
     {
         if (stopping || State.IsLoading || State.IsMutating || State.SelectionPending || State.Details is not { } details) return false;
         if (edit == WatchEdit.Pause) return details.Health.EffectiveWatchStatus == WatchStatus.Active;
@@ -16,35 +17,40 @@ public sealed partial class WatchListViewModel
             && details.Source.Subscription.Expiry?.IsExpiredAt(clock.GetUtcNow()) != true;
     });
 
-    private async Task ChangeCoreAsync(WatchEdit edit, CancellationToken token)
+    private async Task ChangeCoreAsync(Func<SubscriptionChange?> build, CancellationToken token, string invalidKey = "Ui.CommandFailed")
     {
         if (!await mutationGate.WaitAsync(0, token).ConfigureAwait(false)) return;
         var receiptKnown = false;
+        SubscriptionChange? command = null;
         try
         {
-            var captured = State;
-            if (captured.Details is null) return;
-            SubscriptionChange command;
-            try { command = Change(edit, captured); }
+            try { await dispatcher.InvokeAsync(() => command = build(), token).ConfigureAwait(false); }
             catch (ArgumentException)
             {
-                await dispatcher.InvokeAsync(() => SetMessage(edit == WatchEdit.Expiry ? "Ui.ExpiryInvalid" : "Ui.WatchLabelInvalid")).ConfigureAwait(false);
+                await dispatcher.InvokeAsync(() => SetMessage(invalidKey)).ConfigureAwait(false);
                 return;
             }
+            if (command is null) return;
             await commands.ChangeAsync(command, token).ConfigureAwait(false);
             receiptKnown = true;
-            if (edit == WatchEdit.Remove) await dispatcher.InvokeAsync(ClearSelection).ConfigureAwait(false);
+            if (command is RemoveSubscription) await dispatcher.InvokeAsync(ClearSelection).ConfigureAwait(false);
+            if (command is AddSubscriptionSections) await dispatcher.InvokeAsync(Additions.Clear).ConfigureAwait(false);
             var pageLoaded = await ReadPageCoreAsync(PageMove.Reload, token, reloadDetails: false).ConfigureAwait(false);
-            var detailsLoaded = edit == WatchEdit.Remove || await ReloadSelectionAsync(command.Id, token).ConfigureAwait(false);
+            var detailsLoaded = command is RemoveSubscription || await ReloadSelectionAsync(command.Id, token).ConfigureAwait(false);
             await dispatcher.InvokeAsync(() => SetMessage(pageLoaded && detailsLoaded
                 ? "Ui.WatchSaved" : "Ui.WatchSavedReloadFailed")).ConfigureAwait(false);
         }
         catch (ActiveSectionLimitException)
         {
-            await dispatcher.InvokeAsync(() => SetMessage("Ui.ActiveSectionLimit")).ConfigureAwait(false);
+            await dispatcher.InvokeAsync(() =>
+            {
+                if (command is AddSubscriptionSections) Additions.ShowActiveSectionLimit();
+                else SetMessage("Ui.ActiveSectionLimit");
+            }).ConfigureAwait(false);
         }
         catch (StoreVersionConflictException)
         {
+            await dispatcher.InvokeAsync(Additions.Clear).ConfigureAwait(false);
             var selected = State.SelectedId;
             await ReadPageCoreAsync(PageMove.Reload, token, reloadDetails: false).ConfigureAwait(false);
             if (selected is { } id) await ReloadSelectionAsync(id, token).ConfigureAwait(false);
@@ -60,9 +66,10 @@ public sealed partial class WatchListViewModel
         finally { mutationGate.Release(); }
     }
 
-    private SubscriptionChange Change(WatchEdit edit, WatchListState captured)
+    private SubscriptionChange? Change(WatchEdit edit, WatchListState captured)
     {
-        var definition = captured.Details!.Source.Subscription;
+        if (captured.Details is not { } details) return null;
+        var definition = details.Source.Subscription;
         var now = clock.GetUtcNow();
         return edit switch
         {

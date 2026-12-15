@@ -21,6 +21,7 @@ public sealed partial class WatchListViewModel
         selectionGeneration++;
         detailCommand.Cancel();
         var changed = State.SelectedId != id;
+        if (changed) Additions.Clear();
         Model.Replace(State with
         {
             SelectedId = id, Details = changed ? null : State.Details,
@@ -111,6 +112,7 @@ public sealed partial class WatchListViewModel
         settledSelectionGeneration = selectionGeneration;
         selectionReady?.TrySetCanceled(new CancellationToken(true));
         detailCommand.Cancel();
+        Additions.Clear();
         Model.Replace(State with { SelectedId = null, Details = null, SelectedMemberKey = null,
             SelectionPending = false, RenameText = "", NoExpiry = true, ExpiryDate = null });
     }

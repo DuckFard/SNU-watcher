@@ -51,7 +51,7 @@ internal sealed class StudentDesktopSession : IAsyncDisposable
         Search = new(host.Courses, host.WatchCommands, dispatcher, clock, Report, actions);
         StudentShellViewModel? shell = null;
         // Rows are reprojected every few seconds, so a name read after the list first loads appears shortly after.
-        Watches = new(host.Dashboard, host.WatchCommands, dispatcher, clock,
+        Watches = new(host.Dashboard, host.WatchCommands, host.Courses, dispatcher, clock,
             () => host.RefreshProfile.AppliedRefreshProfile.TargetInterval,
             term => WatchTermLabels.Find(term, Search.Model.State.SelectedTerm, shell?.Model.State.TermHints,
                 shell?.Model.State.Language == UiLanguage.English));

@@ -78,7 +78,7 @@ internal static partial class StudentUiValidation
 
     private static async Task InvokeCommandAsync(Window window, UiAsyncCommand command, CancellationToken ct)
     {
-        await EventuallyAsync(() => !command.IsExecuting && command.CanExecute(null), ct);
+        await EventuallyAsync(() => !command.IsExecuting && command.CanExecute(null) && BoundButton(window, command).IsEnabled, ct);
         await ObserveCommandAsync(command, () => InvokeButton(BoundButton(window, command)), ct);
         await PumpUiAsync(window);
     }

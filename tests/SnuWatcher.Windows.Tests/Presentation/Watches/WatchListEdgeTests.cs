@@ -318,11 +318,12 @@ public sealed class WatchListEdgeTests
     public async Task InvalidDependenciesAndEmptyIdentityFailBeforeRead()
     {
         await using var fixture = new WatchPresentationFixture();
-        Assert.Throws<ArgumentNullException>(() => new WatchListViewModel(null!, fixture, fixture.Dispatcher, fixture.Clock, () => TimeSpan.FromSeconds(60)));
-        Assert.Throws<ArgumentNullException>(() => new WatchListViewModel(fixture, null!, fixture.Dispatcher, fixture.Clock, () => TimeSpan.FromSeconds(60)));
-        Assert.Throws<ArgumentNullException>(() => new WatchListViewModel(fixture, fixture, null!, fixture.Clock, () => TimeSpan.FromSeconds(60)));
-        Assert.Throws<ArgumentNullException>(() => new WatchListViewModel(fixture, fixture, fixture.Dispatcher, null!, () => TimeSpan.FromSeconds(60)));
-        Assert.Throws<ArgumentNullException>(() => new WatchListViewModel(fixture, fixture, fixture.Dispatcher, fixture.Clock, null!));
+        Assert.Throws<ArgumentNullException>(() => new WatchListViewModel(null!, fixture, fixture, fixture.Dispatcher, fixture.Clock, () => TimeSpan.FromSeconds(60)));
+        Assert.Throws<ArgumentNullException>(() => new WatchListViewModel(fixture, null!, fixture, fixture.Dispatcher, fixture.Clock, () => TimeSpan.FromSeconds(60)));
+        Assert.Throws<ArgumentNullException>(() => new WatchListViewModel(fixture, fixture, null!, fixture.Dispatcher, fixture.Clock, () => TimeSpan.FromSeconds(60)));
+        Assert.Throws<ArgumentNullException>(() => new WatchListViewModel(fixture, fixture, fixture, null!, fixture.Clock, () => TimeSpan.FromSeconds(60)));
+        Assert.Throws<ArgumentNullException>(() => new WatchListViewModel(fixture, fixture, fixture, fixture.Dispatcher, null!, () => TimeSpan.FromSeconds(60)));
+        Assert.Throws<ArgumentNullException>(() => new WatchListViewModel(fixture, fixture, fixture, fixture.Dispatcher, fixture.Clock, null!));
         await Assert.ThrowsAsync<ArgumentException>(() => fixture.ViewModel.SelectWatchAsync(Guid.Empty));
         Assert.Equal(0, fixture.DetailReads);
         Assert.False(fixture.ViewModel.PauseCommand.CanExecute(null));

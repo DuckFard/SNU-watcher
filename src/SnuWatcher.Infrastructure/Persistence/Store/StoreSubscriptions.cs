@@ -61,11 +61,16 @@ public sealed partial class SqliteWatchStore
             var updated = ApplyChange(current, command, Metadata(connection, transaction, "issuedOrdinal"), now);
             if (updated.ActivationGeneration != current.ActivationGeneration)
                 EnsureActiveSectionLimit(connection, transaction, updated.Members.Select(member => member.Key), now);
+            else if (command is AddSubscriptionSections addition && updated.Status == WatchStatus.Active
+                && updated.Expiry?.IsExpiredAt(now) != true)
+                EnsureActiveSectionLimit(connection, transaction, addition.Sections, now);
             if (!ReferenceEquals(current, updated))
             {
                 Run(connection, transaction, "UPDATE Subscriptions SET snapshot=$snapshot WHERE id=$id;",
                     ("$snapshot", StoreWire.Subscription(updated)), ("$id", updated.Id.ToString("N")));
                 if (updated.ActivationGeneration != current.ActivationGeneration) InsertMembers(connection, transaction, updated);
+                else if (command is AddSubscriptionSections)
+                    InsertMembers(connection, transaction, updated, updated.Members.Skip(current.Members.Length));
                 AdvanceCatalog(connection, transaction);
                 Checkpoint(SqliteStoreWriteStage.Subscription);
             }
@@ -108,6 +113,18 @@ public sealed partial class SqliteWatchStore
                 if (label == rename.Label) return current;
                 label = rename.Label;
                 break;
+            case AddSubscriptionSections add:
+                if (current.Kind != SubscriptionKind.Group)
+                    throw new InvalidOperationException("Only a course group can gain sections.");
+                var term = current.Members[0].Key;
+                if (add.Sections.Any(k => k.Year != term.Year || k.SemesterCode != term.SemesterCode || k.DetailSemesterCode != term.DetailSemesterCode))
+                    throw new InvalidOperationException("Added sections must belong to the group's term.");
+                if (current.Members.Length + add.Sections.Length > PersistenceLimits.MaxSections)
+                    throw new InvalidOperationException("The group would exceed its section bound.");
+                if (current.Members.Select(m => m.Key).ToHashSet().Overlaps(add.Sections))
+                    throw new InvalidOperationException("A selected section is already in this group.");
+                members = current.Members.Concat(add.Sections.Select(k => new MemberSnapshot(k, watermark, null)));
+                break;
             case SetSubscriptionExpiry set:
                 if (Equals(expiry, set.Expiry)) return current;
                 if (status == WatchStatus.Active && expiry?.IsExpiredAt(now) == true) status = WatchStatus.Expired;
@@ -139,9 +156,10 @@ public sealed partial class SqliteWatchStore
         if (keys.Count > PersistenceLimits.MaxSections) throw new ActiveSectionLimitException();
     }
 
-    private static void InsertMembers(SqliteConnection connection, SqliteTransaction transaction, SubscriptionSnapshot subscription)
+    private static void InsertMembers(SqliteConnection connection, SqliteTransaction transaction, SubscriptionSnapshot subscription,
+        IEnumerable<MemberSnapshot>? members = null)
     {
-        foreach (var member in subscription.Members)
+        foreach (var member in members ?? subscription.Members)
         {
             EnsureIdentity(connection, transaction, member.Key);
             Run(connection, transaction,

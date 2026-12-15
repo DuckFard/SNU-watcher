@@ -15,7 +15,7 @@ public sealed class WatchLifetimeTests
         fixture.Add(1);
         var page = await fixture.ReadWatchPageAsync();
         var dispatcher = new RejectingDispatcher(fixture.Dispatcher);
-        var viewModel = new WatchListViewModel(fixture, fixture, dispatcher, fixture.Clock, () => fixture.AppliedTarget);
+        var viewModel = new WatchListViewModel(fixture, fixture, fixture, dispatcher, fixture.Clock, () => fixture.AppliedTarget);
         var entered = Barrier(); var release = Barrier();
         var cancellationEntered = Barrier(); var cancellationRelease = Barrier();
         fixture.ReadPage = async (_, token) =>

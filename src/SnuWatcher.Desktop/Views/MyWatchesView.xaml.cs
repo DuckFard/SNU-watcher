@@ -1,7 +1,9 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Threading;
+using SnuWatcher.Application.Sources;
 using SnuWatcher.Windows.Presentation.Watches;
 
 namespace SnuWatcher.Desktop.Views;
@@ -29,6 +31,15 @@ public partial class MyWatchesView : UserControl
 
     private void OnShowList(object sender, RoutedEventArgs args) => ShowList();
     private void OnShowDetails(object sender, RoutedEventArgs args) => ShowDetails();
+
+    private void OnAdditionalSectionClicked(object sender, RoutedEventArgs args)
+    {
+        if (sender is CheckBox { DataContext: CourseSearchRow row } check && DataContext is WatchListViewModel model)
+        {
+            model.Additions.ToggleSection(row.Key, check.IsChecked == true);
+            BindingOperations.GetMultiBindingExpression(check, CheckBox.IsCheckedProperty)?.UpdateTarget();
+        }
+    }
 
     private void OnWatchSelectionChanged(object sender, SelectionChangedEventArgs args)
     {

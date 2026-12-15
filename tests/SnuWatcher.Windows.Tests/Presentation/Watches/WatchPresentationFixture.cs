@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using SnuWatcher.Application.Monitoring.Hosting;
 using SnuWatcher.Application.Persistence;
 using SnuWatcher.Application.Presentation.Reads;
+using SnuWatcher.Application.Sources;
 using SnuWatcher.Core;
 using SnuWatcher.Windows.Presentation.Common;
 using SnuWatcher.Windows.Presentation.Watches;
@@ -10,13 +11,13 @@ using SnuWatcher.Windows.Tests.Presentation.Common;
 
 namespace SnuWatcher.Windows.Tests.Presentation.Watches;
 
-internal sealed class WatchPresentationFixture : IWatchDashboardReader, IRuntimeWatchCommands, IAsyncDisposable
+internal sealed class WatchPresentationFixture : IWatchDashboardReader, IRuntimeWatchCommands, IRuntimeCourseQueries, IAsyncDisposable
 {
     private readonly object sync = new();
     private ImmutableDictionary<Guid, WatchDetailsSnapshot> data = ImmutableDictionary<Guid, WatchDetailsSnapshot>.Empty;
     internal WatchPresentationFixture()
     {
-        ViewModel = new(this, this, Dispatcher, Clock, () => AppliedTarget, _ => "2학기");
+        ViewModel = new(this, this, this, Dispatcher, Clock, () => AppliedTarget, _ => "2학기");
     }
     internal DedicatedUiDispatcher Dispatcher { get; } = new();
     internal WatchClock Clock { get; } = new();
@@ -32,6 +33,7 @@ internal sealed class WatchPresentationFixture : IWatchDashboardReader, IRuntime
     internal Func<Guid, CancellationToken, Task<WatchDetailsSnapshot?>>? ReadDetails { get; set; }
     internal Func<WatchPageCursor?, CancellationToken, Task<WatchPageReadResult>>? ReadPage { get; set; }
     internal Func<SubscriptionChange, CancellationToken, Task<SubscriptionSnapshot>>? Change { get; set; }
+    internal Func<CourseSearchQuery, CancellationToken, Task<SourceRead<CourseSearchData>>>? Search { get; set; }
     internal bool FailReads { get; set; }
 
     internal static Guid Id(int value) => Guid.ParseExact(value.ToString("x32"), "N");
@@ -90,6 +92,12 @@ internal sealed class WatchPresentationFixture : IWatchDashboardReader, IRuntime
         throw new InvalidOperationException("Watch rows must not read source policy per cell.");
     public Task<SubscriptionSnapshot> CreateAsync(NewSubscription command, CancellationToken cancellationToken = default) =>
         throw new InvalidOperationException("This presentation does not create watches.");
+    public Task<SourceRead<CourseSearchData>> SearchAsync(CourseSearchQuery query, CancellationToken cancellationToken = default) =>
+        (Search ?? throw new InvalidOperationException("Unexpected interactive search."))(query, cancellationToken);
+    public Task<SourceRead<CourseCatalogData>> GetCatalogAsync(CatalogQuery query, CancellationToken cancellationToken = default) =>
+        throw new InvalidOperationException("The runtime search confirms the term.");
+    public Task<SourceRead<CourseDetails>> GetDetailsAsync(SectionKey key, CancellationToken cancellationToken = default) =>
+        throw new InvalidOperationException("The search row contains the candidate details.");
     public Task<OwnedRefreshResult> RefreshAsync(SectionKey key, CancellationToken cancellationToken = default)
     {
         Refreshes.Enqueue(key);
@@ -112,13 +120,16 @@ internal sealed class WatchPresentationFixture : IWatchDashboardReader, IRuntime
                 PauseSubscription => WatchStatus.Paused, ResumeSubscription => WatchStatus.Active,
                 RemoveSubscription => WatchStatus.Removed, _ => before.Status,
             };
+            var added = command is AddSubscriptionSections add ? add.Sections : [];
             var updated = new SubscriptionSnapshot(before.Id, before.DefinitionRevision + 1,
                 before.ActivationGeneration + (command is ResumeSubscription ? 1 : 0), before.Kind,
                 command is RenameSubscription rename ? rename.Label : before.Label, status, before.InitialNoticeEnabled,
-                command is SetSubscriptionExpiry expiry ? expiry.Expiry : before.Expiry, before.CreatedAtUtc, before.Members);
+                command is SetSubscriptionExpiry expiry ? expiry.Expiry : before.Expiry, before.CreatedAtUtc,
+                before.Members.Concat(added.Select(key => new MemberSnapshot(key, 1, null))));
             Epoch++;
             data = status == WatchStatus.Removed ? data.Remove(command.Id)
-                : data.SetItem(command.Id, new(new(Epoch, 1, Clock.GetUtcNow()), updated, existing.Sections));
+                : data.SetItem(command.Id, new(new(Epoch, 1, Clock.GetUtcNow()), updated,
+                    existing.Sections.Concat(added.Select(SectionSnapshot.Unchecked))));
             return updated;
         }
     }
