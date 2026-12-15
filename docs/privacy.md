@@ -14,6 +14,10 @@ The installed app also checks for a new version, about a minute after it starts 
 
 Watches, section identities, historical availability, delivery records and preferences are stored in SQLite under `%LOCALAPPDATA%\DuckFard\SnuWatcher`. Schema upgrades can create a verified local backup beside the database. These files contain personal course choices. Protect them as you would your timetable; they are not encrypted by the app and are protected by normal Windows user permissions.
 
+Settings > **Back up watches** saves a local UTF-8 JSON file with the app version and export time, plus the ID, label, kind, exact section identities, initial-notice choice, Korea-local end date and status for each non-removed watch. The file contains your course choices and is unencrypted. Keep it private. SNU Watcher never uploads it. The file excludes seat counts, observations, alert history, delivery records, preferences, paths, cookies and term caches.
+
+Restore shows a preview before it adds any watches. It skips expired watches and leaves matching IDs alone, including removed watches. Restore itself does not contact SNU. The saved identities come from the catalog checks originally used to create the watches. At the first check after restore, the app reads each section again. If SNU no longer lists a section, the app shows its existing not-found or unavailable state.
+
 Uninstall preserves local data by default. Quit the app, including its tray owner, before making an offline backup or managing its files. Do not remove a live SQLite WAL or shared-memory file. Do not overwrite a newer live database with an older backup to downgrade an app.
 
 The preview does not automatically prune its historical records. Storage reporting warns at 256 MiB; that warning is an application policy, not a hard storage cap. Pause watches or quit if you want to stop collecting history. Semantic retention and a data-management interface are deferred.

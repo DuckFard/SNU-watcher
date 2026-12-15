@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
 using SnuWatcher.Application.Presentation.Preferences;
+using SnuWatcher.Application.Watches.Backup;
 using SnuWatcher.Windows.Hosting;
 using SnuWatcher.Windows.Notifications;
 using SnuWatcher.Windows.Presentation.Common;
@@ -41,7 +42,8 @@ internal sealed class StudentDesktopSession : IAsyncDisposable
 
     public StudentDesktopSession(WindowsMonitoringHost host, IUiDispatcher dispatcher, TimeProvider clock,
         IStudentActions actions, Action nativeTest, bool isDemo = false, bool observeSystemState = true,
-        INativeNotificationControls? nativeNotifications = null, StartupSettings? startup = null, UpdateSettings? updates = null)
+        INativeNotificationControls? nativeNotifications = null, StartupSettings? startup = null, UpdateSettings? updates = null,
+        IWatchBackupFileAction? backupFiles = null)
     {
         ArgumentNullException.ThrowIfNull(host); ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(clock); ArgumentNullException.ThrowIfNull(actions);
@@ -56,6 +58,7 @@ internal sealed class StudentDesktopSession : IAsyncDisposable
             term => WatchTermLabels.Find(term, Search.Model.State.SelectedTerm, shell?.Model.State.TermHints,
                 shell?.Model.State.Language == UiLanguage.English));
         SettingsViewModel? settings = null;
+        var version = typeof(StudentDesktopSession).Assembly.GetName().Version ?? new Version(0, 0);
         var diagnostics = new WindowsDiagnosticsReader(host.StorageDiagnostics, () =>
         {
             var snapshot = host.Session.LatestSnapshot;
@@ -63,9 +66,10 @@ internal sealed class StudentDesktopSession : IAsyncDisposable
             return DiagnosticsStateProjector.Project(host.Session.State, snapshot?.ReasonCode, snapshot?.IsOnline,
                 snapshot?.IsSuspended, host.Session.Failure?.Kind, snapshot?.AppliedRefreshProfile.Profile,
                 state?.Stored?.Values, state?.NativeStatus?.Readiness);
-        }, typeof(StudentDesktopSession).Assembly.GetName().Version ?? new Version(0, 0), clock);
+        }, version, clock);
         Settings = settings = new(host.Preferences, host.RefreshProfile, dispatcher, clock, nativeTest, Report, nativeNotifications,
-            diagnostics, new DiagnosticsExportAction(dispatcher), isDemo ? null : startup, updates);
+            diagnostics, new DiagnosticsExportAction(dispatcher), isDemo ? null : startup, updates,
+            host.WatchBackup, host.WatchCommands, backupFiles ?? new WatchBackupFileAction(dispatcher), version);
         Alerts = new(host.Alerts, dispatcher, clock, Report, actions);
         Shell = shell = new(Search, Watches, Settings, host.Dashboard, host.TermHints, dispatcher, clock,
             isDemo, new DesktopSourceControls(host), Report, Alerts);

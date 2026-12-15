@@ -5,6 +5,7 @@ using SnuWatcher.Application.Presentation.Preferences;
 using SnuWatcher.Windows.Presentation.Common;
 using SnuWatcher.Windows.Notifications;
 using SnuWatcher.Application.Presentation.Diagnostics;
+using SnuWatcher.Application.Watches.Backup;
 
 namespace SnuWatcher.Windows.Presentation.Settings;
 
@@ -28,7 +29,9 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged, IAsyncDi
     public SettingsViewModel(IUiPreferencesStore preferences, IRuntimeRefreshProfile refreshProfile,
         IUiDispatcher dispatcher, TimeProvider clock, Action? requestNativeTest = null, Action<string>? reportError = null,
         INativeNotificationControls? nativeNotifications = null, IDiagnosticsReader? diagnostics = null,
-        IDiagnosticsExportAction? diagnosticsExport = null, StartupSettings? startup = null, UpdateSettings? updates = null)
+        IDiagnosticsExportAction? diagnosticsExport = null, StartupSettings? startup = null, UpdateSettings? updates = null,
+        IRuntimeWatchBackup? watchBackup = null, IRuntimeWatchCommands? watchCommands = null, IWatchBackupFileAction? backupFiles = null,
+        Version? applicationVersion = null)
     {
         Startup = startup;
         Updates = updates;
@@ -40,6 +43,8 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged, IAsyncDi
         this.clock = clock; this.reportError = reportError ?? (_ => { });
         nativeControls = nativeNotifications;
         this.diagnostics = diagnostics; this.diagnosticsExport = diagnosticsExport;
+        this.watchBackup = watchBackup; this.watchCommands = watchCommands; this.backupFiles = backupFiles;
+        backupVersion = applicationVersion ?? backupVersion;
         Model = new(SettingsSnapshot.Initial, dispatcher, reportError);
         DiagnosticsModel = new(new(null, false, null), dispatcher, reportError);
         ReloadCommand = Command(ReloadCoreAsync, () => !Model.State.IsBusy);
@@ -60,6 +65,7 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged, IAsyncDi
         ExportDiagnosticsCommand = new(token => RunDiagnosticsAsync(true, token), dispatcher, this.reportError,
             () => !closed && diagnostics is not null && diagnosticsExport is not null && !DiagnosticsModel.State.IsBusy);
         LanguageCommand = CreateLanguageCommand();
+        CreateBackupCommands();
         commands = [ReloadCommand, SaveCommand, RetryApplyCommand, DiscardChangesCommand, NativeTestCommand, RefreshNativeStatusCommand,
             RefreshDiagnosticsCommand, ExportDiagnosticsCommand, LanguageCommand];
         DiagnosticsModel.PropertyChanged += DiagnosticsChanged;

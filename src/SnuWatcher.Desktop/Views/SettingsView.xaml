@@ -203,6 +203,50 @@
           <TextBlock Text="{DynamicResource Ui.DiagnosticsExportNote}" Style="{StaticResource Student.Label}" Margin="0,10,0,0"/>
         </StackPanel>
       </Border>
+      <!-- Watch backup: a restore always shows its counts and waits for Restore before changing anything. -->
+      <Border Style="{StaticResource Student.Card}">
+        <StackPanel>
+          <TextBlock Text="{DynamicResource Ui.WatchBackupTitle}" Style="{StaticResource Student.Label}" FontSize="18" FontWeight="Medium"/>
+          <TextBlock Text="{DynamicResource Ui.WatchBackupNote}" Style="{StaticResource Student.Label}" Margin="0,8,0,10"/>
+          <WrapPanel>
+            <Button Content="{DynamicResource Ui.WatchBackupSave}" Command="{Binding SaveWatchBackupCommand}" Style="{StaticResource Student.SecondaryButton}"/>
+            <Button Content="{DynamicResource Ui.WatchBackupRestore}" Command="{Binding OpenWatchBackupCommand}" Style="{StaticResource Student.SecondaryButton}"/>
+          </WrapPanel>
+          <StackPanel Margin="0,8,0,0">
+            <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
+              <DataTrigger Binding="{Binding BackupModel.State.Preview}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+            </Style.Triggers></Style></StackPanel.Style>
+            <TextBlock Text="{DynamicResource Ui.WatchRestorePreviewTitle}" Style="{StaticResource Student.Label}" FontWeight="Medium" Margin="0,0,0,6"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <TextBlock Text="{DynamicResource Ui.WatchRestoreInFile}" Style="{StaticResource Student.Label}" Margin="0,0,14,0"/>
+              <TextBlock Grid.Column="1" Text="{Binding BackupModel.State.Preview.Total}" Style="{StaticResource Student.Label}"/>
+              <TextBlock Grid.Row="1" Text="{DynamicResource Ui.WatchRestoreToAdd}" Style="{StaticResource Student.Label}" Margin="0,0,14,0"/>
+              <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding BackupModel.State.Preview.ToAdd}" Style="{StaticResource Student.Label}"/>
+              <TextBlock Grid.Row="2" Text="{DynamicResource Ui.WatchRestoreAlreadyHere}" Style="{StaticResource Student.Label}" Margin="0,0,14,0"/>
+              <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding BackupModel.State.Preview.AlreadyPresent}" Style="{StaticResource Student.Label}"/>
+              <TextBlock Grid.Row="3" Text="{DynamicResource Ui.WatchRestoreSkipped}" Style="{StaticResource Student.Label}" Margin="0,0,14,0"/>
+              <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding BackupModel.State.Preview.Skipped}" Style="{StaticResource Student.Label}"/>
+            </Grid>
+            <TextBlock Text="{DynamicResource Ui.WatchRestoreSourceNote}" Style="{StaticResource Student.Label}" Margin="0,8,0,8"/>
+            <WrapPanel>
+              <Button Content="{DynamicResource Ui.WatchRestoreConfirm}" Command="{Binding ConfirmRestoreCommand}" Style="{StaticResource Student.PrimaryButton}"/>
+              <Button Content="{DynamicResource Ui.WatchRestoreCancel}" Command="{Binding CancelRestoreCommand}" Style="{StaticResource Student.SecondaryButton}"/>
+            </WrapPanel>
+          </StackPanel>
+          <TextBlock presentation:ResourceText.Key="{Binding BackupModel.State.IssueKey}" Style="{StaticResource Student.Label}" AutomationProperties.LiveSetting="Polite"/>
+          <WrapPanel Margin="0,4,0,0">
+            <WrapPanel.Style><Style TargetType="WrapPanel"><Style.Triggers>
+              <DataTrigger Binding="{Binding BackupModel.State.Result}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+            </Style.Triggers></Style></WrapPanel.Style>
+            <TextBlock Text="{DynamicResource Ui.WatchRestoreAdded}" Style="{StaticResource Student.Label}" Margin="0,0,8,0"/>
+            <TextBlock Text="{Binding BackupModel.State.Result.Added}" Style="{StaticResource Student.Label}"/>
+          </WrapPanel>
+          <TextBlock Text="{DynamicResource Ui.WatchRestoreNotPaused}" Style="{StaticResource Student.Label}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"
+                     Visibility="{Binding BackupModel.State.HasUnpausedWatches, Converter={StaticResource Settings.BooleanVisibility}}"/>
+        </StackPanel>
+      </Border>
       <Border Style="{StaticResource Student.Card}">
         <StackPanel>
           <TextBlock Text="{DynamicResource Ui.About}" Style="{StaticResource Student.Label}" FontSize="18" FontWeight="Medium"/>

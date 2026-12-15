@@ -8,6 +8,7 @@ using SnuWatcher.Application.Monitoring.Scheduling;
 using SnuWatcher.Application.Monitoring.SourcePolicy;
 using SnuWatcher.Application.Persistence;
 using SnuWatcher.Application.Sources;
+using SnuWatcher.Application.Watches.Backup;
 using SnuWatcher.Core;
 using SnuWatcher.Infrastructure.Persistence;
 using SnuWatcher.Integration.Tests.Persistence;
@@ -363,6 +364,55 @@ public sealed class MonitoringRuntimeSessionTests
         Assert.Null(session.Failure);
         Assert.Empty(await fixture.Store.ReadUnresolvedAttemptsAsync(null, 100, default));
         Assert.Equal(1, Assert.Single(await fixture.Store.ReadPendingDeliveriesAsync(10, default)).Attempts);
+    }
+
+    [Fact]
+    public async Task RestoringABackupCreatesSavedWatchesOnceAndNeverBringsBackARemovedWatch()
+    {
+        await using var original = await StoreFixture.CreateAsync();
+        var now = original.Clock.GetUtcNow();
+        var group = await original.Store.CreateSubscriptionAsync(new(Guid.NewGuid(), "통계 (A-1)", SubscriptionKind.Group,
+            [StoreFixture.Key("012"), StoreFixture.Key("013", "M1234.00100")], false, WatchExpiry.FromLocalDate(new(2026, 12, 31)), now), default);
+        var paused = await original.AddAsync(StoreFixture.Key("001"), label: "Paused");
+        await original.Store.ChangeSubscriptionAsync(new PauseSubscription(paused.Id, paused.DefinitionRevision, now), default);
+        var later = await original.AddAsync(StoreFixture.Key("002"), label: "Removed later");
+        var file = WatchBackupJson.Parse(WatchBackupJson.Serialize(
+            WatchBackupDocument.FromSubscriptions(await original.Store.ListSubscriptionsAsync(default), new Version(1, 0), now)));
+        await original.Store.ChangeSubscriptionAsync(new RemoveSubscription(later.Id, later.DefinitionRevision, now), default);
+
+        // The same PC: everything is already here and the removed watch stays removed.
+        var again = await RestoreAsync(original, file);
+        Assert.Equal((3, 0, 0), (again.Plan.Total, again.Plan.ToAdd.Length, again.Result.Added));
+        Assert.Equal(WatchStatus.Removed, (await original.Store.FindSubscriptionAsync(later.Id, default))!.Status);
+
+        // A new PC: every saved watch is created with its identity and settings; the paused one ends paused.
+        await using var fresh = await StoreFixture.CreateAsync();
+        var restored = await RestoreAsync(fresh, file);
+        Assert.Equal((3, WatchRestoreStop.Completed), (restored.Result.Added, restored.Result.Stop));
+        var watches = (await fresh.Store.ListSubscriptionsAsync(default)).ToDictionary(watch => watch.Id);
+        var copy = watches[group.Id];
+        Assert.Equal((group.Label, group.Kind, false, group.Expiry!.LocalDate, WatchStatus.Active),
+            (copy.Label, copy.Kind, copy.InitialNoticeEnabled, copy.Expiry!.LocalDate, copy.Status));
+        Assert.Equal(group.Members.Select(member => member.Key).ToHashSet(), copy.Members.Select(member => member.Key).ToHashSet());
+        Assert.Equal(WatchStatus.Paused, watches[paused.Id].Status);
+        Assert.Equal(WatchStatus.Active, watches[later.Id].Status);
+
+        var second = await RestoreAsync(fresh, file);
+        Assert.Equal((0, 0, 3), (second.Plan.ToAdd.Length, second.Result.Added, second.Plan.AlreadyPresent));
+        Assert.Equal(3, (await fresh.Store.ListSubscriptionsAsync(default)).Length);
+    }
+
+    private static async Task<(WatchRestorePlan Plan, WatchRestoreResult Result)> RestoreAsync(StoreFixture fixture, WatchBackupDocument file)
+    {
+        using var gate = new SemaphoreSlim(1, 1);
+        var clock = new SessionClock(fixture.Clock);
+        await using var session = Session(fixture, new Source(fixture.Store, clock), new AlertChannel(), clock, gate);
+        await session.StartAsync();
+        var plan = WatchRestorePlan.Create(file, await session.WatchBackup.FindSavedAsync([.. file.Watches.Select(watch => watch.Id)]), clock.GetUtcNow());
+        var result = await WatchRestoreRunner.RestoreAsync(plan, session, clock);
+        Assert.True((await session.StopAsync()).IsFinalized);
+        Assert.Null(session.Failure);
+        return (plan, result);
     }
 
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);

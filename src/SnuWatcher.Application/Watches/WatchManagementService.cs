@@ -39,6 +39,30 @@ public sealed class WatchManagementService
         return MutateAsync(token => _store.ChangeSubscriptionAsync(command, token), cancellationToken);
     }
 
+    /// <summary>
+    /// Creates a watch and pauses it while holding the shared lifecycle gate across both writes, so no delivery can
+    /// start in between. A check may still commit an event for the new generation in between; delivery revalidates
+    /// under the gate afterwards, sees Paused and does not send it. Once the create has committed, the pause runs to
+    /// completion regardless of cancellation. If the pause fails, the committed active watch is reported through
+    /// <see cref="WatchPauseAfterCreateException"/>.
+    /// </summary>
+    public Task<SubscriptionSnapshot> CreatePausedAsync(NewSubscription command, TimeProvider clock, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(clock);
+        return MutateAsync(async token =>
+        {
+            var created = await _store.CreateSubscriptionAsync(command, token).ConfigureAwait(false);
+            if (created.Status != WatchStatus.Active) return created;
+            try
+            {
+                return await _store.ChangeSubscriptionAsync(new PauseSubscription(created.Id, created.DefinitionRevision, clock.GetUtcNow()),
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception error) { throw new WatchPauseAfterCreateException(created, error); }
+        }, cancellationToken);
+    }
+
     public Task<LegacyImportReceipt> ImportLegacyAsync(LegacyImportBatch command, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -55,4 +79,18 @@ public sealed class WatchManagementService
         }
         finally { _lifecycleGate.Release(); }
     }
+}
+
+/// <summary>A watch was created and committed active, but the following pause failed. The watch is not paused.</summary>
+public sealed class WatchPauseAfterCreateException : InvalidOperationException
+{
+    public WatchPauseAfterCreateException(SubscriptionSnapshot created, Exception innerException)
+        : base("The watch was added but could not be paused.", innerException)
+    {
+        ArgumentNullException.ThrowIfNull(created);
+        Created = created;
+    }
+
+    /// <summary>The committed, still active watch.</summary>
+    public SubscriptionSnapshot Created { get; }
 }

@@ -24,6 +24,8 @@ public sealed partial class MonitoringRuntimeSession : IAsyncDisposable
     private readonly RuntimeUpdateHub _hub;
     private readonly WatchMonitorLoop _monitor;
     private readonly WatchManagementService _watches;
+    private readonly IWatchStore _store;
+    private readonly TimeProvider _clock;
     private readonly BatchDeliveryCoordinator _coordinator;
     private readonly DeliveryStartupRecovery _recovery;
     private readonly OwnedRefreshBridge _refresh;
@@ -61,6 +63,8 @@ public sealed partial class MonitoringRuntimeSession : IAsyncDisposable
         _hub = new(clock, sourceDiagnosticReader);
         _monitor = new(watches, source, policy, clock, options.Monitor, _hub.Writer);
         _watches = new(watches, lifecycleSendGate);
+        _store = watches;
+        _clock = clock;
         _coordinator = new(batches, clock, lifecycleSendGate, channel, maxPendingKnownResults: options.MaxPendingKnownResults);
         _recovery = new(recovery, batches, clock, lifecycleSendGate);
         _refresh = new(_monitor.RefreshAsync, options.MaxRefreshSections);

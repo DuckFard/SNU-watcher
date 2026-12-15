@@ -88,6 +88,9 @@ internal sealed class WatchPresentationFixture : IWatchDashboardReader, IRuntime
     }
     public Task<SourceStatusSnapshot> ReadSourceStatusAsync(CancellationToken cancellationToken = default) =>
         throw new InvalidOperationException("Watch rows must not read source policy per cell.");
+    public Task<SubscriptionSnapshot> CreatePausedAsync(NewSubscription command, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
     public Task<SubscriptionSnapshot> CreateAsync(NewSubscription command, CancellationToken cancellationToken = default) =>
         throw new InvalidOperationException("This presentation does not create watches.");
     public Task<OwnedRefreshResult> RefreshAsync(SectionKey key, CancellationToken cancellationToken = default)

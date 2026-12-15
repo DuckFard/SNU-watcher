@@ -37,6 +37,7 @@ internal sealed record StudentUiJourney
     public bool TabTraversal { get; init; }
     public bool EnterSearch { get; init; }
     public bool FixedActionIntents { get; init; }
+    public bool WatchBackup { get; init; }
     public bool TerminalStoppingVisible { get; init; }
     public bool SavedSoundMute { get; init; }
     public bool SimulatedNativeStatus { get; init; }

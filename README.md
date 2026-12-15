@@ -52,7 +52,7 @@ Receive a Windows popup identifying the course and section, with a shortcut to o
 <td valign="top">
 <img src="docs/assets/readme/icon-manage.svg" width="40" height="40" alt=""><br>
 <b>Manage your watches</b><br>
-Add, pause, resume, or remove watches, choose when they expire, and let SNU Watcher start in the tray when you sign in to Windows. You can watch up to 2,000 distinct sections at once. A section shared by several active watches counts once.
+Add, pause, resume, or remove watches, choose when they expire, and let SNU Watcher start in the tray when you sign in to Windows. You can watch up to 2,000 distinct sections at once. A section shared by several active watches counts once. Use **Settings > Back up watches** to save them to a private file and restore them on another PC.
 </td>
 <td valign="top">
 <img src="docs/assets/readme/icon-freshness.svg" width="40" height="40" alt=""><br>
@@ -127,7 +127,7 @@ The installer is **not code-signed**, so Windows may show publisher or reputatio
 
 **Smart App Control:** on a PC where it is turned on (Windows Security > App & browser control), Windows blocks unsigned apps and offers no "Run anyway", so SNU Watcher cannot start there.
 
-The app checks GitHub for a new version once a day and shows a notice with a link to its release page; installing it stays manual (turn the check off in Settings > New versions). Automatic installation of updates, watch backup/export and automatic history pruning are deferred. The local storage warning is set at 256 MiB and does not delete data or impose a hard limit. See [privacy and local data](docs/privacy.md) and [diagnostics](docs/diagnostics.md).
+The app checks GitHub for a new version once a day and shows a notice with a link to its release page; installing it stays manual (turn the check off in Settings > New versions). Automatic installation of updates and automatic history pruning are deferred. The local storage warning is set at 256 MiB and does not delete data or impose a hard limit. See [privacy and local data](docs/privacy.md) and [diagnostics](docs/diagnostics.md).
 
 The earlier command-line prototype is preserved in [legacy/python-watcher](legacy/python-watcher/), along with its setup instructions and known limitations.
 
