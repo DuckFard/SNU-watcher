@@ -24,6 +24,7 @@ public sealed class WatchManagementServiceTests
 
     [Theory]
     [InlineData("create")]
+    [InlineData("createPaused")]
     [InlineData("change")]
     [InlineData("import")]
     public async Task MutationUsesTheSharedGateThroughCompletionAndForwardsExactCommandAndToken(string operation)
@@ -55,6 +56,7 @@ public sealed class WatchManagementServiceTests
 
     [Theory]
     [InlineData("create")]
+    [InlineData("createPaused")]
     [InlineData("change")]
     [InlineData("import")]
     public async Task CanceledWaitCannotInvokeStoreOrReleaseAnotherOwnersGate(string operation)
@@ -73,6 +75,7 @@ public sealed class WatchManagementServiceTests
 
     [Theory]
     [InlineData("create")]
+    [InlineData("createPaused")]
     [InlineData("change")]
     [InlineData("import")]
     public async Task StoreFailurePropagatesUnchangedAndReleasesGate(string operation)
@@ -92,6 +95,7 @@ public sealed class WatchManagementServiceTests
 
     [Theory]
     [InlineData("create")]
+    [InlineData("createPaused")]
     [InlineData("change")]
     [InlineData("import")]
     public async Task NullCommandFailsWithoutAcquiringGate(string operation)
@@ -111,7 +115,7 @@ public sealed class WatchManagementServiceTests
         var creation = new NewSubscription(Guid.NewGuid(), "Statistics", SubscriptionKind.Section, [Key], true, null, Now);
         return operation switch
         {
-            "create" => creation,
+            "create" or "createPaused" => creation,
             "change" => new PauseSubscription(creation.Id, 7, Now),
             _ => new LegacyImportBatch([new(new(2026, "U000200002", "F32.102", "012"), Key, creation)]),
         };
@@ -121,6 +125,7 @@ public sealed class WatchManagementServiceTests
         CancellationToken token) => operation switch
     {
         "create" => await service.CreateAsync((NewSubscription)command, token),
+        "createPaused" => await service.CreatePausedAsync((NewSubscription)command, token),
         "change" => await service.ChangeAsync((SubscriptionChange)command, token),
         _ => await service.ImportLegacyAsync((LegacyImportBatch)command, token),
     };
@@ -136,6 +141,14 @@ public sealed class WatchManagementServiceTests
         {
             await MutateAsync(command, token);
             var result = Snapshot(command.Id);
+            Result = result;
+            return result;
+        }
+
+        public async Task<SubscriptionSnapshot> CreatePausedSubscriptionAsync(NewSubscription command, CancellationToken token)
+        {
+            await MutateAsync(command, token);
+            var result = Snapshot(command.Id, WatchStatus.Paused);
             Result = result;
             return result;
         }
@@ -164,8 +177,8 @@ public sealed class WatchManagementServiceTests
             await OnMutation();
         }
 
-        private static SubscriptionSnapshot Snapshot(Guid id) =>
-            new(id, 1, 1, SubscriptionKind.Section, "Statistics", WatchStatus.Active, true, null, Now, [new(Key, 0, null)]);
+        private static SubscriptionSnapshot Snapshot(Guid id, WatchStatus status = WatchStatus.Active) =>
+            new(id, 1, 1, SubscriptionKind.Section, "Statistics", status, true, null, Now, [new(Key, 0, null)]);
 
         public Task<IssuedCheck> IssueCheckAsync(CheckIssue issue, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<ImmutableArray<SubscriptionSnapshot>> ListSubscriptionsAsync(CancellationToken cancellationToken) => throw new NotSupportedException();

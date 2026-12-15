@@ -188,6 +188,9 @@ internal sealed class SearchWatches : IRuntimeWatchCommands
 {
     internal List<NewSubscription> Creates { get; } = [];
     internal Func<NewSubscription, CancellationToken, Task<SubscriptionSnapshot>>? CreateHandler { get; set; }
+    public Task<SubscriptionSnapshot> CreatePausedAsync(NewSubscription command, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
     public Task<SubscriptionSnapshot> CreateAsync(NewSubscription command, CancellationToken cancellationToken = default)
     { Creates.Add(command); return CreateHandler?.Invoke(command, cancellationToken) ?? Task.FromResult(Snapshot(command)); }
     public Task<SubscriptionSnapshot> ChangeAsync(SubscriptionChange command, CancellationToken cancellationToken = default) => throw new NotSupportedException();

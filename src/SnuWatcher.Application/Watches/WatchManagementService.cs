@@ -39,6 +39,13 @@ public sealed class WatchManagementService
         return MutateAsync(token => _store.ChangeSubscriptionAsync(command, token), cancellationToken);
     }
 
+    /// <summary>Creates a paused watch atomically under the shared lifecycle gate.</summary>
+    public Task<SubscriptionSnapshot> CreatePausedAsync(NewSubscription command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return MutateAsync(token => _store.CreatePausedSubscriptionAsync(command, token), cancellationToken);
+    }
+
     public Task<LegacyImportReceipt> ImportLegacyAsync(LegacyImportBatch command, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);

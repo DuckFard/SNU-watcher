@@ -65,6 +65,8 @@ internal sealed class ScriptedRuntimeMutations(IWatchStore inner) : IWatchStore
     internal int Creates { get; private set; }
     internal Func<NewSubscription, CancellationToken, Task<SubscriptionSnapshot>> Create { get; set; } = (command, _) =>
         Task.FromResult(Receipt(command));
+    internal Func<NewSubscription, CancellationToken, Task<SubscriptionSnapshot>> CreatePaused { get; set; } = (_, _) =>
+        throw new NotSupportedException();
     internal Func<SubscriptionChange, CancellationToken, Task<SubscriptionSnapshot>> Change { get; set; } = (_, _) =>
         throw new StoreVersionConflictException();
     internal static SubscriptionSnapshot Receipt(NewSubscription command) => new(command.Id, 1, 1, command.Kind,
@@ -73,6 +75,7 @@ internal sealed class ScriptedRuntimeMutations(IWatchStore inner) : IWatchStore
 
     public Task<SubscriptionSnapshot> CreateSubscriptionAsync(NewSubscription command, CancellationToken token)
     { Creates++; return Create(command, token); }
+    public Task<SubscriptionSnapshot> CreatePausedSubscriptionAsync(NewSubscription command, CancellationToken token) => CreatePaused(command, token);
     public Task<SubscriptionSnapshot> ChangeSubscriptionAsync(SubscriptionChange command, CancellationToken token) => Change(command, token);
     public Task<IssuedCheck> IssueCheckAsync(CheckIssue command, CancellationToken token) => inner.IssueCheckAsync(command, token);
     public Task<ImmutableArray<SubscriptionSnapshot>> ListSubscriptionsAsync(CancellationToken token) => inner.ListSubscriptionsAsync(token);

@@ -221,7 +221,7 @@ function Assert-UiResult($Result, [string]$RunId, [int]$OwnedProcessId) {
     $journey = Get-UiField $Result 'journey'
     foreach ($name in @('languageLinks','englishKorean','leadingZeroLookup','detailsQuotaSeparated','groupWatch','autoRoutedWatch',
             'pauseResume','rename','expiry','profileApplied','fullVsUnknown','interactiveUnavailable','termAfterReconnect','browseAllPaged',
-            'tabTraversal','enterSearch','fixedActionIntents','terminalStoppingVisible','savedSoundMute','simulatedNativeStatus',
+            'tabTraversal','enterSearch','fixedActionIntents','watchBackup','terminalStoppingVisible','savedSoundMute','simulatedNativeStatus',
             'simulatedNativeTest','simulatedFeedbackScoped','savedAlertHistory','originalAlertIdentitySeats','boundedAlertDetails','groupAddition')) { Assert-UiTrue $journey $name }
     if ((Get-UiField $Result 'noSimulatedAcceptanceScope') -cne 'durable-production-delivery-only') {
         throw 'Simulated-acceptance safety evidence must explicitly refer to durable production delivery.'

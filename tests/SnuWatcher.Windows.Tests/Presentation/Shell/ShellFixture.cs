@@ -109,6 +109,9 @@ internal sealed class ShellPorts : IRuntimeCourseQueries, IRuntimeWatchCommands,
     public Task<SourceRead<CourseSearchData>> SearchAsync(CourseSearchQuery query, CancellationToken cancellationToken = default)
     { HttpCalls++; return Task.FromResult(new SourceRead<CourseSearchData>(SourceReadStatus.Complete, new(query, [new(Key, "통계학", "이권상", null, null, 40, 40, null, null, DateTimeOffset.UtcNow)], 1), [], DateTimeOffset.UtcNow)); }
     public Task<SourceRead<CourseDetails>> GetDetailsAsync(SectionKey key, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<SubscriptionSnapshot> CreatePausedAsync(NewSubscription command, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
     public Task<SubscriptionSnapshot> CreateAsync(NewSubscription command, CancellationToken cancellationToken = default)
     {
         Created = new(command.Id, 1, 1, command.Kind, command.Label, WatchStatus.Active, command.InitialNoticeEnabled,

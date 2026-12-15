@@ -284,6 +284,7 @@ public sealed class WatchMonitorLoopTests
             return await inner.TryCommitSectionAsync(command, token);
         }
         public Task<IssuedCheck> IssueCheckAsync(CheckIssue issue, CancellationToken token) => inner.IssueCheckAsync(issue, token);
+        public Task<SubscriptionSnapshot> CreatePausedSubscriptionAsync(NewSubscription command, CancellationToken token) => inner.CreatePausedSubscriptionAsync(command, token);
         public Task<SubscriptionSnapshot> CreateSubscriptionAsync(NewSubscription command, CancellationToken token) => inner.CreateSubscriptionAsync(command, token);
         public Task<SubscriptionSnapshot> ChangeSubscriptionAsync(SubscriptionChange command, CancellationToken token) => inner.ChangeSubscriptionAsync(command, token);
         public Task<ImmutableArray<SubscriptionSnapshot>> ListSubscriptionsAsync(CancellationToken token) => inner.ListSubscriptionsAsync(token);
