@@ -20,7 +20,8 @@ public sealed partial class MonitoringRuntimeSession
         _stopCore = StopCoreAsync(ready.Task);
         // The stop task is retained before cancellation can synchronously finish an actor/supervisor.
         _cancellations = [RequestCancellation(_monitorStop), RequestCancellation(_pumpStop),
-            RequestCancellation(_refreshStop), RequestCancellation(_refreshWaiters), RequestCancellation(_startupStop)];
+            RequestCancellation(_refreshStop), RequestCancellation(_refreshWaiters), RequestCancellation(_startupStop),
+            RequestCancellation(_retentionStop)];
         if (!_actors.ContainsKey("refresh")) _refresh.CloseAdmissionAndCancelWaiters();
         ready.SetResult();
         return _stopCore;
@@ -45,8 +46,13 @@ public sealed partial class MonitoringRuntimeSession
         if (startup is not null) await ObserveAsync(startup, "runtime_startup_failed").ConfigureAwait(false);
         if (_actors.TryGetValue("delivery", out var pump)) await ObserveAsync(pump, "delivery_actor_failed").ConfigureAwait(false);
         var result = await FinalizeKnownAsync().ConfigureAwait(false);
-        foreach (var pair in _actors.Where(pair => pair.Key is "monitor" or "refresh"))
-            await ObserveAsync(pair.Value, pair.Key == "monitor" ? "monitor_failed" : "refresh_actor_failed").ConfigureAwait(false);
+        foreach (var pair in _actors.Where(pair => pair.Key is "monitor" or "refresh" or "retention"))
+            await ObserveAsync(pair.Value, pair.Key switch
+            {
+                "monitor" => "monitor_failed",
+                "refresh" => "refresh_actor_failed",
+                _ => "retention_actor_failed",
+            }).ConfigureAwait(false);
         Task[] commands;
         lock (_sync) commands = _commands.Values.ToArray();
         foreach (var command in commands) await ObserveAsync(command, "runtime_command_failed").ConfigureAwait(false);

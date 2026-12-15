@@ -20,7 +20,7 @@ Expiry includes the selected local day. Persist the original date/zone and exclu
 
 ## Transactions and delivery
 
-An observation commit validates expected versions and atomically records the attempt/observation, valid baseline, eligible member watermarks, event, recipients and outbox. Replayed attempts are idempotent. Network and notification calls occur outside database transactions.
+An observation commit validates expected versions and atomically records the attempt/observation, valid baseline, eligible member watermarks, event, recipients and outbox. Replays of retained attempts return their original receipts. Network and notification calls occur outside database transactions.
 
 Before delivery, reload current generation, status, expiry and counts. Known-full supersedes pending delivery; fewer remaining seats require current content. Older pending events can be superseded by newer section events while retaining their audit records. Stale pending delivery waits for a fresh check. Keep trigger and latest-observation times distinct.
 
@@ -35,6 +35,8 @@ Use parameterized SQL, foreign keys per connection, private cache, bounded busy 
 Verify the actual native `sqlite_version()` in integration/installed tests. Before enabling WAL, select a native package containing the [WAL-reset corruption fix](https://www.sqlite.org/wal.html), such as 3.51.3 or the documented 3.50.7/3.44.6 backports. A managed NuGet version alone is not proof. Pin the supported package and verify it at implementation time.
 
 Legacy migration is explicit, bounded and read-only at the source. Do not instantiate the old repository, whose constructor writes schema. Resolve short terms against confirmed full identities. Import old counts only as stale provenance, never as current baselines or delivery acknowledgement. Use a consistent live SQLite read transaction; do not copy only a live database file or declare an actively written database immutable. An import ledger uses legacy identity plus confirmed target identity, not filename or changing enrollment counts.
+
+Retention may remove issued checks, scopes and completion receipts together when issuance predates the seven-day cutoff and the whole check has no live or saved dependents. Checks referenced by an alert trigger, member initialization, current section baseline or latest completion stay replayable. An incomplete check or source request remains eligible to finish for the lifetime of the store that issued it. The newest 1,024 issued check ordinals and 256 issued request ordinals per source survive UTC clock jumps. Source policy snapshots retain ordering, resume watermarks and cooldowns, and their latest completion, latest success and access pause cause retain their request records. Alert history and delivery recovery records are kept. SQLite reuses freed pages without an automatic `VACUUM`.
 
 ## Execution split and exit evidence
 

@@ -11,13 +11,14 @@ namespace SnuWatcher.Application.Tests.Monitoring.Hosting;
 /// <summary>Existing monitor policy fakes plus narrowly scripted delivery/mutation port responses.</summary>
 internal sealed class MonitoringRuntimeSessionFixture : IAsyncDisposable
 {
-    internal MonitoringRuntimeSessionFixture(IEnumerable<SubscriptionSnapshot>? watches = null, bool deliveryEnabled = true)
+    internal MonitoringRuntimeSessionFixture(IEnumerable<SubscriptionSnapshot>? watches = null, bool deliveryEnabled = true,
+        IHistoryRetentionStore? retention = null)
     {
         Store = new(watches);
         Mutations = new(Store);
         Source = new(Store, Clock);
         Session = new(Mutations, Policy, Batches, Work, Recovery, Source, Channel, Clock,
-            new(deliveryEnabled: deliveryEnabled), Gate);
+            new(deliveryEnabled: deliveryEnabled), Gate, retention: retention);
     }
     internal SplitMonitorClock Clock { get; } = new();
     internal FakeMonitorStore Store { get; }

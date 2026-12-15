@@ -16,6 +16,7 @@ public sealed partial class MonitoringRuntimeSession
                 "monitor" => "monitor_failed",
                 "delivery" => "delivery_actor_stopped",
                 "refresh" => "refresh_actor_failed",
+                "retention" => "retention_actor_failed",
                 _ => "runtime_update_failed",
             });
         }
