@@ -9,7 +9,7 @@ public sealed record RuntimeSessionOptions
     public RuntimeSessionOptions(WatchMonitorOptions? monitor = null, BatchDeliveryPolicy? delivery = null,
         BatchDeliveryPumpOptions? pump = null, int maxAdmittedCommands = 128, int? maxRefreshSections = null,
         int maxPendingKnownResults = 128, int finalizeFlushPasses = 2, int recoveryPageSize = 128,
-        bool deliveryEnabled = true)
+        bool deliveryEnabled = true, HistoryRetentionOptions? retention = null)
     {
         Monitor = monitor ?? new();
         Delivery = delivery ?? new(TimeSpan.FromMinutes(2), 3);
@@ -26,6 +26,7 @@ public sealed record RuntimeSessionOptions
         FinalizeFlushPasses = finalizeFlushPasses;
         RecoveryPageSize = recoveryPageSize;
         DeliveryEnabled = deliveryEnabled;
+        Retention = retention ?? new();
     }
     public WatchMonitorOptions Monitor { get; }
     public BatchDeliveryPolicy Delivery { get; }
@@ -36,6 +37,7 @@ public sealed record RuntimeSessionOptions
     public int FinalizeFlushPasses { get; }
     public int RecoveryPageSize { get; }
     public bool DeliveryEnabled { get; }
+    public HistoryRetentionOptions Retention { get; }
     public long InitialPreferencesRevision => Monitor.InitialPreferencesRevision;
 
     public RuntimeSessionOptions WithInitialRefreshProfile(WatchMonitorProfile profile, long preferencesRevision) =>
@@ -45,5 +47,5 @@ public sealed record RuntimeSessionOptions
 
     private RuntimeSessionOptions Copy(WatchMonitorOptions monitor, bool deliveryEnabled) =>
         new(monitor, Delivery, Pump, MaxAdmittedCommands, MaxRefreshSections, MaxPendingKnownResults,
-            FinalizeFlushPasses, RecoveryPageSize, deliveryEnabled);
+            FinalizeFlushPasses, RecoveryPageSize, deliveryEnabled, Retention);
 }

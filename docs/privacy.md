@@ -16,7 +16,7 @@ Watches, section identities, historical availability, delivery records and prefe
 
 Uninstall preserves local data by default. Quit the app, including its tray owner, before making an offline backup or managing its files. Do not remove a live SQLite WAL or shared-memory file. Do not overwrite a newer live database with an older backup to downgrade an app.
 
-The preview does not automatically prune its historical records. Storage reporting warns at 256 MiB; that warning is an application policy, not a hard storage cap. Pause watches or quit if you want to stop collecting history. Semantic retention and a data-management interface are deferred.
+After startup recovery and about once a day while it runs, the app removes individual check and source request records older than seven days when saved state and live work no longer rely on them. It keeps watches, settings, current counts, alert history and delivery records. SQLite reuses freed pages for later writes. Automatic cleanup does not run `VACUUM` or shrink the database file. Storage reporting warns at 256 MiB without imposing a hard cap. Pause watches or quit to stop collecting new check records.
 
 ## Notifications and diagnostics
 
