@@ -7,9 +7,9 @@ namespace SnuWatcher.Windows.Updates;
 public sealed record PublishedRelease(ReleaseVersion Version, string? Notes);
 
 /// <summary>
-/// Reads this project's release list from the GitHub API. Only published (non-draft) releases whose tag is a recognized
-/// version are used, and of the newest one only its tag and the start of its notes ("body"), kept as plain text: no
-/// markup is interpreted and no link in it is followed. The release page is built from the version.
+/// Reads this project's published (non-draft) releases with recognized tags from the GitHub API. Only preview installs
+/// consider prereleases. Returns the newest eligible tag and the start of its notes as plain text; no markup is
+/// interpreted and no link in it is followed. The release page is built from the version.
 /// </summary>
 public static class GitHubReleaseFeed
 {
@@ -25,10 +25,10 @@ public static class GitHubReleaseFeed
     /// <summary>Notes with more non-blank lines than this are cut, and end with "…".</summary>
     public const int MaxNotesLines = 6;
 
-    /// <summary>Returns the newest published release in a release list, or null if it has none.</summary>
+    /// <summary>Returns the newest eligible published release in a release list, or null if it has none.</summary>
     /// <exception cref="InvalidDataException">The response is too large or is not a release list.</exception>
     /// <exception cref="JsonException">The response is not valid JSON.</exception>
-    public static PublishedRelease? Newest(ReadOnlySpan<byte> json)
+    public static PublishedRelease? Newest(ReadOnlySpan<byte> json, bool includePrereleases)
     {
         if (json.Length > MaxBytes) throw new InvalidDataException("The release list is too large.");
         var reader = new Utf8JsonReader(json, new JsonReaderOptions { MaxDepth = 16 });
@@ -39,8 +39,12 @@ public static class GitHubReleaseFeed
         {
             if (release.ValueKind != JsonValueKind.Object) continue;
             if (release.TryGetProperty("draft", out var draft) && draft.ValueKind != JsonValueKind.False) continue;
+            if (!includePrereleases && release.TryGetProperty("prerelease", out var prerelease)
+                && prerelease.ValueKind != JsonValueKind.False) continue;
             if (!release.TryGetProperty("tag_name", out var tag) || tag.ValueKind != JsonValueKind.String) continue;
-            if (ReleaseVersion.TryParse(tag.GetString(), out var version) && (newest is null || version! > newest.Value.Version))
+            if (!ReleaseVersion.TryParse(tag.GetString(), out var version)) continue;
+            if (!includePrereleases && version!.Preview is not null) continue;
+            if (newest is null || version! > newest.Value.Version)
                 newest = (version!, release.TryGetProperty("body", out var body) ? body : default);
         }
         return newest is { } winner ? new(winner.Version, Notes(winner.Body)) : null;

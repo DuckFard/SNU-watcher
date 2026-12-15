@@ -7,11 +7,11 @@ namespace SnuWatcher.Windows.Tests.Updates;
 
 public sealed class GitHubReleaseFeedTests
 {
-    private static ReleaseVersion? Newest(string json) => GitHubReleaseFeed.Newest(Encoding.UTF8.GetBytes(json))?.Version;
+    private static ReleaseVersion? Newest(string json) => GitHubReleaseFeed.Newest(Encoding.UTF8.GetBytes(json), includePrereleases: true)?.Version;
 
     private static string? Notes(object? body) =>
         GitHubReleaseFeed.Newest(JsonSerializer.SerializeToUtf8Bytes(new object[] { new Dictionary<string, object?>
-            { ["tag_name"] = "v0.2.0", ["draft"] = false, ["body"] = body } }))!.Notes;
+            { ["tag_name"] = "v0.2.0", ["draft"] = false, ["body"] = body } }), includePrereleases: true)!.Notes;
 
     [Fact]
     public void TheNewestPublishedPreviewOrReleaseWins()
@@ -62,7 +62,7 @@ public sealed class GitHubReleaseFeedTests
 
     [Fact]
     public void OversizedResponsesAreRejectedBeforeParsing() =>
-        Assert.Throws<InvalidDataException>(() => GitHubReleaseFeed.Newest(new byte[GitHubReleaseFeed.MaxBytes + 1]));
+        Assert.Throws<InvalidDataException>(() => GitHubReleaseFeed.Newest(new byte[GitHubReleaseFeed.MaxBytes + 1], includePrereleases: true));
 
     [Fact]
     public void TheNotesComeFromTheNewestReleaseOnly()
@@ -75,7 +75,7 @@ public sealed class GitHubReleaseFeedTests
             ]
             """;
 
-        var newest = GitHubReleaseFeed.Newest(Encoding.UTF8.GetBytes(json))!;
+        var newest = GitHubReleaseFeed.Newest(Encoding.UTF8.GetBytes(json), includePrereleases: true)!;
 
         Assert.Equal(("0.2.0", "New notes"), (newest.Version.ToString(), newest.Notes));
     }
@@ -83,7 +83,7 @@ public sealed class GitHubReleaseFeedTests
     [Fact]
     public void AMissingNullOrNonTextBodyHasNoNotesButTheVersionIsStillOffered()
     {
-        Assert.Null(GitHubReleaseFeed.Newest("""[{"tag_name":"v0.2.0","draft":false}]"""u8)!.Notes);
+        Assert.Null(GitHubReleaseFeed.Newest("""[{"tag_name":"v0.2.0","draft":false}]"""u8, includePrereleases: true)!.Notes);
         Assert.Null(Notes(null));
         Assert.Null(Notes(42));
         Assert.Null(Notes(" \r\n\t\u0000 "));
@@ -99,7 +99,7 @@ public sealed class GitHubReleaseFeedTests
     [Fact]
     public void ABodyThatIsNotValidTextHasNoNotesButTheVersionIsStillOffered()
     {
-        var newest = GitHubReleaseFeed.Newest("""[{"tag_name":"v0.2.0","draft":false,"body":"\ud800"}]"""u8)!;
+        var newest = GitHubReleaseFeed.Newest("""[{"tag_name":"v0.2.0","draft":false,"body":"\ud800"}]"""u8, includePrereleases: true)!;
         Assert.Equal(("0.2.0", null), (newest.Version.ToString(), newest.Notes));
     }
 

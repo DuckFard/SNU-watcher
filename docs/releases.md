@@ -107,7 +107,7 @@ GitHub build attestations are free for public repositories, but optional here. T
 
 ## Manual upgrade and rollback
 
-Download a newer qualified installer from this repository's Releases page, quit SNU Watcher, and install in the same per-user location. From 0.1.0-preview.4 the app announces a newer release once a day and opens its page on request, but it never downloads or installs anything itself. Preserve the previous known-good installer and its acceptance evidence. A repair must use the exact supported installer and preserve user data.
+Download a newer qualified installer from this repository's Releases page, quit SNU Watcher, and install in the same per-user location. From 0.1.0-preview.4 the app announces a newer release once a day and opens its page on request, but it never downloads or installs anything itself. Full releases receive notices for full releases only. Preview installs can receive notices for both previews and full releases. Preserve the previous known-good installer and its acceptance evidence. A repair must use the exact supported installer and preserve user data.
 
 If a release is faulty, mark it clearly as withdrawn and link the known-good release. Stop advertising the faulty download; do not rewrite its tag, checksum or binary. If removal is necessary, make that explicit in release notes and retain internal acceptance evidence. A replacement gets a new version/tag.
 
