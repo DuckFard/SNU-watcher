@@ -117,10 +117,10 @@ internal static partial class StudentUiValidation
         throw new InvalidOperationException("ui_missing_ancestor");
     }
 
-    private static void Toggle(CheckBox box)
+    private static void Toggle(CheckBox box, bool bringIntoView = true)
     {
         Require(box.IsVisible && box.IsEnabled, "ui_checkbox_unavailable");
-        box.BringIntoView();
+        if (bringIntoView) box.BringIntoView();
         var peer = UIElementAutomationPeer.CreatePeerForElement(box) ?? new CheckBoxAutomationPeer(box);
         var toggle = peer.GetPattern(PatternInterface.Toggle) as IToggleProvider
             ?? throw new InvalidOperationException("ui_checkbox_toggle_unavailable");

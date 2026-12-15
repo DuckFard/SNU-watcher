@@ -29,6 +29,7 @@ internal sealed record StudentUiJourney
     public bool GroupAddition { get; init; }
     public bool AutoRoutedWatch { get; init; }
     public bool PauseResume { get; init; }
+    public bool BulkActions { get; init; }
     public bool Rename { get; init; }
     public bool Expiry { get; init; }
     public bool ProfileApplied { get; init; }
@@ -213,6 +214,11 @@ internal static partial class StudentUiValidation
         source.ShowAdditionalSection();
         await VerifyGroupAdditionAsync(window, graph, ct);
         proof = proof with { GroupAddition = true };
+
+        _stage = "bulk_actions";
+        await RequireBulkActionsAsync(window, graph, created.Id, ct);
+        proof = proof with { BulkActions = true };
+        await ShowCompactPaneAsync(window, "DetailsNavigation", required: false);
 
         _stage = "lifecycle";
         await InvokeCommandAsync(window, graph.Watches.PauseCommand, ct);

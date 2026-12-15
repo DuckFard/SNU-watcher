@@ -38,7 +38,9 @@ public sealed partial class WatchListViewModel
             await dispatcher.InvokeAsync(() =>
             {
                 if (stopping) return;
-                var rows = ProjectRows(page, clock.GetUtcNow(), appliedTarget());
+                var samePage = move == PageMove.Reload && !restarted;
+                var (marks, pending) = RetainMarks(State, page, samePage);
+                var rows = ProjectRows(page, clock.GetUtcNow(), appliedTarget(), marks);
                 var pageVersion = checked(SuccessfulPageReadVersion + 1);
                 var reloadVersion = recordReload ? checked(SuccessfulReloadVersion + 1) : SuccessfulReloadVersion;
                 Volatile.Write(ref navigation, next);
@@ -49,6 +51,8 @@ public sealed partial class WatchListViewModel
                     BackHistoryLimited = next.HistoryLimited,
                     PagingNoticeKey = restarted ? "Ui.PageRestarted" : next.HistoryLimited ? "Ui.PageHistoryLimit" : null,
                     MessageKey = null,
+                    // A bulk summary outlives the reloads its own changes prompt, but not a move to another page.
+                    MarkedIds = marks, PendingRemoval = pending, BulkSummary = samePage ? State.BulkSummary : null,
                 });
                 Interlocked.Exchange(ref successfulPageReadVersion, pageVersion);
                 if (recordReload) Interlocked.Exchange(ref successfulReloadVersion, reloadVersion);
@@ -83,10 +87,12 @@ public sealed partial class WatchListViewModel
         return before with { Page = page };
     }
 
-    private ImmutableArray<WatchRow> ProjectRows(WatchPageSnapshot page, DateTimeOffset now, TimeSpan target) =>
+    private ImmutableArray<WatchRow> ProjectRows(WatchPageSnapshot page, DateTimeOffset now, TimeSpan target,
+        ImmutableHashSet<Guid> marks) =>
         page.Items.Select(item => new WatchRow(item,
             item.SingleSection is null ? null : SectionHealthProjector.Project(item.SingleSection, now, target),
-            item.Expiry?.IsExpiredAt(now) == true ? WatchStatus.Expired : item.StoredStatus, GetTermLabel(item.Term))).ToImmutableArray();
+            item.Expiry?.IsExpiredAt(now) == true ? WatchStatus.Expired : item.StoredStatus, GetTermLabel(item.Term))
+            { IsMarked = marks.Contains(item.Id) }).ToImmutableArray();
 
     private string? GetTermLabel(AcademicTermIdentity term)
     {
