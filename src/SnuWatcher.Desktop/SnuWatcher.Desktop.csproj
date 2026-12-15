@@ -36,7 +36,7 @@
     <Content Include="Assets\SnuWatcher.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.4" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
     <ProjectReference Include="../SnuWatcher.Application/SnuWatcher.Application.csproj" />
     <ProjectReference Include="../SnuWatcher.Infrastructure/SnuWatcher.Infrastructure.csproj" />
     <ProjectReference Include="../SnuWatcher.Windows/SnuWatcher.Windows.csproj" />
