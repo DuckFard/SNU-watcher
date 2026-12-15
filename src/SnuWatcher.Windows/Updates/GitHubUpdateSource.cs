@@ -6,8 +6,8 @@ namespace SnuWatcher.Windows.Updates;
 /// <summary>Finds the newest published version of SNU Watcher.</summary>
 public interface IUpdateSource
 {
-    /// <summary>Returns the newest published version, or null if none is published.</summary>
-    Task<ReleaseVersion?> GetNewestAsync(CancellationToken cancellationToken);
+    /// <summary>Returns the newest published release, or null if none is published.</summary>
+    Task<PublishedRelease?> GetNewestAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -40,7 +40,7 @@ public sealed class GitHubUpdateSource : IUpdateSource, IDisposable
     /// <inheritdoc/>
     /// <exception cref="HttpRequestException">The request failed or GitHub did not answer 200 OK.</exception>
     /// <exception cref="InvalidDataException">The answer is too large or is not a release list.</exception>
-    public async Task<ReleaseVersion?> GetNewestAsync(CancellationToken cancellationToken)
+    public async Task<PublishedRelease?> GetNewestAsync(CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, GitHubReleaseFeed.ReleasesApi);
         request.Headers.UserAgent.Add(userAgent);

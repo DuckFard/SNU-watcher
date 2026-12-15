@@ -116,12 +116,22 @@
               <DataTrigger Binding="{Binding}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
               <DataTrigger Binding="{Binding ShowNotice}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
             </Style.Triggers></Style></Border.Style>
-            <WrapPanel VerticalAlignment="Center">
-              <TextBlock Text="{DynamicResource Ui.UpdateAvailable}" Foreground="{DynamicResource Snu.Ink}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-              <TextBlock Text="{Binding AvailableVersion}" Foreground="{DynamicResource Snu.Ink}" FontWeight="Medium" VerticalAlignment="Center" Margin="0,0,12,0"/>
-              <Button x:Name="UpdateNoticeOpen" Content="{DynamicResource Ui.OpenReleasePage}" Click="OnOpenReleasePage" Style="{DynamicResource Student.SecondaryButton}" Margin="0,0,8,0"/>
-              <Button x:Name="UpdateNoticeDismiss" Content="{DynamicResource Ui.DismissUpdate}" Click="OnDismissUpdate" Style="{DynamicResource Student.QuietButton}" Margin="0"/>
-            </WrapPanel>
+            <StackPanel>
+              <WrapPanel VerticalAlignment="Center">
+                <TextBlock Text="{DynamicResource Ui.UpdateAvailable}" Foreground="{DynamicResource Snu.Ink}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <TextBlock Text="{Binding AvailableVersion}" Foreground="{DynamicResource Snu.Ink}" FontWeight="Medium" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <Button x:Name="UpdateNoticeOpen" Content="{DynamicResource Ui.OpenReleasePage}" Click="OnOpenReleasePage" Style="{DynamicResource Student.SecondaryButton}" Margin="0,0,8,0"/>
+                <Button x:Name="UpdateNoticeDismiss" Content="{DynamicResource Ui.DismissUpdate}" Click="OnDismissUpdate" Style="{DynamicResource Student.QuietButton}" Margin="0"/>
+              </WrapPanel>
+              <!-- Plain text cut by GitHubReleaseFeed; only a check in this session has notes. -->
+              <StackPanel Margin="0,4,0,0">
+                <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
+                  <DataTrigger Binding="{Binding AvailableNotes}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                </Style.Triggers></Style></StackPanel.Style>
+                <TextBlock Text="{DynamicResource Ui.UpdateReleaseNotes}" Foreground="{DynamicResource Snu.SelectedMuted}" FontSize="12"/>
+                <TextBlock x:Name="UpdateNoticeNotes" Text="{Binding AvailableNotes}" Foreground="{DynamicResource Snu.SelectedText}" TextWrapping="Wrap"/>
+              </StackPanel>
+            </StackPanel>
           </Border>
           <Expander x:Name="SourceStatusExpander" Header="{DynamicResource Ui.SourceStatus}" Foreground="{DynamicResource Snu.InkSecondary}" FontSize="13">
             <Border Style="{DynamicResource Student.Card}" Margin="0,4,0,6" Padding="14,10">

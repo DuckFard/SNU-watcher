@@ -25,6 +25,7 @@ public sealed class UpdateSettings : INotifyPropertyChanged
     private bool checking;
     private DateTimeOffset? lastAttempt;
     private ReleaseVersion? available;
+    private string? notes;
     private ReleaseVersion? dismissed;
     private string? issueKey;
 
@@ -59,7 +60,7 @@ public sealed class UpdateSettings : INotifyPropertyChanged
             if (value == enabled) return;
             try { store.WriteEnabled(value); enabled = value; issueKey = null; }
             catch (Exception error) when (IsRegistryFailure(error)) { issueKey = "Ui.UpdateSettingFailed"; }
-            if (!enabled) available = null;
+            if (!enabled) { available = null; notes = null; }
             Publish();
         }
     }
@@ -69,6 +70,12 @@ public sealed class UpdateSettings : INotifyPropertyChanged
 
     /// <summary>The newer version as text, for display.</summary>
     public string? AvailableVersion => available?.ToString();
+
+    /// <summary>
+    /// The start of the newer release's notes as plain text, or null; only a check in this session finds them, so the
+    /// version remembered from an earlier check shows without notes.
+    /// </summary>
+    public string? AvailableNotes => available is null ? null : notes;
 
     /// <summary>Whether to show the window's notice: a newer version the student has not dismissed in this session.</summary>
     public bool ShowNotice => available is not null && available != dismissed;
@@ -88,10 +95,11 @@ public sealed class UpdateSettings : INotifyPropertyChanged
         try
         {
             var newest = await source.GetNewestAsync(cancellationToken);
-            try { store.WriteChecked(now, newest?.ToString()); }
+            try { store.WriteChecked(now, newest?.Version.ToString()); }
             catch (Exception error) when (IsRegistryFailure(error)) { /* checked again after the retry interval */ }
             if (!enabled) return;
-            available = newest is not null && newest > Current ? newest : null;
+            available = newest is not null && newest.Version > Current ? newest.Version : null;
+            notes = available is null ? null : newest?.Notes;
             Publish();
         }
         catch (Exception error) when (error is HttpRequestException or InvalidDataException or JsonException or OperationCanceledException)
@@ -115,7 +123,7 @@ public sealed class UpdateSettings : INotifyPropertyChanged
 
     private void Publish()
     {
-        foreach (var name in new[] { nameof(CheckForUpdates), nameof(Available), nameof(AvailableVersion), nameof(ShowNotice), nameof(IssueKey) })
+        foreach (var name in new[] { nameof(CheckForUpdates), nameof(Available), nameof(AvailableVersion), nameof(AvailableNotes), nameof(ShowNotice), nameof(IssueKey) })
             PropertyChanged?.Invoke(this, new(name));
     }
 

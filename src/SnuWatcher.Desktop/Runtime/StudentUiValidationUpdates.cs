@@ -23,6 +23,7 @@ internal sealed class StudentUiValidationUpdates : IUpdateCheckStore, IUpdateSou
     internal const string RunningText = "0.1.0-preview.3";
     internal const string NewestText = "0.2.0";
     internal const string NewestPage = "https://github.com/DuckFard/SNU-watcher/releases/tag/v0.2.0";
+    internal const string NewestNotes = "Fixture release notes for the UI journey.";
     private readonly List<Uri> _opened = [];
     private bool _enabled = true;
 
@@ -43,11 +44,11 @@ internal sealed class StudentUiValidationUpdates : IUpdateCheckStore, IUpdateSou
     public string? ReadNewestSeen() => NewestSeen;
     public void WriteChecked(DateTimeOffset checkedAtUtc, string? newestSeen) { LastChecked = checkedAtUtc; NewestSeen = newestSeen; }
 
-    public Task<ReleaseVersion?> GetNewestAsync(CancellationToken cancellationToken)
+    public Task<PublishedRelease?> GetNewestAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         SourceCalls++;
-        return Task.FromResult<ReleaseVersion?>(Parse(NewestText));
+        return Task.FromResult<PublishedRelease?>(new(Parse(NewestText), NewestNotes));
     }
 
     private static ReleaseVersion Parse(string text) =>
@@ -57,8 +58,8 @@ internal sealed class StudentUiValidationUpdates : IUpdateCheckStore, IUpdateSou
 internal static partial class StudentUiValidation
 {
     /// <summary>
-    /// A newer release shows the window's notice and the Settings card; the notice's button asks for that release's page,
-    /// "Not now" hides only the notice, a second check the same day is not made, and the switch applies at once.
+    /// A newer release shows the window's notice with its notes and the Settings card; the notice's button asks for that
+    /// release's page, "Not now" hides only the notice, a second check the same day is not made, and the switch applies at once.
     /// </summary>
     private static async Task VerifyUpdateNoticeUiAsync(StudentWindow window, StudentDesktopSession graph,
         StudentUiValidationUpdates updates, StudentUiValidationSource source, CancellationToken ct)
@@ -76,7 +77,8 @@ internal static partial class StudentUiValidation
         Require(updates.SourceCalls == 1 && updates.NewestSeen == StudentUiValidationUpdates.NewestText
             && updates.LastChecked is not null, "ui_update_check_not_recorded");
         Require(settings.ShowNotice && notice.IsVisible
-            && Visuals<TextBlock>(notice).Any(text => text.IsVisible && text.Text == StudentUiValidationUpdates.NewestText),
+            && Visuals<TextBlock>(notice).Any(text => text.IsVisible && text.Text == StudentUiValidationUpdates.NewestText)
+            && Named<TextBlock>(window, "UpdateNoticeNotes") is { IsVisible: true, Text: StudentUiValidationUpdates.NewestNotes },
             "ui_update_notice_not_shown");
         await settings.CheckIfDueAsync(ct);
         Require(updates.SourceCalls == 1, "ui_update_checked_twice_in_a_day");
