@@ -20,24 +20,8 @@ public static class WatchBackupFiles
         return Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var temporary = Path.Combine(Path.GetDirectoryName(path)!, Path.GetRandomFileName());
-            var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough);
-            try
-            {
-                using (file)
-                {
-                    file.Write(content.Span);
-                    file.Flush(flushToDisk: true);
-                }
-                File.Move(temporary, path, overwrite: true);
-                return WatchBackupSaveOutcome.Saved;
-            }
-            catch
-            {
-                try { File.Delete(temporary); }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-                throw;
-            }
+            ReplacingFile.Write(path, content.Span);
+            return WatchBackupSaveOutcome.Saved;
         }, cancellationToken);
     }
 
