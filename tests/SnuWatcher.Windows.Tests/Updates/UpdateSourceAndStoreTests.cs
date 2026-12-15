@@ -28,7 +28,7 @@ public sealed class GitHubUpdateSourceTests
 
         var newest = await source.GetNewestAsync(CancellationToken.None);
 
-        Assert.Equal("0.1.0-preview.4", newest?.ToString());
+        Assert.Equal("0.1.0-preview.4", newest?.Version.ToString());
         var request = handler.Request!;
         Assert.Equal(HttpMethod.Get, request.Method);
         Assert.Equal(GitHubReleaseFeed.ReleasesApi, request.RequestUri);
