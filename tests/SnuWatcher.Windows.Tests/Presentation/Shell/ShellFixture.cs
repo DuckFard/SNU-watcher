@@ -14,6 +14,7 @@ using SnuWatcher.Windows.Presentation.Settings;
 using SnuWatcher.Windows.Presentation.Shell;
 using SnuWatcher.Windows.Presentation.Watches;
 using SnuWatcher.Windows.Tests.Presentation.Common;
+using Xunit;
 
 namespace SnuWatcher.Windows.Tests.Presentation.Shell;
 
@@ -21,10 +22,32 @@ internal sealed class ShellClock : TimeProvider
 {
     internal DateTimeOffset Now { get; set; } = new(2026, 11, 1, 8, 0, 0, TimeSpan.Zero);
     private long timestamp;
+    private OneShot? timer;
     public override DateTimeOffset GetUtcNow() => Now;
     public override long GetTimestamp() => timestamp;
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-    internal void Advance(TimeSpan time) { Now += time; timestamp += time.Ticks; }
+    internal void Advance(TimeSpan time)
+    {
+        Now += time;
+        timestamp += time.Ticks;
+        if (timer is { } next && next.Due <= timestamp) next.Fire();
+    }
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        Assert.Equal(Timeout.InfiniteTimeSpan, period);
+        Assert.Null(timer);
+        return timer = new(this, timestamp + dueTime.Ticks, () => callback(state));
+    }
+
+    private sealed class OneShot(ShellClock clock, long due, Action callback) : ITimer
+    {
+        internal long Due { get; } = due;
+        internal void Fire() { Dispose(); callback(); }
+        public bool Change(TimeSpan dueTime, TimeSpan period) => throw new NotSupportedException();
+        public void Dispose() { if (clock.timer == this) clock.timer = null; }
+        public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
+    }
 }
 
 internal sealed class ShellPorts : IRuntimeCourseQueries, IRuntimeWatchCommands, IWatchDashboardReader,

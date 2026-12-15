@@ -132,7 +132,7 @@ public sealed partial class CourseSearchViewModel
             await dispatcher.InvokeAsync(() =>
             {
                 if (!disposed && Model.State.SelectedTerm is null)
-                    Model.Replace(Model.State with { CatalogState = CourseUiLoadState.Failed, IssueKey = "Ui.CurrentTermUnavailable" });
+                    Model.Replace(Model.State with { CatalogRead = null, CatalogState = CourseUiLoadState.Failed, IssueKey = "Ui.CurrentTermUnavailable" });
             }).ConfigureAwait(false);
             Report("ui_current_term_failed");
             return false;
