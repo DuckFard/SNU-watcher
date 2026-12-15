@@ -95,6 +95,25 @@ public sealed class SettingsBackupTests
     }
 
     [Fact]
+    public async Task UnexpectedRestoreFailureClearsThePreviewAndShowsConfirmedAdditions()
+    {
+        await using var dispatcher = new DedicatedUiDispatcher();
+        var added = Entry();
+        var failed = Entry();
+        var ports = new BackupPorts { Content = File(added, failed), Failed = failed.Id };
+        await using var model = CreateModel(dispatcher, ports);
+        await model.OpenWatchBackupCommand.ExecuteAsync();
+        Assert.Equal(new WatchRestorePreview(2, 2, 0, 0), model.BackupModel.State.Preview);
+
+        await model.ConfirmRestoreCommand.ExecuteAsync();
+
+        Assert.Equal(added.Id, Assert.Single(ports.Created).Id);
+        Assert.Null(model.BackupModel.State.Preview);
+        Assert.Equal("Ui.WatchRestorePartial", model.BackupModel.State.IssueKey);
+        Assert.Equal(new WatchRestoreResult(2, 1, 0, WatchRestoreStop.Failed), model.BackupModel.State.Result);
+    }
+
+    [Fact]
     public async Task RestoreShowsTheLimitMessageAndCountAndAddsTheRemainingWatch()
     {
         await using var dispatcher = new DedicatedUiDispatcher();
@@ -149,6 +168,7 @@ public sealed class SettingsBackupTests
     {
         public ReadOnlyMemory<byte>? Content { get; init; }
         public Guid? Refused { get; init; }
+        public Guid? Failed { get; init; }
         public Guid? AtSectionLimit { get; init; }
         public ImmutableHashSet<Guid> Known { get; set; } = [];
         public ImmutableArray<NewSubscription> Created { get; private set; } = [];
@@ -164,6 +184,7 @@ public sealed class SettingsBackupTests
         {
             if (command.Id == AtSectionLimit) throw new ActiveSectionLimitException();
             if (command.Id == Refused) throw new InvalidOperationException("private store detail");
+            if (command.Id == Failed) throw new IOException("storage failure");
             Created = Created.Add(command);
             return Task.FromResult(new SubscriptionSnapshot(command.Id, 1, 1, command.Kind, command.Label, WatchStatus.Active,
                 command.InitialNoticeEnabled, command.Expiry, command.CreatedAtUtc, command.Sections.Select(key => new MemberSnapshot(key, 0, null))));

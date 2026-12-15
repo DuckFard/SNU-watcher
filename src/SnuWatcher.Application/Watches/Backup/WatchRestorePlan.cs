@@ -70,8 +70,9 @@ public sealed record WatchRestoreResult
 public static class WatchRestoreRunner
 {
     /// <summary>
-    /// Counts watches refused by the active section limit and continues. Other failures and cancellation stop the
-    /// restore, preserving confirmed additions.
+    /// Counts watches refused by the active section limit and continues. Cancellation, other failures except
+    /// <see cref="OutOfMemoryException"/>, and a returned watch with the wrong identity stop the restore and
+    /// return the confirmed addition and refusal counts.
     /// </summary>
     public static async Task<WatchRestoreResult> RestoreAsync(WatchRestorePlan plan, IRuntimeWatchCommands commands,
         TimeProvider clock, CancellationToken cancellationToken = default)
@@ -83,13 +84,13 @@ public static class WatchRestoreRunner
         foreach (var entry in plan.ToAdd)
         {
             if (cancellationToken.IsCancellationRequested) return new(plan.ToAdd.Length, added, refused, WatchRestoreStop.Canceled);
-            var command = entry.ToNewSubscription(clock.GetUtcNow());
-            SubscriptionSnapshot created;
             try
             {
-                created = entry.Status == WatchBackupStatus.Paused
+                var command = entry.ToNewSubscription(clock.GetUtcNow());
+                var created = entry.Status == WatchBackupStatus.Paused
                     ? await commands.CreatePausedAsync(command, cancellationToken).ConfigureAwait(false)
                     : await commands.CreateAsync(command, cancellationToken).ConfigureAwait(false);
+                if (created.Id != entry.Id) return new(plan.ToAdd.Length, added, refused, WatchRestoreStop.Failed);
             }
             catch (ActiveSectionLimitException)
             {
@@ -101,14 +102,12 @@ public static class WatchRestoreRunner
                 // An admitted create may still commit; restoring again later adds it only if it is missing.
                 return new(plan.ToAdd.Length, added, refused, WatchRestoreStop.Canceled);
             }
-            catch (Exception error) when (IsRefusal(error)) { return new(plan.ToAdd.Length, added, refused, WatchRestoreStop.Failed); }
-            if (created.Id != entry.Id) throw new InvalidOperationException("The runtime returned another watch.");
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                return new(plan.ToAdd.Length, added, refused, WatchRestoreStop.Failed);
+            }
             added++;
         }
         return new(plan.ToAdd.Length, added, refused, WatchRestoreStop.Completed);
     }
-
-    // Admission closed, store bounds or conflicts, and the runtime's wrapped saved-state failure all arrive as these.
-    private static bool IsRefusal(Exception error) =>
-        error is ArgumentException or KeyNotFoundException || error is InvalidOperationException and not ObjectDisposedException;
 }
