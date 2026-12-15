@@ -21,12 +21,17 @@ internal static class StoreWire
         return new SectionKey(key[0].GetInt32(), key[1].GetString()!, key[2].GetString()!, key[3].GetString()!, key[4].GetString()!, key[5].GetString()!);
     }
 
-    internal static string CreateFacts(NewSubscription command) => JsonSerializer.Serialize(new
+    internal static string CreateFacts(NewSubscription command, bool initiallyPaused)
     {
-        version = 1, id = command.Id.ToString("N"), label = command.Label, kind = (int)command.Kind,
-        sections = command.Sections.Select(Key).Order(StringComparer.Ordinal), initial = command.InitialNoticeEnabled,
-        expiry = Expiry(command.Expiry), created = At(command.CreatedAtUtc),
-    });
+        var facts = new
+        {
+            version = 1, id = command.Id.ToString("N"), label = command.Label, kind = (int)command.Kind,
+            sections = command.Sections.Select(Key).Order(StringComparer.Ordinal), initial = command.InitialNoticeEnabled,
+            expiry = Expiry(command.Expiry), created = At(command.CreatedAtUtc),
+        };
+        // Preserve the fingerprint for ordinary creates already stored in existing profiles.
+        return initiallyPaused ? JsonSerializer.Serialize(new { initiallyPaused, creation = facts }) : JsonSerializer.Serialize(facts);
+    }
 
     internal static string Subscription(SubscriptionSnapshot value) => JsonSerializer.Serialize(new
     {

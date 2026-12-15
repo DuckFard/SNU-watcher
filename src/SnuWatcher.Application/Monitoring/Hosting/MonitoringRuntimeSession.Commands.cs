@@ -13,6 +13,12 @@ public sealed partial class MonitoringRuntimeSession
         return Admit(token => MutateAsync(() => _watches.CreateAsync(command, token)), cancellationToken);
     }
 
+    Task<SubscriptionSnapshot> IRuntimeWatchCommands.CreatePausedAsync(NewSubscription command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return Admit(token => MutateAsync(() => _watches.CreatePausedAsync(command, token)), cancellationToken);
+    }
+
     public Task<SubscriptionSnapshot> ChangeAsync(SubscriptionChange command, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);

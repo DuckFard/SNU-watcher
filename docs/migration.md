@@ -22,7 +22,7 @@ Each confirmed item creates an individual section watch with the student's selec
 
 ## Atomic import and repeat imports
 
-All selected items are imported in one transaction. The ledger key combines the original legacy identity with the confirmed full target identity; it excludes file paths, changing counts, labels and batch identifiers. Reimporting the same mapping returns its existing watch, including its current preferences, paused status or removal tombstone. It does not recreate a removed watch or reset initialization. A failed import rolls back both newly created watches and ledger entries.
+All selected items are imported in one transaction. The ledger key combines the original legacy identity with the confirmed full target identity; it excludes file paths, changing counts, labels and batch identifiers. Reimporting the same mapping returns its existing watch, including its current preferences, paused status or removal tombstone. It does not recreate a removed watch or reset initialization. A failed import rolls back both newly created watches and ledger entries. An import is rejected if the new watches would take the total over 2,000 distinct active sections.
 
 ## Database upgrades and recovery
 

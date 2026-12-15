@@ -33,7 +33,7 @@ public sealed partial class WatchListViewModel : INotifyPropertyChanged, IAsyncD
     private Task? disposal;
 
     /// <summary>Creates a presentation over owned runtime facades and the currently applied refresh interval.</summary>
-    public WatchListViewModel(IWatchDashboardReader reader, IRuntimeWatchCommands commands, IUiDispatcher dispatcher,
+    public WatchListViewModel(IWatchDashboardReader reader, IRuntimeWatchCommands commands, IRuntimeCourseQueries courses, IUiDispatcher dispatcher,
         TimeProvider clock, Func<TimeSpan> appliedTarget, Func<AcademicTermIdentity, string?>? termLabel = null)
     {
         ArgumentNullException.ThrowIfNull(reader); ArgumentNullException.ThrowIfNull(commands);
@@ -52,17 +52,30 @@ public sealed partial class WatchListViewModel : INotifyPropertyChanged, IAsyncD
         RemoveCommand = MutationCommand(WatchEdit.Remove);
         RenameCommand = MutationCommand(WatchEdit.Rename);
         SaveExpiryCommand = MutationCommand(WatchEdit.Expiry);
-        mutationCommands = [PauseCommand, ResumeCommand, RemoveCommand, RenameCommand, SaveExpiryCommand];
+        Additions = new(courses, dispatcher, clock, () => State, () => stopping,
+            (build, token) => ChangeCoreAsync(build, token), CommandFailure);
+        PauseMarkedCommand = BulkCommand(WatchBulkAction.Pause);
+        ResumeMarkedCommand = BulkCommand(WatchBulkAction.Resume);
+        ConfirmRemoveMarkedCommand = BulkCommand(WatchBulkAction.Remove);
+        RemoveMarkedCommand = RemovalPromptCommand(open: true);
+        CancelRemoveMarkedCommand = RemovalPromptCommand(open: false);
+        mutationCommands = [PauseCommand, ResumeCommand, RemoveCommand, RenameCommand, SaveExpiryCommand,
+            PauseMarkedCommand, ResumeMarkedCommand, ConfirmRemoveMarkedCommand, Additions.SaveCommand];
         RefreshSelectedMemberCommand = new(RefreshMemberCoreAsync, dispatcher, CommandFailure, CanRefresh);
         detailCommand = new(LoadSelectedDetailsCoreAsync, dispatcher, DetailFailure,
             () => !stopping && State.SelectedId is not null && selectionGeneration > settledSelectionGeneration);
-        allCommands = [..pageCommands, ..mutationCommands, RefreshSelectedMemberCommand, detailCommand];
+        allCommands = [..pageCommands, ..mutationCommands, RemoveMarkedCommand, CancelRemoveMarkedCommand,
+            RefreshSelectedMemberCommand, detailCommand, Additions.SearchCommand, Additions.CancelCommand];
         foreach (var command in pageCommands.Concat(mutationCommands)) command.CanExecuteChanged += OnAvailabilityChanged;
         detailCommand.CanExecuteChanged += OnDetailAvailabilityChanged;
         Model.PropertyChanged += OnStateChanged;
     }
     /// <summary>Immutable state holder for WPF bindings.</summary>
     public UiSnapshotModel<WatchListState> Model { get; }
+    /// <summary>Search and explicit confirmation for adding members to the selected group.</summary>
+    public GroupAdditionViewModel Additions { get; }
+    /// <summary>Whether the selected definition offers section additions.</summary>
+    public bool CanAddSections => GroupAdditionViewModel.SelectedGroup(State) is not null;
     /// <summary>Current immutable rendering snapshot.</summary>
     public WatchListState State => Model.State;
     /// <summary>Monotonic receipt for successful page reads published to the UI.</summary>
@@ -160,7 +173,7 @@ public sealed partial class WatchListViewModel : INotifyPropertyChanged, IAsyncD
         var page = Volatile.Read(ref navigation).Page;
         Model.Replace(State with
         {
-            Rows = page is null ? [] : ProjectRows(page, now, target),
+            Rows = page is null ? [] : ProjectRows(page, now, target, State.MarkedIds),
             Details = State.Details is null ? null : ProjectDetails(State.Details.Source, now, target),
         });
         NotifyCommands();
@@ -191,7 +204,7 @@ public sealed partial class WatchListViewModel : INotifyPropertyChanged, IAsyncD
 
     private void OnStateChanged(object? sender, PropertyChangedEventArgs args)
     {
-        foreach (var property in new[] { nameof(State), nameof(SelectedRow), nameof(SelectedMember), nameof(RenameText), nameof(NoExpiry), nameof(ExpiryDate) })
+        foreach (var property in new[] { nameof(State), nameof(SelectedRow), nameof(SelectedMember), nameof(RenameText), nameof(NoExpiry), nameof(ExpiryDate), nameof(CanAddSections) })
             foreach (var observer in PropertyChanged?.GetInvocationList() ?? [])
                 try { ((PropertyChangedEventHandler)observer)(this, new(property)); }
                 catch (Exception) { Trace.WriteLine("ui_watch_notification_failed"); }
@@ -214,7 +227,8 @@ public sealed partial class WatchListViewModel : INotifyPropertyChanged, IAsyncD
 
     private void SetMessage(string? resourceKey)
     {
-        if (!stopping) Model.Replace(State with { MessageKey = resourceKey });
+        // A later single-watch message replaces an earlier bulk summary instead of appearing beside it.
+        if (!stopping) Model.Replace(State with { MessageKey = resourceKey, BulkSummary = resourceKey is null ? State.BulkSummary : null });
     }
     private void CommandFailure(string code) => SetMessage("Ui.CommandFailed");
 }

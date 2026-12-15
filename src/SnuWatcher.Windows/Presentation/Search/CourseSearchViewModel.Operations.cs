@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using SnuWatcher.Application.Sources;
+using SnuWatcher.Windows.Presentation.Common;
 
 namespace SnuWatcher.Windows.Presentation.Search;
 
@@ -66,6 +67,23 @@ public sealed partial class CourseSearchViewModel
         if (start) await ReadCurrentTermAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Reads the current term again because the registration site may be reachable again. The shell calls this on the
+    /// UI dispatcher when Windows reports a connection again or the app records a new successful source request. It
+    /// acts only while Try again is offered (no term, and the read failed) and then runs <see cref="LoadCurrentTermCommand"/>
+    /// exactly as Try again does. A known term, a canceled read and any running read or search are left alone.
+    /// </summary>
+    /// <returns>The read's command outcome, or <see cref="UiCommandOutcome.Unavailable"/> when none started.</returns>
+    public Task<UiCommandOutcome> RetryCurrentTermAfterRecoveryAsync()
+    {
+        if (!dispatcher.CheckAccess()) throw new InvalidOperationException("Term recovery requires the UI dispatcher.");
+        var state = Model.State;
+        if (disposed || state.SelectedTerm is not null || state.CatalogState != CourseUiLoadState.Failed
+            || LoadCatalogCommand.IsExecuting || SearchCommand.IsExecuting || PageCommand.IsExecuting
+            || !LoadCurrentTermCommand.CanExecute(null)) return Task.FromResult(UiCommandOutcome.Unavailable);
+        return LoadCurrentTermCommand.ExecuteAsync();
+    }
+
     private async Task<bool> ReadCurrentTermAsync(CancellationToken cancellationToken)
     {
         try
@@ -114,7 +132,7 @@ public sealed partial class CourseSearchViewModel
             await dispatcher.InvokeAsync(() =>
             {
                 if (!disposed && Model.State.SelectedTerm is null)
-                    Model.Replace(Model.State with { CatalogState = CourseUiLoadState.Failed, IssueKey = "Ui.CurrentTermUnavailable" });
+                    Model.Replace(Model.State with { CatalogRead = null, CatalogState = CourseUiLoadState.Failed, IssueKey = "Ui.CurrentTermUnavailable" });
             }).ConfigureAwait(false);
             Report("ui_current_term_failed");
             return false;

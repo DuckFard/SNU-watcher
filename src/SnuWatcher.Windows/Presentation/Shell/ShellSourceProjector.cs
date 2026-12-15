@@ -1,4 +1,5 @@
 using SnuWatcher.Application.Monitoring.Hosting;
+using SnuWatcher.Application.Monitoring.Planning;
 using SnuWatcher.Application.Monitoring.SourcePolicy;
 using SnuWatcher.Application.Presentation.Reads;
 
@@ -34,6 +35,7 @@ internal static class ShellSourceProjector
         if (runtime is { IsSuspended: true }) return "Ui.Suspended";
         if (policy?.AccessPause is not null) return "Ui.SourceRestricted";
         if (policy?.Cooldown is { } cooldown && now < cooldown.NotBeforeUtc) return "Ui.SourceRateLimited";
+        if (runtime?.ReasonCode == WatchQueryPlan.SectionLimitReason) return "Ui.WatchPlanningLimited";
         if (runtime?.ReasonCode is "term_unavailable" or "catalog_term_unavailable") return "Ui.TermUnavailable";
         return policy?.Progress.LatestOutcome switch
         {

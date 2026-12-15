@@ -14,6 +14,7 @@ using SnuWatcher.Windows.Presentation.Settings;
 using SnuWatcher.Windows.Presentation.Shell;
 using SnuWatcher.Windows.Presentation.Watches;
 using SnuWatcher.Windows.Tests.Presentation.Common;
+using Xunit;
 
 namespace SnuWatcher.Windows.Tests.Presentation.Shell;
 
@@ -21,10 +22,33 @@ internal sealed class ShellClock : TimeProvider
 {
     internal DateTimeOffset Now { get; set; } = new(2026, 11, 1, 8, 0, 0, TimeSpan.Zero);
     private long timestamp;
+    private OneShot? timer;
+    internal bool HasPendingTimer => timer is not null;
     public override DateTimeOffset GetUtcNow() => Now;
     public override long GetTimestamp() => timestamp;
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-    internal void Advance(TimeSpan time) { Now += time; timestamp += time.Ticks; }
+    internal void Advance(TimeSpan time)
+    {
+        Now += time;
+        timestamp += time.Ticks;
+        if (timer is { } next && next.Due <= timestamp) next.Fire();
+    }
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        Assert.Equal(Timeout.InfiniteTimeSpan, period);
+        Assert.Null(timer);
+        return timer = new(this, timestamp + dueTime.Ticks, () => callback(state));
+    }
+
+    private sealed class OneShot(ShellClock clock, long due, Action callback) : ITimer
+    {
+        internal long Due { get; } = due;
+        internal void Fire() { Dispose(); callback(); }
+        public bool Change(TimeSpan dueTime, TimeSpan period) => throw new NotSupportedException();
+        public void Dispose() { if (clock.timer == this) clock.timer = null; }
+        public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
+    }
 }
 
 internal sealed class ShellPorts : IRuntimeCourseQueries, IRuntimeWatchCommands, IWatchDashboardReader,
@@ -47,6 +71,7 @@ internal sealed class ShellPorts : IRuntimeCourseQueries, IRuntimeWatchCommands,
     internal long? ResumedRevision { get; private set; }
     internal SubscriptionSnapshot? Created { get; private set; }
     internal ImmutableArray<CatalogTerm> CatalogTerms { get; set; } = [new(2026, "21", "2학기", null)];
+    internal Func<CatalogQuery, CancellationToken, Task<SourceRead<CourseCatalogData>>>? CatalogHandler { get; set; }
     public WatchMonitorProfileSnapshot AppliedRefreshProfile { get; private set; } = Profile(WatchMonitorProfile.Normal, 0);
     private static WatchMonitorProfileSnapshot Profile(WatchMonitorProfile profile, long revision) => new WatchMonitorLoop(
         DispatchProxy.Create<IWatchStore, UnusedShellPort>(), DispatchProxy.Create<ICourseSource, UnusedShellPort>(),
@@ -55,6 +80,21 @@ internal sealed class ShellPorts : IRuntimeCourseQueries, IRuntimeWatchCommands,
     internal static WatchMonitorSnapshot InitialRuntime() => new WatchMonitorLoop(
         DispatchProxy.Create<IWatchStore, UnusedShellPort>(), DispatchProxy.Create<ICourseSource, UnusedShellPort>(),
         DispatchProxy.Create<ISourcePolicyStore, UnusedShellPort>(), TimeProvider.System, new()).Snapshot;
+    /// <summary>A monitor snapshot with chosen connection facts and, optionally, the latest successful term lookup.</summary>
+    internal static WatchMonitorSnapshot Runtime(bool online, bool suspended = false, DateTimeOffset? termLookupSuccess = null)
+    {
+        var initial = InitialRuntime();
+        var catalogs = termLookupSuccess is { } at
+            ? ImmutableArray.Create((WatchMonitorCatalogSnapshot)Construct(typeof(WatchMonitorCatalogSnapshot), 2026, (DateTimeOffset?)at, null))
+            : ImmutableArray<WatchMonitorCatalogSnapshot>.Empty;
+        return (WatchMonitorSnapshot)Construct(typeof(WatchMonitorSnapshot), initial.ObservedAtUtc, online, suspended,
+            ImmutableArray<WatchMonitorQuerySnapshot>.Empty, ImmutableArray<SnuWatcher.Application.Monitoring.Planning.BlockedWatchSection>.Empty,
+            catalogs, null, initial.AppliedRefreshProfile);
+    }
+    // Monitor snapshots have internal constructors; only the monitor creates them in production.
+    private static object Construct(Type type, params object?[] arguments) =>
+        type.GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance)
+            .Single(constructor => constructor.GetParameters().Length == arguments.Length).Invoke(arguments);
     public Task<WatchMonitorProfileSnapshot> SetRefreshProfileAsync(WatchMonitorProfile profile, long preferencesRevision, CancellationToken cancellationToken = default)
     { AppliedRefreshProfile = Profile(profile, preferencesRevision); return Task.FromResult(AppliedRefreshProfile); }
     Task<UiPreferencesSnapshot> IUiPreferencesStore.ReadAsync(CancellationToken token) => Task.FromResult(Preferences);
@@ -85,10 +125,17 @@ internal sealed class ShellPorts : IRuntimeCourseQueries, IRuntimeWatchCommands,
     { ResumedRevision = expectedRevision; return Task.FromResult(new SourceAccessResumeResult(true, Source.Policy)); }
     public Task RecoverSourcePolicyAsync(CancellationToken cancellationToken = default) { Recoveries++; return Task.CompletedTask; }
     public Task<SourceRead<CourseCatalogData>> GetCatalogAsync(CatalogQuery query, CancellationToken cancellationToken = default)
-    { HttpCalls++; return Task.FromResult(new SourceRead<CourseCatalogData>(SourceReadStatus.Complete, new(query, CatalogTerms, []), [], DateTimeOffset.UtcNow)); }
+    {
+        HttpCalls++;
+        if (CatalogHandler is { } handler) return handler(query, cancellationToken);
+        return Task.FromResult(new SourceRead<CourseCatalogData>(SourceReadStatus.Complete, new(query, CatalogTerms, []), [], DateTimeOffset.UtcNow));
+    }
     public Task<SourceRead<CourseSearchData>> SearchAsync(CourseSearchQuery query, CancellationToken cancellationToken = default)
     { HttpCalls++; return Task.FromResult(new SourceRead<CourseSearchData>(SourceReadStatus.Complete, new(query, [new(Key, "통계학", "이권상", null, null, 40, 40, null, null, DateTimeOffset.UtcNow)], 1), [], DateTimeOffset.UtcNow)); }
     public Task<SourceRead<CourseDetails>> GetDetailsAsync(SectionKey key, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<SubscriptionSnapshot> CreatePausedAsync(NewSubscription command, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
     public Task<SubscriptionSnapshot> CreateAsync(NewSubscription command, CancellationToken cancellationToken = default)
     {
         Created = new(command.Id, 1, 1, command.Kind, command.Label, WatchStatus.Active, command.InitialNoticeEnabled,
@@ -109,7 +156,7 @@ internal sealed class ShellFixture : IAsyncDisposable
     internal ShellFixture(bool demo = false, bool controls = true, bool history = false, StartupSettings? startup = null)
     {
         Search = new(Ports, Ports, Dispatcher, Clock);
-        Watches = new(Ports, Ports, Dispatcher, Clock, () => Ports.AppliedRefreshProfile.TargetInterval);
+        Watches = new(Ports, Ports, Ports, Dispatcher, Clock, () => Ports.AppliedRefreshProfile.TargetInterval);
         Settings = new(Ports, Ports, Dispatcher, Clock, startup: startup);
         if (history) Alerts = new(History, Dispatcher, Clock);
         Shell = new(Search, Watches, Settings, Ports, Ports, Dispatcher, Clock, demo, controls ? Ports : null,

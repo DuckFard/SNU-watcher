@@ -23,7 +23,12 @@ public sealed partial class SqliteWatchStore : IWatchStore, IAsyncDisposable
         var store = new SqliteWatchStore(new SqliteCommandLane(factory), factory, timeProvider ?? TimeProvider.System, faultInjector);
         try
         {
-            await store._lane.ExecuteAsync(connection => { store.Initialize(connection, cancellationToken); return true; }, cancellationToken).ConfigureAwait(false);
+            await store._lane.ExecuteAsync(connection =>
+            {
+                store.Initialize(connection, cancellationToken);
+                store.CaptureOpenedOrdinals(connection);
+                return true;
+            }, cancellationToken).ConfigureAwait(false);
             return store;
         }
         catch { await store.DisposeAsync().ConfigureAwait(false); throw; }
@@ -141,5 +146,5 @@ public enum SqliteStoreWriteStage
     SchemaValidated, SchemaCreated, Issued, Subscription, Section, Members, Event, Recipients, Outbox, Receipt, Delivery,
     ImportLedger, MigrationBackupStarted, MigrationBackup, MigrationDdl, MigrationVersion,
     SourceIssued, SourcePolicyResult, SourceAccessResume, BatchProjected, BatchReserved, BatchMembers, BatchResult,
-    UiPreferencesValues, UiPreferencesReceipt, UiTermHints,
+    UiPreferencesValues, UiPreferencesReceipt, UiTermHints, HistoryRetention,
 }

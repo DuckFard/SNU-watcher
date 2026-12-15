@@ -26,17 +26,21 @@ internal sealed record StudentUiJourney
     public bool LeadingZeroLookup { get; init; }
     public bool DetailsQuotaSeparated { get; init; }
     public bool GroupWatch { get; init; }
+    public bool GroupAddition { get; init; }
     public bool AutoRoutedWatch { get; init; }
     public bool PauseResume { get; init; }
+    public bool BulkActions { get; init; }
     public bool Rename { get; init; }
     public bool Expiry { get; init; }
     public bool ProfileApplied { get; init; }
     public bool FullVsUnknown { get; init; }
     public bool InteractiveUnavailable { get; init; }
+    public bool TermAfterReconnect { get; init; }
     public bool BrowseAllPaged { get; init; }
     public bool TabTraversal { get; init; }
     public bool EnterSearch { get; init; }
     public bool FixedActionIntents { get; init; }
+    public bool WatchBackup { get; init; }
     public bool TerminalStoppingVisible { get; init; }
     public bool SavedSoundMute { get; init; }
     public bool SimulatedNativeStatus { get; init; }
@@ -58,6 +62,8 @@ internal static partial class StudentUiValidation
         StudentUiSimulatedNativeControls simulatedNative, List<StudentUiCapture> captures, CancellationToken ct)
     {
         var proof = new StudentUiJourney();
+        await VerifyTermAfterReconnectAsync(window, graph, host, source, ct);
+        proof = proof with { TermAfterReconnect = true };
         // There is no welcome screen: the course page is ready at once, with the language links in the header.
         _stage = "start_language_links";
         Require(graph.Shell.State.IsDemo, "ui_demo_label_missing");
@@ -204,6 +210,16 @@ internal static partial class StudentUiValidation
         // A compact reference capture selects the list; lifecycle actions belong to the details pane.
         await ShowCompactPaneAsync(window, "DetailsNavigation", required: false);
 
+        _stage = "group_addition";
+        source.ShowAdditionalSection();
+        await VerifyGroupAdditionAsync(window, graph, ct);
+        proof = proof with { GroupAddition = true };
+
+        _stage = "bulk_actions";
+        await RequireBulkActionsAsync(window, graph, created.Id, ct);
+        proof = proof with { BulkActions = true };
+        await ShowCompactPaneAsync(window, "DetailsNavigation", required: false);
+
         _stage = "lifecycle";
         await InvokeCommandAsync(window, graph.Watches.PauseCommand, ct);
         Require(graph.Watches.State.Details!.Health.EffectiveWatchStatus == WatchStatus.Paused, "ui_pause_not_applied");
@@ -292,6 +308,30 @@ internal static partial class StudentUiValidation
             terminal.DataContext = null; terminal.Content = null;
             terminal.AllowClose(); terminal.Close(); primary.Activate();
         }
+    }
+
+    /// <summary>
+    /// The app started offline, so the search page's own term read failed and shows its notice. When Windows reports a
+    /// connection again, the page reads the term once by itself, without Try again, and the notice clears.
+    /// </summary>
+    private static async Task VerifyTermAfterReconnectAsync(StudentWindow window, StudentDesktopSession graph,
+        WindowsMonitoringHost host, StudentUiValidationSource source, CancellationToken ct)
+    {
+        _stage = "term_after_reconnect";
+        await EventuallyAsync(() => graph.Search.Model.State.CatalogState == CourseUiLoadState.Failed
+            && graph.Shell.State.Source.MessageKey == "Ui.Offline", ct);
+        await PumpUiAsync(window);
+        var notice = Named<TextBlock>(window, "TermStatusText");
+        Require(graph.Search.Model.State.SelectedTerm is null
+            && notice.Text == window.TryFindResource("Ui.CurrentTermUnavailable") as string, "ui_term_failure_notice_missing");
+        var reads = source.CatalogCalls;
+        source.FailCatalog = false;
+        await host.Session.SetOnlineAsync(true, ct);
+        await EventuallyAsync(() => graph.Search.Model.State.SelectedTerm is not null, ct);
+        await PumpUiAsync(window);
+        // One read, or two when the site's current term belongs to another year (its winter term in January).
+        Require(source.CatalogCalls > reads && source.CatalogCalls <= reads + 2 && !notice.IsVisible
+            && graph.Search.Model.State.IssueKey is null, "ui_term_not_read_after_reconnect");
     }
 
     /// <summary>The search page reads the site's current term by itself, once; that read never runs a search.</summary>

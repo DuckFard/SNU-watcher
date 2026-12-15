@@ -1,4 +1,5 @@
 using SnuWatcher.Application.Persistence;
+using SnuWatcher.Application.Watches;
 using SnuWatcher.Infrastructure.Persistence;
 using Xunit;
 
@@ -99,6 +100,47 @@ public sealed class StoreAtomicityTests
         Assert.Equal(issued.Token.Ordinal, Assert.Single(retry.Members).ActivationWatermark);
         Assert.Equal(before.CatalogRevision + 1,
             (await fixture.Store.ReadCommitContextAsync(issued.Token, key, default)).CatalogRevision);
+    }
+
+    [Fact]
+    public async Task PausedCreationRollsBackAllWritesAndRetriesAsOnePausedInsert()
+    {
+        await using var fixture = await StoreFixture.CreateAsync(stage =>
+        {
+            if (stage == SqliteStoreWriteStage.Subscription) throw new InjectedStoreFailure();
+        });
+        using var gate = new SemaphoreSlim(1, 1);
+        var key = StoreFixture.Key();
+        var command = fixture.NewSection(key);
+        var issued = await fixture.IssueAsync(key);
+        var before = await fixture.Store.ReadCommitContextAsync(issued.Token, key);
+        var service = new WatchManagementService(fixture.Store, gate);
+
+        await Assert.ThrowsAsync<InjectedStoreFailure>(() => service.CreatePausedAsync(command));
+        await fixture.ReopenAsync();
+
+        Assert.Null(await fixture.Store.FindSubscriptionAsync(command.Id));
+        var unchanged = await fixture.Store.ReadCommitContextAsync(issued.Token, key);
+        Assert.Equal(before.CatalogRevision, unchanged.CatalogRevision);
+        Assert.Empty(unchanged.Subscriptions);
+
+        var retry = await new WatchManagementService(fixture.Store, gate).CreatePausedAsync(command);
+        Assert.Equal(WatchStatus.Paused, retry.Status);
+        var member = Assert.Single(retry.Members);
+        Assert.Equal(issued.Token.Ordinal, member.ActivationWatermark);
+        Assert.Null(member.InitializedByAttemptOrdinal);
+        Assert.Equal(before.CatalogRevision + 1, (await fixture.Store.ReadCommitContextAsync(issued.Token, key)).CatalogRevision);
+
+        await fixture.ReopenAsync();
+        var replay = await fixture.Store.CreatePausedSubscriptionAsync(command);
+        Assert.Equal((retry.Id, retry.DefinitionRevision, WatchStatus.Paused), (replay.Id, replay.DefinitionRevision, replay.Status));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Store.CreateSubscriptionAsync(command));
+
+        await fixture.ObserveAsync(key, 119);
+        Assert.Empty(await fixture.Store.ReadPendingDeliveriesAsync(10));
+        var saved = (await fixture.Store.FindSubscriptionAsync(command.Id))!;
+        Assert.Equal(WatchStatus.Paused, saved.Status);
+        Assert.Null(Assert.Single(saved.Members).InitializedByAttemptOrdinal);
     }
 
     [Fact]

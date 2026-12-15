@@ -69,8 +69,9 @@ internal static partial class StudentUiValidation
             var opened = await WindowsMonitoringHost.OpenValidationAsync(profile, () => source, channel, clock, options, deadline.Token);
             host = opened.Host ?? throw new InvalidOperationException("ui_validation_owner_already_owned");
             var dispatcher = new WpfUiDispatcher(System.Windows.Application.Current.Dispatcher);
+            var backupFiles = new StudentUiWatchBackupFiles(profile);
             graph = new(host, dispatcher, clock, actions, actions.NativeTestGuard, isDemo: true, observeSystemState: false,
-                nativeNotifications: simulatedNative, updates: updates.Settings);
+                nativeNotifications: simulatedNative, updates: updates.Settings, backupFiles: backupFiles);
             graph.Settings.PreferencesChanged += simulatedNative.ApplyKnownPreferences;
             var quitRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             // The search page reads the current term once local startup ends; hold that read until startup is checked.
@@ -94,6 +95,9 @@ internal static partial class StudentUiValidation
             Require(initial.All(result => result == UiCommandOutcome.Completed) && source.CatalogCalls <= 1
                 && source.InteractiveSearchCalls == 0 && source.WatchSearchCalls == 0 && source.DetailsCalls == 0
                 && initialPreferenceReads == 1 && graph.Search.Model.State.SelectedTerm is null, "ui_local_initialization_requested_source");
+            // That first read fails as it does when the app starts without a connection; the journey then reconnects.
+            source.FailCatalog = true;
+            await host.Session.SetOnlineAsync(false, deadline.Token);
             source.ReleaseCatalog();
             await PumpUiAsync(window);
             _stage = "glyph_guard_self_checks";
@@ -104,7 +108,8 @@ internal static partial class StudentUiValidation
             await VerifyUpdateNoticeUiAsync(window, graph, updates, source, deadline.Token);
             workArea = await VerifyActualWorkAreaAsync(profile, captures, window, graph, source, journey, workArea,
                 progress => workArea = progress, deadline.Token);
-            journey = journey with { PreferencesRevision = graph.Settings.Model.State.Stored!.Revision };
+            await VerifyWatchBackupUiAsync(window, graph, host, source, backupFiles, journey.WatchId, deadline.Token);
+            journey = journey with { WatchBackup = true, PreferencesRevision = graph.Settings.Model.State.Stored!.Revision };
             Require(bindings.ErrorCount == 0, "ui_binding_errors_detected");
             _stage = "quit_drain";
             var stopped = await QuitAndDrainAsync(profile, window, graph, host, source, quitRequested, deadline.Token);

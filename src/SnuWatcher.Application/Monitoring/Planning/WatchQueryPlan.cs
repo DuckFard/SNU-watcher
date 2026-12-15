@@ -8,14 +8,19 @@ namespace SnuWatcher.Application.Monitoring.Planning;
 /// <summary>A detached planning result; it allocates no attempts and changes no watch lifecycle state.</summary>
 public sealed record WatchQueryPlan
 {
-    internal WatchQueryPlan(ImmutableArray<PlannedWatchQuery> queries, ImmutableArray<BlockedWatchSection> blockedSections)
+    public const string SectionLimitReason = "watch_plan_limit_exceeded";
+
+    internal WatchQueryPlan(ImmutableArray<PlannedWatchQuery> queries, ImmutableArray<BlockedWatchSection> blockedSections,
+        string? reasonCode)
     {
         Queries = queries;
         BlockedSections = blockedSections;
+        ReasonCode = reasonCode;
     }
 
     public ImmutableArray<PlannedWatchQuery> Queries { get; }
     public ImmutableArray<BlockedWatchSection> BlockedSections { get; }
+    public string? ReasonCode { get; }
 }
 
 /// <summary>One logical source query and the exact six-part section identities it must serve.</summary>

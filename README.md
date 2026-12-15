@@ -41,6 +41,7 @@ View instructors, schedules, locations, enrollment, capacity, and available seat
 <img src="docs/assets/readme/icon-watchlist.svg" width="40" height="40" alt=""><br>
 <b>Build a watchlist</b><br>
 Watch one exact section or group several sections under a course, such as any selected section of College Writing.
+In the current source build, open a saved group in My watches and choose **Add sections** to search the group's term and confirm more sections.
 </td>
 </tr>
 <tr>
@@ -52,7 +53,7 @@ Receive a Windows popup identifying the course and section, with a shortcut to o
 <td valign="top">
 <img src="docs/assets/readme/icon-manage.svg" width="40" height="40" alt=""><br>
 <b>Manage your watches</b><br>
-Add, pause, resume, or remove watches, choose when they expire, and let SNU Watcher start in the tray when you sign in to Windows.
+Add, pause, resume, or remove watches, choose when they expire, and let SNU Watcher start in the tray when you sign in to Windows. You can watch up to 2,000 distinct sections at once. Mark several watches on the current page to pause, resume, or remove them together. A section shared by several active watches counts once. Use **Settings > Back up watches** to save them to a private file and restore them on another PC.
 </td>
 <td valign="top">
 <img src="docs/assets/readme/icon-freshness.svg" width="40" height="40" alt=""><br>
@@ -102,7 +103,7 @@ Read cached notification/source status and storage sizes, and export a small pri
 
 ## How it works
 
-1. **Find the course you want.** SNU Watcher reads the current term from the registration site and shows it above the search box, so there is no term to select. Use "KR | EN" at the top right to switch language.
+1. **Find the course you want.** SNU Watcher reads the current term from the registration site and shows it above the search box, so there is no term to select. If it can't be read, for example when the computer starts without a connection, it is read again by itself when Windows reports the connection is back or a watch check reaches the site. If the connection returns while the lookup is still running, the app waits for that lookup to finish and retries once if it fails and the computer is still online and awake. Use "KR | EN" at the top right to switch language.
 2. **Add a section, or a group of acceptable sections,** to your watchlist.
 3. **Keep SNU Watcher running** while it checks for availability changes, or turn on Start with Windows in Settings.
 4. **When a seat opens,** click the notification to open the [official SNU registration site](https://sugang.snu.ac.kr/sugang/co/co010.action) and register yourself.
@@ -127,7 +128,7 @@ The installer is **not code-signed**, so Windows may show publisher or reputatio
 
 **Smart App Control:** on a PC where it is turned on (Windows Security > App & browser control), Windows blocks unsigned apps and offers no "Run anyway", so SNU Watcher cannot start there.
 
-The app checks GitHub for a new version once a day and shows a notice with a link to its release page; installing it stays manual (turn the check off in Settings > New versions). Automatic installation of updates, watch backup/export and automatic history pruning are deferred. The local storage warning is set at 256 MiB and does not delete data or impose a hard limit. See [privacy and local data](docs/privacy.md) and [diagnostics](docs/diagnostics.md).
+The app checks GitHub for a new version once a day and shows a notice with a link to its release page and a short excerpt when release notes are available; installing it stays manual (turn the check off in Settings > New versions). Automatic installation of updates, automatic alert history pruning, and background discovery of new group sections are deferred. The app removes eligible check and source request records older than seven days and keeps watches, settings and alert history. The local storage warning is set at 256 MiB and is independent of routine cleanup and does not impose a hard limit. See [privacy and local data](docs/privacy.md) and [diagnostics](docs/diagnostics.md).
 
 The earlier command-line prototype is preserved in [legacy/python-watcher](legacy/python-watcher/), along with its setup instructions and known limitations.
 

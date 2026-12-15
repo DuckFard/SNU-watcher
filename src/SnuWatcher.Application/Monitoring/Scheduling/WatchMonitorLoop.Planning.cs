@@ -12,10 +12,17 @@ public sealed partial class WatchMonitorLoop
     {
         var now = _clock.GetUtcNow();
         var active = watches.Where(watch => watch.Status == WatchStatus.Active && watch.Expiry?.IsExpiredAt(now) != true).ToImmutableArray();
-        var demandsByKey = active.SelectMany(watch => watch.Members.Select(member =>
-            new ActivationDemand(watch.Id, watch.ActivationGeneration, member.Key, member.ActivationWatermark))).ToLookup(demand => demand.Key);
         _nextExpiryUtc = active.Select(watch => watch.Expiry?.ExclusiveUtc).Where(expiry => expiry is not null).Min();
-        var years = active.SelectMany(watch => watch.Members.Select(member => member.Key.Year)).Distinct().Order().ToImmutableArray();
+        var plan = WatchQueryPlanner.Plan(active, _catalogs.Values.Where(entry => entry.Data is not null).Select(entry => entry.Data!),
+            now, _options.MaxUniqueSections);
+        _blocked = plan.BlockedSections;
+        _planningReason = plan.ReasonCode;
+        var plannedKeys = plan.Queries.SelectMany(query => query.Scope).ToHashSet();
+        var demandsByKey = active.SelectMany(watch => watch.Members.Where(member => plannedKeys.Contains(member.Key))
+            .Select(member => new ActivationDemand(watch.Id, watch.ActivationGeneration, member.Key, member.ActivationWatermark)))
+            .ToLookup(demand => demand.Key);
+        var years = plan.Queries.Select(query => query.Query.Year).Concat(_blocked.Select(section => section.Key.Year))
+            .Distinct().Order().ToImmutableArray();
         foreach (var obsolete in _catalogs.Keys.Except(years).ToArray())
         {
             _catalogs = _catalogs.Remove(obsolete);
@@ -23,9 +30,6 @@ public sealed partial class WatchMonitorLoop
         }
         foreach (var year in years.Where(year => !_catalogs.ContainsKey(year)))
             _catalogs = _catalogs.Add(year, new(year, MonotonicNow));
-        var plan = WatchQueryPlanner.Plan(watches, _catalogs.Values.Where(entry => entry.Data is not null).Select(entry => entry.Data!),
-            now, _options.MaxUniqueSections);
-        _blocked = plan.BlockedSections;
         var keys = plan.Queries.Select(query => query.Query).ToImmutableHashSet();
         foreach (var obsolete in _queries.Keys.Where(query => !keys.Contains(query)).ToArray())
         {

@@ -22,6 +22,8 @@ public sealed partial class WindowsMonitoringHost
     public ITermHintCache TermHints => _session.TermHints;
     /// <summary>Watch lifecycle commands share the session's delivery gate and command ownership.</summary>
     public IRuntimeWatchCommands WatchCommands => _session;
+    /// <summary>Watch backup reads and paused restores, admitted and drained by the session like other commands.</summary>
+    public IRuntimeWatchBackup WatchBackup => _session.WatchBackup;
     /// <summary>Applied profile state and revision-ordered live changes, without restarting the host.</summary>
     public IRuntimeRefreshProfile RefreshProfile => _session;
 

@@ -24,11 +24,13 @@ public sealed partial class MonitoringRuntimeSession : IAsyncDisposable
     private readonly RuntimeUpdateHub _hub;
     private readonly WatchMonitorLoop _monitor;
     private readonly WatchManagementService _watches;
+    private readonly IWatchStore _store;
     private readonly BatchDeliveryCoordinator _coordinator;
     private readonly DeliveryStartupRecovery _recovery;
     private readonly OwnedRefreshBridge _refresh;
     private readonly BatchDeliveryPump _pump;
-    private readonly CancellationTokenSource _startupStop = new(), _monitorStop = new(), _pumpStop = new(), _refreshStop = new(), _refreshWaiters = new();
+    private readonly HistoryRetentionActor? _retention;
+    private readonly CancellationTokenSource _startupStop = new(), _monitorStop = new(), _pumpStop = new(), _refreshStop = new(), _refreshWaiters = new(), _retentionStop = new();
     private readonly SemaphoreSlim _finalization = new(1, 1);
     private ImmutableDictionary<string, Task> _actors = ImmutableDictionary<string, Task>.Empty;
     private ImmutableDictionary<Guid, Task> _commands = ImmutableDictionary<Guid, Task>.Empty;
@@ -43,7 +45,7 @@ public sealed partial class MonitoringRuntimeSession : IAsyncDisposable
         IPendingDeliveryWorkReader work, IDeliveryRecoveryStore recovery, ICourseSource source,
         IBatchDesktopAlertChannel channel, TimeProvider clock, RuntimeSessionOptions options,
         SemaphoreSlim lifecycleSendGate, Func<string?>? sourceDiagnosticReader = null,
-        RuntimePresentationServices? presentationServices = null)
+        RuntimePresentationServices? presentationServices = null, IHistoryRetentionStore? retention = null)
     {
         ArgumentNullException.ThrowIfNull(watches);
         ArgumentNullException.ThrowIfNull(policy);
@@ -61,10 +63,12 @@ public sealed partial class MonitoringRuntimeSession : IAsyncDisposable
         _hub = new(clock, sourceDiagnosticReader);
         _monitor = new(watches, source, policy, clock, options.Monitor, _hub.Writer);
         _watches = new(watches, lifecycleSendGate);
+        _store = watches;
         _coordinator = new(batches, clock, lifecycleSendGate, channel, maxPendingKnownResults: options.MaxPendingKnownResults);
         _recovery = new(recovery, batches, clock, lifecycleSendGate);
         _refresh = new(_monitor.RefreshAsync, options.MaxRefreshSections);
         _pump = new(work, _coordinator, clock, options.Delivery, key => _refresh.TryRequest(key), options.Pump, OnPumpDiagnostic);
+        if (retention is not null) _retention = new(retention, clock, options.Retention);
     }
 
     public RuntimeSessionState State { get { lock (_sync) return _state; } }
@@ -106,6 +110,8 @@ public sealed partial class MonitoringRuntimeSession : IAsyncDisposable
                 _actors = _actors.Add("refresh", _refresh.RunAsync(_refreshStop.Token));
                 _actors = _actors.Add("updates", _hub.RunAsync(WakeDelivery, CancellationToken.None));
                 if (_options.DeliveryEnabled) _actors = _actors.Add("delivery", _pump.RunAsync(_pumpStop.Token));
+                // Retention starts only after delivery recovery succeeded and owns no watch or delivery authority.
+                if (_retention is not null) _actors = _actors.Add("retention", _retention.RunAsync(_retentionStop.Token));
                 if (!_stopping) _state = RuntimeSessionState.Running;
                 _supervisor = SuperviseAsync();
             }
@@ -173,7 +179,7 @@ public sealed partial class MonitoringRuntimeSession : IAsyncDisposable
             if (_disposed) return;
             _disposed = true;
         }
-        _startupStop.Dispose(); _monitorStop.Dispose(); _pumpStop.Dispose(); _refreshStop.Dispose(); _refreshWaiters.Dispose();
+        _startupStop.Dispose(); _monitorStop.Dispose(); _pumpStop.Dispose(); _refreshStop.Dispose(); _refreshWaiters.Dispose(); _retentionStop.Dispose();
         _finalization.Dispose();
     }
 }

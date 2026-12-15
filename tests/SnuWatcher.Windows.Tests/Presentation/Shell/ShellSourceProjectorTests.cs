@@ -127,6 +127,15 @@ public sealed class ShellSourceProjectorTests
         Assert.False(actual.CanResumeAccess);
     }
 
+    [Fact]
+    public void ActiveSectionLimitShowsTheFixedMonitoringWarning()
+    {
+        var actual = Project(Stored(SourceRequestOutcome.Success), Online("watch_plan_limit_exceeded"));
+
+        Assert.Equal("Ui.WatchPlanningLimited", actual.MessageKey);
+        Assert.Equal(TimeSpan.FromSeconds(30), actual.NextCheckIn);
+    }
+
     [Theory]
     [InlineData("term_unavailable")]
     [InlineData("catalog_term_unavailable")]

@@ -103,6 +103,15 @@ public sealed class WatchSelectionViewModel : INotifyPropertyChanged, IAsyncDisp
                 }
             }).ConfigureAwait(false);
         }
+        catch (ActiveSectionLimitException)
+        {
+            await dispatcher.InvokeAsync(() =>
+            {
+                pending = null;
+                Model.Replace(Model.State with
+                    { Status = WatchSelectionStatus.Ready, CanEdit = true, IssueKey = "Ui.ActiveSectionLimit" });
+            }).ConfigureAwait(false);
+        }
         catch (Exception)
         {
             await dispatcher.InvokeAsync(() => Model.Replace(Model.State with

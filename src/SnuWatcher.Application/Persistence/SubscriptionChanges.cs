@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using SnuWatcher.Core;
 
 namespace SnuWatcher.Application.Persistence;
@@ -49,4 +50,13 @@ public sealed record SetSubscriptionExpiry : SubscriptionChange
         : base(id, expectedRevision, changedAtUtc) => Expiry = PersistenceValidation.Expiry(expiry);
 
     public WatchExpiry? Expiry { get; }
+}
+
+/// <summary>Adds explicitly confirmed sections to a group. Existing members keep their initialization.</summary>
+public sealed record AddSubscriptionSections : SubscriptionChange
+{
+    public AddSubscriptionSections(Guid id, long expectedRevision, DateTimeOffset changedAtUtc, IEnumerable<SectionKey> sections)
+        : base(id, expectedRevision, changedAtUtc) => Sections = PersistenceValidation.Sections(sections, requireUnique: true);
+
+    public ImmutableArray<SectionKey> Sections { get; }
 }

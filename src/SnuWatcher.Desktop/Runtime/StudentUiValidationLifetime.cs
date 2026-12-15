@@ -89,10 +89,11 @@ internal static partial class StudentUiValidation
             reopened = opened.Host ?? throw new InvalidOperationException("ui_reopen_owner_unavailable");
             var watch = await reopened.Dashboard.ReadWatchDetailsAsync(proof.WatchId, ct);
             var preferences = await reopened.Preferences.ReadAsync(ct);
-            Require(watch is not null && watch.Subscription.Label == proof.Label && watch.Subscription.Members.Length == 2
+            Require(watch is not null && watch.Subscription.Label == proof.Label && watch.Subscription.Members.Length == 3
+                && watch.Subscription.Members.Any(member => member.Key == StudentUiValidationSource.Key014)
                 && watch.Subscription.ActivationGeneration == 2 && watch.Subscription.Expiry?.IsExpiredAt(clock.GetUtcNow()) == true,
                 "ui_reopen_watch_changed");
-            Require(watch!.Sections.All(section => section.Baseline is not null)
+            Require(watch!.Sections.Where(section => section.Key != StudentUiValidationSource.Key014).All(section => section.Baseline is not null)
                 && preferences.Revision == proof.PreferencesRevision && preferences.Values.Language == UiLanguage.Korean
                 && preferences.Values.DesiredProfile == WatchMonitorProfile.Faster
                 && preferences.Values.NotificationSoundMuted && proof.SavedSoundMute

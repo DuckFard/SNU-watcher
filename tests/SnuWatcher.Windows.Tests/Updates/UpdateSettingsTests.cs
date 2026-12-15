@@ -37,7 +37,9 @@ public sealed class UpdateSettingsTests
     {
         public int Calls;
         public Func<ReleaseVersion?> Answer = () => null;
-        public Task<ReleaseVersion?> GetNewestAsync(CancellationToken cancellationToken) { Calls++; return Task.FromResult(Answer()); }
+        public string? Notes;
+        public Task<PublishedRelease?> GetNewestAsync(CancellationToken cancellationToken)
+        { Calls++; return Task.FromResult(Answer() is { } version ? new PublishedRelease(version, Notes) : null); }
     }
 
     private readonly Clock clock = new();
@@ -82,6 +84,40 @@ public sealed class UpdateSettingsTests
         updates.OpenReleasePage();
         Assert.Empty(opened);
         Assert.Equal(Start, store.LastChecked);
+    }
+
+    [Fact]
+    public async Task TheNewerReleasesNotesAreShownButNotStoredAndGoWithTheOffer()
+    {
+        source.Answer = () => V("0.1.0-preview.4");
+        source.Notes = "New notes";
+        var updates = Create();
+        var changed = new List<string?>();
+        updates.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        await updates.CheckIfDueAsync(CancellationToken.None);
+
+        Assert.Equal("New notes", updates.AvailableNotes);
+        Assert.Contains(nameof(UpdateSettings.AvailableNotes), changed);
+        Assert.Equal("0.1.0-preview.4", store.NewestSeen);
+        var restarted = Create();
+        Assert.Equal("0.1.0-preview.4", restarted.AvailableVersion);
+        Assert.Null(restarted.AvailableNotes);
+
+        updates.CheckForUpdates = false;
+        Assert.Null(updates.AvailableNotes);
+    }
+
+    [Fact]
+    public async Task TheNotesOfTheRunningOrAnOlderVersionAreNotShown()
+    {
+        source.Answer = () => V("0.1.0-preview.3");
+        source.Notes = "Current notes";
+        var updates = Create();
+
+        await updates.CheckIfDueAsync(CancellationToken.None);
+
+        Assert.Null(updates.AvailableNotes);
     }
 
     [Fact]
@@ -221,7 +257,7 @@ public sealed class UpdateSettingsTests
     [Fact]
     public async Task OnlyOneCheckRunsAtATime()
     {
-        var gate = new TaskCompletionSource<ReleaseVersion?>();
+        var gate = new TaskCompletionSource<PublishedRelease?>();
         var slow = new SlowSource(gate.Task);
         var updates = new UpdateSettings(store, slow, V("0.1.0-preview.3"), clock, opened.Add);
 
@@ -234,10 +270,10 @@ public sealed class UpdateSettingsTests
         Assert.Equal(1, slow.Calls);
     }
 
-    private sealed class SlowSource(Task<ReleaseVersion?> answer) : IUpdateSource
+    private sealed class SlowSource(Task<PublishedRelease?> answer) : IUpdateSource
     {
         public int Calls;
-        public Task<ReleaseVersion?> GetNewestAsync(CancellationToken cancellationToken) { Calls++; return answer; }
+        public Task<PublishedRelease?> GetNewestAsync(CancellationToken cancellationToken) { Calls++; return answer; }
     }
 
     [Fact]

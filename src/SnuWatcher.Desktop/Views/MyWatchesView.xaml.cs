@@ -1,7 +1,10 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Threading;
+using SnuWatcher.Application.Sources;
 using SnuWatcher.Windows.Presentation.Watches;
 
 namespace SnuWatcher.Desktop.Views;
@@ -30,11 +33,51 @@ public partial class MyWatchesView : UserControl
     private void OnShowList(object sender, RoutedEventArgs args) => ShowList();
     private void OnShowDetails(object sender, RoutedEventArgs args) => ShowDetails();
 
+    private void OnAdditionalSectionClicked(object sender, RoutedEventArgs args)
+    {
+        if (sender is CheckBox { DataContext: CourseSearchRow row } check && DataContext is WatchListViewModel model)
+        {
+            model.Additions.ToggleSection(row.Key, check.IsChecked == true);
+            BindingOperations.GetMultiBindingExpression(check, CheckBox.IsCheckedProperty)?.UpdateTarget();
+        }
+    }
+
     private void OnWatchSelectionChanged(object sender, SelectionChangedEventArgs args)
     {
         if (args.AddedItems.Count == 0 || args.AddedItems[0] is not WatchRow row || row.Id == lastSelectedId) return;
         lastSelectedId = row.Id;
         if (compact == true) ShowDetails();
+    }
+
+    private void OnMarkToggled(object? sender, EventArgs args)
+    {
+        if (sender is CheckBox { IsEnabled: true, DataContext: WatchRow row } && DataContext is WatchListViewModel model)
+            model.SetMarked(row.Id, !model.State.MarkedIds.Contains(row.Id));
+    }
+
+    private void OnMarkPressed(object sender, MouseButtonEventArgs args)
+    {
+        // Handling the press keeps the grid from also selecting (and, compact, opening) the row: marks are not the selection.
+        if (sender is not CheckBox { IsEnabled: true }) return;
+        args.Handled = true;
+        OnMarkToggled(sender, args);
+    }
+
+    private void OnMarkAllToggled(object? sender, EventArgs args)
+    {
+        if (DataContext is WatchListViewModel model) model.SetAllMarked(!model.State.AllMarked);
+    }
+
+    private void OnRemovalConfirmationVisibleChanged(object sender, DependencyPropertyChangedEventArgs args)
+    {
+        // The buttons that had focus hide; after command availability settles, keep keyboard focus in the button area.
+        var shown = args.NewValue is true;
+        Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () =>
+        {
+            if (shown) { CancelRemoveButton.Focus(); return; }
+            if (Keyboard.FocusedElement is UIElement { IsVisible: true, IsEnabled: true }) return;
+            if (!RemoveMarkedButton.Focus()) MarkAllField.Focus();
+        });
     }
 
     private void OnViewSizeChanged(object sender, SizeChangedEventArgs args)

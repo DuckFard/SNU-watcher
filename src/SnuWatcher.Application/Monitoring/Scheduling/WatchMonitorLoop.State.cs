@@ -35,6 +35,7 @@ public sealed partial class WatchMonitorLoop
     private ImmutableDictionary<int, CatalogJob> _catalogJobs = ImmutableDictionary<int, CatalogJob>.Empty;
     private ImmutableDictionary<CourseSearchQuery, TimeSpan> _lastStarts = ImmutableDictionary<CourseSearchQuery, TimeSpan>.Empty;
     private ImmutableArray<BlockedWatchSection> _blocked = [];
+    private string? _planningReason;
     private SourcePolicySnapshot _policy = SourcePolicySnapshot.Initial(SourcePolicyIds.SnuSugang);
     private SourceCooldown? _observedCooldown;
     private TimeSpan _cooldownDue;

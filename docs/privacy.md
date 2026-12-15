@@ -6,17 +6,23 @@ SNU Watcher is an independent desktop companion. The preview does not ask for SN
 
 The app sends anonymous course-catalog, search and detail requests to the official SNU registration service. Requests include selected academic terms, course identifiers and search filters. SNU and the network provider can observe these requests and the connection's IP address. A fresh anonymous HTTP session can keep service-issued cookies in memory; the app does not import an authenticated browser session or retain those cookies as a login.
 
+When you choose **Add sections**, the app searches for the group's course codes in its saved term. Only sections you select and confirm join the locally saved group.
+
 The preview has no project-operated server, analytics or automatic crash reporting. It does not upload your watchlist or database. Manual links to GitHub Releases and SNU/Genie use your browser and those sites' normal network behavior.
 
-The installed app also checks for a new version, about a minute after it starts and then at most once a day while it runs. It asks GitHub's public API for this repository's release list (`api.github.com/repos/DuckFard/SNU-watcher/releases`). The request has no account, cookies or watch data; it carries only GitHub's required User-Agent, `SnuWatcher/<version>`. GitHub sees the request and your IP address. When a newer release exists, the app shows a notice with a button that opens its release page; installing stays up to you. Turn the check off in Settings > New versions. The switch and the time and result of the last check are kept in `HKCU\Software\DuckFard\SnuWatcher`, which uninstall removes.
+The installed app also checks for a new version, about a minute after it starts and then at most once a day while it runs. It asks GitHub's public API for this repository's release list (`api.github.com/repos/DuckFard/SNU-watcher/releases`). The request has no account, cookies or watch data; it carries only GitHub's required User-Agent, `SnuWatcher/<version>`. GitHub sees the request and your IP address. When a check finds a newer release, the app shows a short plain-text excerpt if release notes are available. The notice has a button that opens the release page for manual installation. Turn the check off in Settings > New versions. The app keeps release notes in memory for the current session. The switch, the time of the last successful check and any version it found are kept in `HKCU\Software\DuckFard\SnuWatcher`, which uninstall removes.
 
 ## Files on your computer
 
 Watches, section identities, historical availability, delivery records and preferences are stored in SQLite under `%LOCALAPPDATA%\DuckFard\SnuWatcher`. Schema upgrades can create a verified local backup beside the database. These files contain personal course choices. Protect them as you would your timetable; they are not encrypted by the app and are protected by normal Windows user permissions.
 
+Settings > **Back up watches** saves a local UTF-8 JSON file with the app version and export time, plus the ID, label, kind, exact section identities, initial-notice choice, Korea-local end date and status for each non-removed watch. The file contains your course choices and is unencrypted. Keep it private. SNU Watcher never uploads it. The file excludes seat counts, observations, alert history, delivery records, preferences, paths, cookies and term caches.
+
+Restore shows a preview before it adds any watches. It skips expired watches and leaves matching IDs alone, including removed watches. If adding an active watch would exceed the section limit, restore reports it and continues with the rest. Restore itself does not contact SNU. The saved identities come from the catalog checks originally used to create the watches. At the first check after restore, the app reads each section again. If SNU no longer lists a section, the app shows its existing not-found or unavailable state.
+
 Uninstall preserves local data by default. Quit the app, including its tray owner, before making an offline backup or managing its files. Do not remove a live SQLite WAL or shared-memory file. Do not overwrite a newer live database with an older backup to downgrade an app.
 
-The preview does not automatically prune its historical records. Storage reporting warns at 256 MiB; that warning is an application policy, not a hard storage cap. Pause watches or quit if you want to stop collecting history. Semantic retention and a data-management interface are deferred.
+After startup recovery and about once a day while it runs, the app removes individual check and source request records older than seven days when saved state and live work no longer rely on them. It keeps watches, settings, current counts, alert history and delivery records. SQLite reuses freed pages for later writes. Automatic cleanup does not run `VACUUM` or shrink the database file. Storage reporting warns at 256 MiB without imposing a hard cap. Pause watches or quit to stop collecting new check records.
 
 ## Notifications and diagnostics
 

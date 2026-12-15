@@ -7,23 +7,29 @@ namespace SnuWatcher.Infrastructure.Persistence;
 
 public sealed partial class SqliteWatchStore
 {
-    public Task<SubscriptionSnapshot> CreateSubscriptionAsync(NewSubscription command, CancellationToken cancellationToken = default)
+    public Task<SubscriptionSnapshot> CreateSubscriptionAsync(NewSubscription command, CancellationToken cancellationToken = default) =>
+        CreateSubscriptionAsync(command, initiallyPaused: false, cancellationToken);
+
+    public Task<SubscriptionSnapshot> CreatePausedSubscriptionAsync(NewSubscription command, CancellationToken cancellationToken = default) =>
+        CreateSubscriptionAsync(command, initiallyPaused: true, cancellationToken);
+
+    private Task<SubscriptionSnapshot> CreateSubscriptionAsync(NewSubscription command, bool initiallyPaused, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
         return _lane.ExecuteAsync(connection =>
         {
             using var transaction = BeginWrite(connection);
-            var result = CreateWithinTransaction(connection, transaction, command);
+            var result = CreateWithinTransaction(connection, transaction, command, initiallyPaused);
             transaction.Commit();
             return result.Subscription;
         }, cancellationToken);
     }
 
     private (SubscriptionSnapshot Subscription, bool Created) CreateWithinTransaction(SqliteConnection connection,
-        SqliteTransaction transaction, NewSubscription command)
+        SqliteTransaction transaction, NewSubscription command, bool initiallyPaused = false)
     {
         var id = command.Id.ToString("N");
-        var facts = StoreWire.CreateFacts(command);
+        var facts = StoreWire.CreateFacts(command, initiallyPaused);
         var original = (string?)Scalar(connection, transaction, "SELECT createFacts FROM Subscriptions WHERE id=$id;", ("$id", id));
         if (original is not null)
         {
@@ -31,13 +37,17 @@ public sealed partial class SqliteWatchStore
                 throw new InvalidOperationException("This subscription identity was created with different original details.");
             return (ReadSubscription(connection, transaction, command.Id)!, false);
         }
-        if (command.Expiry?.IsExpiredAt(_time.GetUtcNow()) == true)
+        var now = _time.GetUtcNow();
+        if (command.Expiry?.IsExpiredAt(now) == true)
             throw new InvalidOperationException("The selected watch end date has already passed.");
         if ((long)Scalar(connection, transaction, "SELECT count(*) FROM Subscriptions;")! >= PersistenceLimits.MaxSections)
             throw new InvalidOperationException("The watch collection has reached its bound.");
+        if (!initiallyPaused) EnsureActiveSectionLimit(connection, transaction, command.Sections, now);
         var watermark = Metadata(connection, transaction, "issuedOrdinal");
         var snapshot = new SubscriptionSnapshot(command.Id, 1, 1, command.Kind, command.Label, WatchStatus.Active,
             command.InitialNoticeEnabled, command.Expiry, command.CreatedAtUtc, command.Sections.Select(k => new MemberSnapshot(k, watermark, null)));
+        // Apply the pause to the in-memory snapshot so the first persisted state is paused.
+        if (initiallyPaused) snapshot = ApplyChange(snapshot, new PauseSubscription(snapshot.Id, snapshot.DefinitionRevision, now), watermark, now);
         Run(connection, transaction, "INSERT INTO Subscriptions(id,createFacts,snapshot) VALUES($id,$facts,$snapshot);",
             ("$id", id), ("$facts", facts), ("$snapshot", StoreWire.Subscription(snapshot)));
         InsertMembers(connection, transaction, snapshot);
@@ -55,12 +65,20 @@ public sealed partial class SqliteWatchStore
             var current = ReadSubscription(connection, transaction, command.Id)
                 ?? throw new KeyNotFoundException("That watch no longer exists.");
             if (current.DefinitionRevision != command.ExpectedRevision) throw new StoreVersionConflictException();
-            var updated = ApplyChange(current, command, Metadata(connection, transaction, "issuedOrdinal"));
+            var now = _time.GetUtcNow();
+            var updated = ApplyChange(current, command, Metadata(connection, transaction, "issuedOrdinal"), now);
+            if (updated.ActivationGeneration != current.ActivationGeneration)
+                EnsureActiveSectionLimit(connection, transaction, updated.Members.Select(member => member.Key), now);
+            else if (command is AddSubscriptionSections addition && updated.Status == WatchStatus.Active
+                && updated.Expiry?.IsExpiredAt(now) != true)
+                EnsureActiveSectionLimit(connection, transaction, addition.Sections, now);
             if (!ReferenceEquals(current, updated))
             {
                 Run(connection, transaction, "UPDATE Subscriptions SET snapshot=$snapshot WHERE id=$id;",
                     ("$snapshot", StoreWire.Subscription(updated)), ("$id", updated.Id.ToString("N")));
                 if (updated.ActivationGeneration != current.ActivationGeneration) InsertMembers(connection, transaction, updated);
+                else if (command is AddSubscriptionSections)
+                    InsertMembers(connection, transaction, updated, updated.Members.Skip(current.Members.Length));
                 AdvanceCatalog(connection, transaction);
                 Checkpoint(SqliteStoreWriteStage.Subscription);
             }
@@ -69,7 +87,8 @@ public sealed partial class SqliteWatchStore
         }, cancellationToken);
     }
 
-    private SubscriptionSnapshot ApplyChange(SubscriptionSnapshot current, SubscriptionChange change, long watermark)
+    private static SubscriptionSnapshot ApplyChange(SubscriptionSnapshot current, SubscriptionChange change,
+        long watermark, DateTimeOffset now)
     {
         if (current.Status == WatchStatus.Removed)
         {
@@ -88,7 +107,7 @@ public sealed partial class SqliteWatchStore
                 status = WatchStatus.Paused;
                 break;
             case ResumeSubscription:
-                if (expiry?.IsExpiredAt(_time.GetUtcNow()) == true)
+                if (expiry?.IsExpiredAt(now) == true)
                     throw new InvalidOperationException("Choose a later end date before resuming this watch.");
                 if (status == WatchStatus.Active) return current;
                 status = WatchStatus.Active;
@@ -102,11 +121,23 @@ public sealed partial class SqliteWatchStore
                 if (label == rename.Label) return current;
                 label = rename.Label;
                 break;
+            case AddSubscriptionSections add:
+                if (current.Kind != SubscriptionKind.Group)
+                    throw new InvalidOperationException("Only a course group can gain sections.");
+                var term = current.Members[0].Key;
+                if (add.Sections.Any(k => k.Year != term.Year || k.SemesterCode != term.SemesterCode || k.DetailSemesterCode != term.DetailSemesterCode))
+                    throw new InvalidOperationException("Added sections must belong to the group's term.");
+                if (current.Members.Length + add.Sections.Length > PersistenceLimits.MaxSections)
+                    throw new InvalidOperationException("The group would exceed its section bound.");
+                if (current.Members.Select(m => m.Key).ToHashSet().Overlaps(add.Sections))
+                    throw new InvalidOperationException("A selected section is already in this group.");
+                members = current.Members.Concat(add.Sections.Select(k => new MemberSnapshot(k, watermark, null)));
+                break;
             case SetSubscriptionExpiry set:
                 if (Equals(expiry, set.Expiry)) return current;
-                if (status == WatchStatus.Active && expiry?.IsExpiredAt(_time.GetUtcNow()) == true) status = WatchStatus.Expired;
+                if (status == WatchStatus.Active && expiry?.IsExpiredAt(now) == true) status = WatchStatus.Expired;
                 expiry = set.Expiry;
-                if (status == WatchStatus.Active && expiry?.IsExpiredAt(_time.GetUtcNow()) == true) status = WatchStatus.Expired;
+                if (status == WatchStatus.Active && expiry?.IsExpiredAt(now) == true) status = WatchStatus.Expired;
                 break;
             default:
                 throw new ArgumentException("Unsupported watch change.", nameof(change));
@@ -115,9 +146,28 @@ public sealed partial class SqliteWatchStore
             label, status, current.InitialNoticeEnabled, expiry, current.CreatedAtUtc, members);
     }
 
-    private static void InsertMembers(SqliteConnection connection, SqliteTransaction transaction, SubscriptionSnapshot subscription)
+    private static void EnsureActiveSectionLimit(SqliteConnection connection, SqliteTransaction transaction,
+        IEnumerable<SectionKey> activatingSections, DateTimeOffset now)
     {
-        foreach (var member in subscription.Members)
+        var keys = activatingSections.Select(StoreWire.Key).ToHashSet(StringComparer.Ordinal);
+        // The stored expiry boundary and the comparison time both use the same fixed-width UTC format.
+        using var command = Command(connection, transaction, """
+            SELECT DISTINCT m.sectionKey
+            FROM Subscriptions s
+            CROSS JOIN Members m ON m.subscriptionId=s.id AND m.generation=json_extract(s.snapshot,'$.generation')
+            WHERE json_extract(s.snapshot,'$.status')=$active
+                AND (json_extract(s.snapshot,'$.expiry.boundary') IS NULL OR json_extract(s.snapshot,'$.expiry.boundary')>$now)
+            LIMIT $limit;
+            """, ("$active", (int)WatchStatus.Active), ("$now", StoreWire.At(now)), ("$limit", PersistenceLimits.MaxSections + 1));
+        using var reader = command.ExecuteReader();
+        while (reader.Read()) keys.Add(reader.GetString(0));
+        if (keys.Count > PersistenceLimits.MaxSections) throw new ActiveSectionLimitException();
+    }
+
+    private static void InsertMembers(SqliteConnection connection, SqliteTransaction transaction, SubscriptionSnapshot subscription,
+        IEnumerable<MemberSnapshot>? members = null)
+    {
+        foreach (var member in members ?? subscription.Members)
         {
             EnsureIdentity(connection, transaction, member.Key);
             Run(connection, transaction,

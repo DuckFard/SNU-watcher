@@ -190,22 +190,26 @@ public sealed class WatchQueryPlannerTests
         var second = Key(section: "013");
         var watches = new[] { Watch([first]), Watch([first, second]) };
 
-        var error = Assert.Throws<WatchQueryPlanLimitException>(() => WatchQueryPlanner.Plan(watches, [], Now, 1));
-        Assert.Equal("watch_plan_limit_exceeded", error.Code);
-        Assert.Equal(1, error.MaxUniqueSections);
-        Assert.Equal(2, WatchQueryPlanner.Plan(watches, [], Now, 2).BlockedSections.Length);
+        var limited = WatchQueryPlanner.Plan(watches, [], Now, 1);
+        Assert.Equal(first, Assert.Single(limited.BlockedSections).Key);
+        Assert.Equal(WatchQueryPlan.SectionLimitReason, limited.ReasonCode);
+        var withinLimit = WatchQueryPlanner.Plan(watches, [], Now, 2);
+        Assert.Equal(2, withinLimit.BlockedSections.Length);
+        Assert.Null(withinLimit.ReasonCode);
         Assert.Single(WatchQueryPlanner.Plan([watches[0], Watch([first]), Watch([second], WatchStatus.Paused)], [Catalog()], Now, 1).Queries);
         Assert.Single(WatchQueryPlanner.Plan([watches[0]], [Catalog()], Now, 10000).Queries);
     }
 
     [Fact]
-    public void DefaultLimitIsTwoThousandUniqueSectionsAndFailsExplicitlyOnTheNext()
+    public void DefaultLimitSelectsTwoThousandUniqueSectionsDeterministically()
     {
         var watches = Enumerable.Range(0, 2001)
             .Select(index => Watch([Key(course: $"C{index / 1000}", section: (index % 1000).ToString("D3"))])).ToArray();
 
-        Assert.Equal(2000, Assert.Throws<WatchQueryPlanLimitException>(() =>
-            WatchQueryPlanner.Plan(watches, [Catalog()], Now)).MaxUniqueSections);
+        var planned = WatchQueryPlanner.Plan(watches, [Catalog()], Now).Queries.SelectMany(query => query.Scope).ToArray();
+        var reversed = WatchQueryPlanner.Plan(watches.Reverse(), [Catalog()], Now).Queries.SelectMany(query => query.Scope);
+        Assert.Equal(2000, planned.Length);
+        Assert.Equal(planned, reversed);
         Assert.Equal(2001, WatchQueryPlanner.Plan(watches, [Catalog()], Now, 2001).Queries.Sum(query => query.Scope.Length));
     }
 

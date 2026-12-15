@@ -71,9 +71,15 @@ public sealed partial class StudentShellViewModel
         await dispatcher.InvokeAsync(() =>
         {
             closed = true; pendingCreatedWatch = null; pendingTermHint = null;
+            DropTermFollowUps();
             Settings.PreferencesChanged -= PreferencesAccepted;
             Search.WatchSelection.WatchCreated -= WatchCreated;
             Search.Model.PropertyChanged -= SearchSelectionChanged;
+            Search.Model.PropertyChanged -= TermRecoveryChanged;
+            Search.LoadCatalogCommand.PropertyChanged -= TermRecoveryChanged;
+            Search.LoadCurrentTermCommand.PropertyChanged -= TermRecoveryChanged;
+            Search.SearchCommand.PropertyChanged -= TermRecoveryChanged;
+            Search.PageCommand.PropertyChanged -= TermRecoveryChanged;
             Model.PropertyChanged -= ModelChanged;
         }).ConfigureAwait(false);
         var cancellation = routeStop.CancelAsync();
