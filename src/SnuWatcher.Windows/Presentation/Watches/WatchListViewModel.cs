@@ -52,11 +52,18 @@ public sealed partial class WatchListViewModel : INotifyPropertyChanged, IAsyncD
         RemoveCommand = MutationCommand(WatchEdit.Remove);
         RenameCommand = MutationCommand(WatchEdit.Rename);
         SaveExpiryCommand = MutationCommand(WatchEdit.Expiry);
-        mutationCommands = [PauseCommand, ResumeCommand, RemoveCommand, RenameCommand, SaveExpiryCommand];
+        PauseMarkedCommand = BulkCommand(WatchBulkAction.Pause);
+        ResumeMarkedCommand = BulkCommand(WatchBulkAction.Resume);
+        ConfirmRemoveMarkedCommand = BulkCommand(WatchBulkAction.Remove);
+        RemoveMarkedCommand = RemovalPromptCommand(open: true);
+        CancelRemoveMarkedCommand = RemovalPromptCommand(open: false);
+        mutationCommands = [PauseCommand, ResumeCommand, RemoveCommand, RenameCommand, SaveExpiryCommand,
+            PauseMarkedCommand, ResumeMarkedCommand, ConfirmRemoveMarkedCommand];
         RefreshSelectedMemberCommand = new(RefreshMemberCoreAsync, dispatcher, CommandFailure, CanRefresh);
         detailCommand = new(LoadSelectedDetailsCoreAsync, dispatcher, DetailFailure,
             () => !stopping && State.SelectedId is not null && selectionGeneration > settledSelectionGeneration);
-        allCommands = [..pageCommands, ..mutationCommands, RefreshSelectedMemberCommand, detailCommand];
+        allCommands = [..pageCommands, ..mutationCommands, RemoveMarkedCommand, CancelRemoveMarkedCommand,
+            RefreshSelectedMemberCommand, detailCommand];
         foreach (var command in pageCommands.Concat(mutationCommands)) command.CanExecuteChanged += OnAvailabilityChanged;
         detailCommand.CanExecuteChanged += OnDetailAvailabilityChanged;
         Model.PropertyChanged += OnStateChanged;
@@ -160,7 +167,7 @@ public sealed partial class WatchListViewModel : INotifyPropertyChanged, IAsyncD
         var page = Volatile.Read(ref navigation).Page;
         Model.Replace(State with
         {
-            Rows = page is null ? [] : ProjectRows(page, now, target),
+            Rows = page is null ? [] : ProjectRows(page, now, target, State.MarkedIds),
             Details = State.Details is null ? null : ProjectDetails(State.Details.Source, now, target),
         });
         NotifyCommands();
@@ -214,7 +221,8 @@ public sealed partial class WatchListViewModel : INotifyPropertyChanged, IAsyncD
 
     private void SetMessage(string? resourceKey)
     {
-        if (!stopping) Model.Replace(State with { MessageKey = resourceKey });
+        // A later single-watch message replaces an earlier bulk summary instead of appearing beside it.
+        if (!stopping) Model.Replace(State with { MessageKey = resourceKey, BulkSummary = resourceKey is null ? State.BulkSummary : null });
     }
     private void CommandFailure(string code) => SetMessage("Ui.CommandFailed");
 }

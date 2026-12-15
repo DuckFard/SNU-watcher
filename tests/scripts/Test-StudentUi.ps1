@@ -220,7 +220,7 @@ function Assert-UiResult($Result, [string]$RunId, [int]$OwnedProcessId) {
     if ((Get-UiField $Result 'keyboardScope') -cne 'in-process WPF focus and routed events') { throw 'The keyboard proof scope is missing.' }
     $journey = Get-UiField $Result 'journey'
     foreach ($name in @('languageLinks','englishKorean','leadingZeroLookup','detailsQuotaSeparated','groupWatch','autoRoutedWatch',
-            'pauseResume','rename','expiry','profileApplied','fullVsUnknown','interactiveUnavailable','browseAllPaged',
+            'pauseResume','bulkActions','rename','expiry','profileApplied','fullVsUnknown','interactiveUnavailable','browseAllPaged',
             'tabTraversal','enterSearch','fixedActionIntents','terminalStoppingVisible','savedSoundMute','simulatedNativeStatus',
             'simulatedNativeTest','simulatedFeedbackScoped','savedAlertHistory','originalAlertIdentitySeats','boundedAlertDetails')) { Assert-UiTrue $journey $name }
     if ((Get-UiField $Result 'noSimulatedAcceptanceScope') -cne 'durable-production-delivery-only') {

@@ -28,6 +28,7 @@ internal sealed record StudentUiJourney
     public bool GroupWatch { get; init; }
     public bool AutoRoutedWatch { get; init; }
     public bool PauseResume { get; init; }
+    public bool BulkActions { get; init; }
     public bool Rename { get; init; }
     public bool Expiry { get; init; }
     public bool ProfileApplied { get; init; }
@@ -201,6 +202,9 @@ internal static partial class StudentUiValidation
         captures.Add(await CaptureAsync(profile, window, "ui-watches-en-normal.png", false, ct));
         _stage = "second_watch";
         await RequireSecondWatchOpensAsync(window, graph, created.Id, ct);
+        _stage = "bulk_actions";
+        await RequireBulkActionsAsync(window, graph, created.Id, ct);
+        proof = proof with { BulkActions = true };
         // A compact reference capture selects the list; lifecycle actions belong to the details pane.
         await ShowCompactPaneAsync(window, "DetailsNavigation", required: false);
 
