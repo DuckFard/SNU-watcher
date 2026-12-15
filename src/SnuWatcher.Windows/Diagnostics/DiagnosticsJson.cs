@@ -42,10 +42,10 @@ public static class DiagnosticsJson
     { if (value is { } boolean) writer.WriteBoolean(name, boolean); else writer.WriteNull(name); }
 }
 
-/// <summary>Creates a new user-selected report only. Once writing begins, the actual bounded write/flush is retained despite late cancellation.</summary>
+/// <summary>Saves a bounded report to the selected path. Once writing begins, the save completes despite late cancellation.</summary>
 public static class DiagnosticsFileExporter
 {
-    /// <summary>Writes and flushes one create-new report off the UI thread; existing destinations are never replaced.</summary>
+    /// <summary>Writes and flushes a temporary report off the UI thread before moving it over the destination.</summary>
     public static Task<DiagnosticsExportOutcome> SaveAsync(string path, DiagnosticsSnapshot snapshot, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -54,8 +54,7 @@ public static class DiagnosticsFileExporter
         return Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough);
-            file.Write(bytes); file.Flush(flushToDisk: true);
+            ReplacingFile.Write(path, bytes);
             return DiagnosticsExportOutcome.Saved;
         }, cancellationToken);
     }
