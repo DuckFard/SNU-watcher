@@ -72,3 +72,14 @@ Test output goes to the ignored `artifacts/` folder and grows fast: one UI journ
 - Work on a branch and open a pull request into `main`. Don't push to `main`, merge, tag, publish a release, change the version in `release.json` or sign anything. The maintainer does those ([docs/releases.md](docs/releases.md)).
 - Write commit subjects as `type: what changed` in plain lower-case words, with `fix:`, `feat:`, `test:`, `docs:` or `release:`. Don't add AI attribution or co-author lines to commits or pull requests.
 - Keep personal data out of the repo: no real watch databases, logs, screenshots with personal details, or paths that contain a user name.
+- Don't write passwords, tokens or other secrets to files, in the repo or anywhere else on the maintainer's PC. If a step needs one, ask the maintainer.
+
+## When pull requests overlap
+
+- If your branch is built on another open branch, say so in your pull request and name the one that has to merge first.
+- Before you say several pull requests can be merged in a given order, merge them in that order on a scratch branch from `main`. If that hits conflicts, fix them there, push that combined branch, and open it as one pull request into `main`. Its description lists the pull requests it contains and the files where you fixed conflicts. It also asks for a merge commit, not a squash, so that GitHub marks the included pull requests as merged.
+
+## Reporting your work
+
+- For every test, VM or live result you report, give the commit it ran on. Credit a result to a pull request only if it ran on that pull request's own commit.
+- Push every branch your report depends on. Work that exists only on your machine isn't ready for review.
