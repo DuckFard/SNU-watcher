@@ -51,7 +51,7 @@ public sealed class ShellTermRecoveryTests
     }
 
     [Fact]
-    public async Task ASlowFollowUpSkipsAnOverlappingSlot()
+    public async Task ASlowFollowUpStartsTheNextDelayWhenItFails()
     {
         await using var fixture = new ShellFixture();
         await StartFailedRecoveryAsync(fixture);
@@ -73,7 +73,7 @@ public sealed class ShellTermRecoveryTests
             return Task.CompletedTask;
         });
         fixture.Ports.CatalogHandler = (query, _) => Current(query);
-        await AdvanceAsync(fixture, 29);
+        await AdvanceAsync(fixture, 9);
         Assert.Equal(3, fixture.Ports.HttpCalls);
         await WhenTermReadEndsAsync(fixture, () => AdvanceAsync(fixture, 1));
         Assert.Equal(4, fixture.Ports.HttpCalls);
@@ -97,7 +97,9 @@ public sealed class ShellTermRecoveryTests
     {
         await using var fixture = new ShellFixture();
         await StartFailedRecoveryAsync(fixture);
+        Assert.True(fixture.Clock.HasPendingTimer);
         await fixture.Shell.DisposeAsync();
+        Assert.False(fixture.Clock.HasPendingTimer);
         await AdvanceAsync(fixture, 7200);
         Assert.Equal(2, fixture.Ports.HttpCalls);
     }
@@ -148,8 +150,33 @@ public sealed class ShellTermRecoveryTests
     {
         await using var fixture = new ShellFixture();
         await StartFailedRecoveryAsync(fixture, kind);
-        await AdvanceAsync(fixture, 7200);
+        await AdvanceAndSettleAsync(fixture, 7200);
         Assert.Equal(2, fixture.Ports.HttpCalls);
+    }
+
+    [Fact]
+    public async Task ARateLimitedFollowUpEndsTheSchedule()
+    {
+        await using var fixture = new ShellFixture();
+        await StartFailedRecoveryAsync(fixture);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<SourceRead<CourseCatalogData>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Ports.CatalogHandler = (_, token) =>
+        {
+            entered.TrySetResult();
+            return release.Task.WaitAsync(token);
+        };
+
+        await AdvanceAsync(fixture, 5);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var timerArmedDuringRead = fixture.Clock.HasPendingTimer;
+        release.SetResult(Blocked(fixture, SourceProblemKind.RateLimited));
+        await fixture.Search.LoadCurrentTermCommand.LatestExecution.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(SourceProblemKind.RateLimited, Assert.Single(fixture.Search.Model.State.CatalogRead!.Problems).Kind);
+        await AdvanceAndSettleAsync(fixture, 7200);
+        Assert.Equal(3, fixture.Ports.HttpCalls);
+        Assert.False(timerArmedDuringRead);
     }
 
     [Fact]
@@ -179,12 +206,14 @@ public sealed class ShellTermRecoveryTests
         await FailFirstReadAsync(fixture);
         await SignalAsync(fixture, ShellPorts.Runtime(online: false));
         if (kind != SourceProblemKind.Unavailable)
-            fixture.Ports.CatalogHandler = (_, _) => Task.FromResult(new SourceRead<CourseCatalogData>(
-                SourceReadStatus.Failed, null, [new(kind, "source_blocked", TimeSpan.FromMinutes(1))], fixture.Clock.Now));
+            fixture.Ports.CatalogHandler = (_, _) => Task.FromResult(Blocked(fixture, kind));
         await WhenTermReadEndsAsync(fixture, async () =>
             Assert.True(await SignalAsync(fixture, ShellPorts.Runtime(online: true))));
         Assert.Equal(2, fixture.Ports.HttpCalls);
     }
+
+    private static SourceRead<CourseCatalogData> Blocked(ShellFixture fixture, SourceProblemKind kind) =>
+        new(SourceReadStatus.Failed, null, [new(kind, "source_blocked", TimeSpan.FromMinutes(1))], fixture.Clock.Now);
 
     private static async Task WhenTermReadEndsAsync(ShellFixture fixture, Func<Task> trigger)
     {
@@ -207,6 +236,12 @@ public sealed class ShellTermRecoveryTests
     {
         await fixture.Dispatcher.InvokeAsync(() => fixture.Clock.Advance(TimeSpan.FromSeconds(seconds)));
         await fixture.Dispatcher.InvokeAsync(() => { });
+    }
+
+    private static async Task AdvanceAndSettleAsync(ShellFixture fixture, int seconds)
+    {
+        await AdvanceAsync(fixture, seconds);
+        await fixture.Search.LoadCurrentTermCommand.LatestExecution.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
     [Fact]

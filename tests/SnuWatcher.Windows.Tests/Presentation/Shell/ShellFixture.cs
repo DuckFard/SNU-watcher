@@ -23,6 +23,7 @@ internal sealed class ShellClock : TimeProvider
     internal DateTimeOffset Now { get; set; } = new(2026, 11, 1, 8, 0, 0, TimeSpan.Zero);
     private long timestamp;
     private OneShot? timer;
+    internal bool HasPendingTimer => timer is not null;
     public override DateTimeOffset GetUtcNow() => Now;
     public override long GetTimestamp() => timestamp;
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;

@@ -8,15 +8,14 @@ namespace SnuWatcher.Windows.Presentation.Shell;
 
 public sealed partial class StudentShellViewModel
 {
-    private static readonly TimeSpan[] TermFollowUpOffsets =
-        [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(45)];
+    private static readonly TimeSpan[] TermFollowUpDelays =
+        [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30)];
 
     private DateTimeOffset? latestTermLookupSuccess;
     private bool pendingTermRecovery;
     private Task<UiCommandOutcome>? recoveryRead;
     private ITimer? termFollowUp;
     private long termFollowUpRevision;
-    private long? firstRecoveryFailure;
     private int nextTermFollowUp;
 
     private void RecoverCurrentTerm(bool reachableAgain)
@@ -67,7 +66,7 @@ public sealed partial class StudentShellViewModel
                 || state.CatalogRead?.Problems.Any(problem =>
                     problem.Kind is SourceProblemKind.RateLimited or SourceProblemKind.AccessRestricted) == true)
                 DropTermFollowUps();
-            else if (firstRecoveryFailure is null)
+            else
                 ScheduleTermFollowUp();
         }
         RecoverCurrentTerm(reachableAgain: false);
@@ -75,12 +74,10 @@ public sealed partial class StudentShellViewModel
 
     private void ScheduleTermFollowUp()
     {
-        if (nextTermFollowUp == TermFollowUpOffsets.Length) return;
-        firstRecoveryFailure ??= clock.GetTimestamp();
-        var remaining = TermFollowUpOffsets[nextTermFollowUp++] - clock.GetElapsedTime(firstRecoveryFailure.Value);
+        if (nextTermFollowUp == TermFollowUpDelays.Length) return;
         var revision = ++termFollowUpRevision;
         termFollowUp = clock.CreateTimer(_ => PostTermFollowUp(revision), null,
-            remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+            TermFollowUpDelays[nextTermFollowUp++], Timeout.InfiniteTimeSpan);
     }
 
     private void PostTermFollowUp(long revision)
@@ -94,7 +91,6 @@ public sealed partial class StudentShellViewModel
                 termFollowUp?.Dispose();
                 termFollowUp = null;
                 if (runtime is not { IsOnline: true, IsSuspended: false }) return;
-                ScheduleTermFollowUp();
                 StartTermRecoveryRead();
             });
         }
@@ -107,7 +103,6 @@ public sealed partial class StudentShellViewModel
         termFollowUp?.Dispose();
         termFollowUp = null;
         recoveryRead = null;
-        firstRecoveryFailure = null;
         nextTermFollowUp = 0;
     }
 
