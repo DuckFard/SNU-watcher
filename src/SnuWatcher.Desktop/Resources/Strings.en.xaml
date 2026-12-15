@@ -194,6 +194,7 @@
   <sys:String x:Key="Ui.SectionNotFound">That exact section was not found in the returned results.</sys:String>
   <sys:String x:Key="Ui.InvalidSection">Use a three-digit section number, including leading zeros.</sys:String>
   <sys:String x:Key="Ui.WatchSaved">Your watch was saved.</sys:String>
+  <sys:String x:Key="Ui.ActiveSectionLimit">Adding or resuming this watch would exceed SNU Watcher's section limit. Pause or remove some watches first.</sys:String>
   <sys:String x:Key="Ui.SavePending">The save result is uncertain. Retry the same watch after checking its current state.</sys:String>
   <sys:String x:Key="Ui.SelectionMixedTerm">Select sections from one full academic term.</sys:String>
   <sys:String x:Key="Ui.SelectionLimit">The selection exceeds the supported watch size.</sys:String>
@@ -257,6 +258,7 @@
   <sys:String x:Key="Ui.SourceAvailable">The last source request succeeded.</sys:String>
   <sys:String x:Key="Ui.SourceUnavailable">The last source request failed. Existing values may be out of date.</sys:String>
   <sys:String x:Key="Ui.SourceMaintenance">The source reports temporary unavailability.</sys:String>
+  <sys:String x:Key="Ui.WatchPlanningLimited">Some watched sections are not being checked. Pause or remove watches to free up space.</sys:String>
   <sys:String x:Key="Ui.TermUnavailable">The selected term could not be confirmed.</sys:String>
   <sys:String x:Key="Ui.Offline">No network connection is available.</sys:String>
   <sys:String x:Key="Ui.Suspended">Checks are suspended while the computer sleeps.</sys:String>

@@ -33,6 +33,8 @@ The latest completed attempt and the last successful counts are separate facts. 
 
 [Legacy migration](migration.md) documents explicit source selection, bounded read-only snapshots, catalog confirmation, historical provenance, the atomic idempotent import ledger and backup/recovery boundaries. Imported counts never initialize a live baseline or acknowledge an alert.
 
+The store checks the union of distinct section keys from effectively active watches before creating or resuming a watch, in the same write transaction as the mutation. Membership comes from each watch’s current activation generation, and an expiry boundary at or before the transaction’s evaluation time excludes that watch. A rejected change leaves the watch catalog untouched. The store and the default monitor share the 2,000-section limit.
+
 ## Source admission and freshness
 
 `ICourseSource` returns immutable complete, partial or failed reads. Catalog selectors remain opaque and exact. Section keys retain all six identity fields, including leading-zero sections; there is no current-term or alias fallback. Verified rows from a partial search remain usable, while absent or invalid rows stay unknown. Original page receipt times and query completion remain distinct. Fixed diagnostic codes cross the Application boundary; raw server messages do not.
@@ -45,7 +47,7 @@ The production source uses `ISourcePolicyStore` before every physical request. I
 
 ## Watch scheduling and observation commits
 
-`WatchQueryPlanner` groups overlapping active watches into catalog-confirmed course queries while preserving separate exact full-term issuance scopes. `WatchMonitorLoop` issues every scope's token before starting the one fresh watch search. `SourceCompletionMapper` maps that response only into its issued scope. The monitor prepares each completion against current store context and retries bounded optimistic conflicts using the same source facts, preserving replay/event identity instead of refetching because a database version changed.
+`WatchQueryPlanner` groups overlapping active watches into catalog-confirmed course queries while preserving separate exact full-term issuance scopes. If saved watches exceed the section limit, the planner gives priority to older watches, breaking ties by watch ID and ordering each watch’s sections by full key. Monitoring works within that bound and reports that some sections are being skipped. The planner leaves saved watches intact. `WatchMonitorLoop` issues every scope's token before starting the one fresh watch search. `SourceCompletionMapper` maps that response only into its issued scope. The monitor prepares each completion against current store context and retries bounded optimistic conflicts using the same source facts, preserving replay/event identity instead of refetching because a database version changed.
 
 Scheduling uses `TimeProvider` monotonic time with 30/60/120-second target profiles, bounded jitter and at most four logical queries. The physical dispatcher remains serial. Due times derive from logical attempt starts; response latency and overruns do not accumulate missed-run debt. Network/parse failures back off, and longer source cooldowns still win. Manual refresh joins useful work or requests a subsequent fresh operation through the same admission policy. Pause/remove cancels work that no remaining watch needs; a new/resumed generation cannot extend an already-issued check's membership.
 

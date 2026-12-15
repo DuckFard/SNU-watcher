@@ -190,6 +190,21 @@ public sealed class WatchListViewModelTests
     }
 
     [Fact]
+    public async Task ResumeAtSectionLimitShowsFixedMessageAndRetainsPausedWatch()
+    {
+        await using var fixture = new WatchPresentationFixture();
+        var before = fixture.Add(1, status: WatchStatus.Paused);
+        await fixture.ViewModel.SelectWatchAsync(before.Subscription.Id);
+        fixture.Change = (_, _) => throw new ActiveSectionLimitException();
+
+        await fixture.ViewModel.ResumeCommand.ExecuteAsync();
+
+        Assert.IsType<ResumeSubscription>(Assert.Single(fixture.Changes));
+        Assert.Equal("Ui.ActiveSectionLimit", fixture.ViewModel.State.MessageKey);
+        Assert.Equal(WatchStatus.Paused, fixture.ViewModel.State.Details!.Source.Subscription.Status);
+    }
+
+    [Fact]
     public async Task RenameValidatesAndPreservesOriginalUntilConfirmedReload()
     {
         await using var fixture = new WatchPresentationFixture();

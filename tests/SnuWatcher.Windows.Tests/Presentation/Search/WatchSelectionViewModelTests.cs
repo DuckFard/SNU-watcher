@@ -1,3 +1,4 @@
+using SnuWatcher.Application.Persistence;
 using SnuWatcher.Core;
 using SnuWatcher.Windows.Presentation.Search;
 using SnuWatcher.Windows.Tests.Presentation.Common;
@@ -74,6 +75,30 @@ public sealed class WatchSelectionViewModelTests
         Assert.Same(watches.Creates[0], watches.Creates[1]);
         Assert.NotEqual("Changed while ambiguous", watches.Creates[1].Label);
         Assert.Equal(WatchSelectionStatus.Saved, view.Model.State.Status);
+    }
+
+    [Fact]
+    public async Task SectionLimitShowsFixedMessageAndReleasesTheRejectedCreate()
+    {
+        await using var dispatcher = new DedicatedUiDispatcher();
+        var watches = new SearchWatches
+        {
+            CreateHandler = (_, _) => throw new ActiveSectionLimitException(),
+        };
+        await using var view = new WatchSelectionViewModel(watches, dispatcher, new SearchClock());
+        await dispatcher.InvokeAsync(() => view.ReplaceSelection([SearchQueries.Row(Key())]));
+        await view.SaveCommand.ExecuteAsync();
+
+        Assert.Equal("Ui.ActiveSectionLimit", view.Model.State.IssueKey);
+        Assert.Null(view.Model.State.Created);
+        Assert.True(view.Model.State.CanEdit);
+
+        watches.CreateHandler = (command, _) => Task.FromResult(SearchWatches.Snapshot(command));
+        await dispatcher.InvokeAsync(() => view.Label = "Updated watch");
+        await view.SaveCommand.ExecuteAsync();
+        Assert.Equal(2, watches.Creates.Count);
+        Assert.NotEqual(watches.Creates[0].Id, watches.Creates[1].Id);
+        Assert.Equal("Updated watch", view.Model.State.Created!.Label);
     }
 
     /// <summary>Cancellation cannot discard an admitted mutation or its returned receipt.</summary>
