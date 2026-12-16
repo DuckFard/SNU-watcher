@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidateSet('Run', 'Listen', 'Test', 'Stop')] [string] $Phase = 'Run', [string] $ExpectedSid)
+param([ValidateSet('Run', 'Listen', 'Test', 'Elevated', 'Stop')] [string] $Phase = 'Run', [string] $ExpectedSid)
 
 if ($env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted') {
     throw 'This test installs SNU Watcher and uses its normal profile. Run only on a GitHub-hosted Actions runner.'
@@ -187,6 +187,7 @@ if ($Phase -eq 'Run') {
         $env:PATH = "$env:DOTNET_ROOT;$env:PATH"
         if ((dotnet --version) -cne $sdk) { throw 'The upgrade test requires the SDK pinned in global.json.' }
         Invoke-StandardUserTest
+        & $PSCommandPath -Phase Elevated
     } finally {
         $process.Dispose()
         & $PSCommandPath -Phase Stop
@@ -215,10 +216,16 @@ Assert-SnuBlocked
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $isAdministrator = [Security.Principal.WindowsPrincipal]::new($identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
-if (!$ExpectedSid -or $identity.User.Value -ne $ExpectedSid -or $isAdministrator -or $localAppData -ne $env:LOCALAPPDATA) {
+if ($Phase -eq 'Elevated') {
+    if (!$isAdministrator -or $localAppData -ne $env:LOCALAPPDATA) {
+        throw 'The elevated uninstall test requires the runner administrator token and profile.'
+    }
+    Write-Output "Elevated case token proof: WindowsPrincipal.IsInRole(Administrator) = $isAdministrator."
+} elseif (!$ExpectedSid -or $identity.User.Value -ne $ExpectedSid -or $isAdministrator -or $localAppData -ne $env:LOCALAPPDATA) {
     throw "Expected the standard test user's loaded profile. WindowsPrincipal.IsInRole(Administrator) = $isAdministrator."
+} else {
+    Write-Output "Standard-user profile verified. WindowsPrincipal.IsInRole(Administrator) = $isAdministrator."
 }
-Write-Output "Standard-user profile verified. WindowsPrincipal.IsInRole(Administrator) = $isAdministrator."
 $appId = 'DuckFard.SnuWatcher'
 $installerAppId = '{9F9D8A03-BEA5-4CC9-AB54-33AB43B8E9C4}'
 $uninstallId = "${installerAppId}_is1"
@@ -247,6 +254,19 @@ function Invoke-SilentSetup($path, $logName, [switch] $Uninstall) {
     $admin = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     if ($admin) { throw 'Setup must run without administrator privileges.' }
     Write-Output "$logName token proof: WindowsPrincipal.IsInRole(Administrator) = $admin"
+    $elapsed = [Diagnostics.Stopwatch]::StartNew()
+    $exitCode = Invoke-SilentInstaller $path $logName
+    if ($exitCode -ne 0) { throw "$logName exited with code $exitCode." }
+    # Inno's detached cleanup can remove the last uninstaller files after the original process exits.
+    while ($Uninstall -and (Test-Path -LiteralPath $installDir) -and @(Get-ChildItem -LiteralPath $installDir -Force -ErrorAction SilentlyContinue).Count) {
+        if ($elapsed.Elapsed.TotalSeconds -ge 120) { throw "$logName left the installation folder nonempty after its two-minute deadline." }
+        Start-Sleep -Milliseconds 100
+    }
+    Assert-SnuBlocked
+    if (Get-Process -Name 'SnuWatcher.Desktop' -ErrorAction SilentlyContinue) { throw 'SNU Watcher unexpectedly remained running.' }
+}
+
+function Invoke-SilentInstaller($path, $logName) {
     $log = Join-Path $evidence $logName
     $elapsed = [Diagnostics.Stopwatch]::StartNew()
     $process = Start-Process -FilePath $path -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$log`"" `
@@ -259,15 +279,8 @@ function Invoke-SilentSetup($path, $logName, [switch] $Uninstall) {
             $null = $process.WaitForExit(5000)
             throw "$logName exceeded its two-minute deadline."
         }
-        if ($process.ExitCode -ne 0) { throw "$logName exited with code $($process.ExitCode)." }
+        return $process.ExitCode
     } finally { $process.Dispose() }
-    # Inno's detached cleanup can remove the last uninstaller files after the original process exits.
-    while ($Uninstall -and (Test-Path -LiteralPath $installDir) -and @(Get-ChildItem -LiteralPath $installDir -Force -ErrorAction SilentlyContinue).Count) {
-        if ($elapsed.Elapsed.TotalSeconds -ge 120) { throw "$logName left the installation folder nonempty after its two-minute deadline." }
-        Start-Sleep -Milliseconds 100
-    }
-    Assert-SnuBlocked
-    if (Get-Process -Name 'SnuWatcher.Desktop' -ErrorAction SilentlyContinue) { throw 'SNU Watcher unexpectedly remained running.' }
 }
 
 function Assert-Installed($version) {
@@ -290,6 +303,49 @@ function Assert-Installed($version) {
         throw 'The Start menu shortcut has an unexpected AppUserModelID or target.'
     }
     return $entry
+}
+
+function Get-UninstallerPath($entry) {
+    $uninstallCommand = $entry.GetValue('UninstallString')
+    if ($uninstallCommand -notmatch '^"(?<exe>[^"\r\n]+)"$') { throw 'Unexpected uninstall command.' }
+    $uninstaller = $Matches.exe
+    if ((Split-Path -Parent $uninstaller) -ne $installDir -or (Split-Path -Leaf $uninstaller) -notmatch '^unins\d{3}\.exe$') {
+        throw 'The uninstall entry does not point to an Inno uninstaller in the installation folder.'
+    }
+    return $uninstaller
+}
+
+if ($Phase -eq 'Elevated') {
+    if ((Test-Path -LiteralPath $installDir) -or @(Get-UninstallEntries).Count -ne 0) {
+        throw 'Expected a clean runner administrator account.'
+    }
+    $buildRoot = Get-Content -LiteralPath (Join-Path $work 'candidate-build-root')
+    $build = Get-Content -LiteralPath (Join-Path $buildRoot 'build-manifest.json') -Raw | ConvertFrom-Json
+    Write-Output 'Silently installing the candidate per-user for the runner administrator.'
+    $exitCode = Invoke-SilentInstaller (Join-Path $buildRoot "installer/$($build.installer.name)") 'install-elevated.log'
+    if ($exitCode -ne 0) { throw "Elevated installation exited with code $exitCode." }
+    $entry = Assert-Installed $build.version
+    $uninstaller = Get-UninstallerPath $entry
+    $beforeUninstall = @(Get-ChildItem -LiteralPath $installDir -Recurse -Force | Sort-Object FullName | Select-Object -ExpandProperty FullName)
+
+    Assert-SnuBlocked
+    $logName = 'uninstall-elevated.log'
+    Write-Output 'Checking that elevated silent uninstall aborts when notification cleanup fails.'
+    $exitCode = Invoke-SilentInstaller $uninstaller $logName
+    if ($exitCode -eq 0) { throw 'Elevated uninstall reported success despite failed notification cleanup.' }
+    if (!(Select-String -LiteralPath (Join-Path $evidence $logName) -SimpleMatch 'SNU Watcher could not stop or remove its notification registration.')) {
+        throw 'Elevated uninstall did not log the cleanup failure.'
+    }
+    if ((Get-UninstallerPath (Assert-Installed $build.version)) -ne $uninstaller) {
+        throw 'Elevated uninstall changed the registered uninstaller.'
+    }
+    $afterUninstall = @(Get-ChildItem -LiteralPath $installDir -Recurse -Force | Sort-Object FullName | Select-Object -ExpandProperty FullName)
+    if (Compare-Object -ReferenceObject $beforeUninstall -DifferenceObject $afterUninstall -CaseSensitive) {
+        throw 'Elevated uninstall changed the installation folder contents.'
+    }
+    Assert-SnuBlocked
+    Write-Output "Elevated silent uninstall exited with code $exitCode before the two-minute deadline, logged the cleanup failure and kept the installation and uninstall entry."
+    return
 }
 
 function Save-ProfileHashes($name) {
@@ -414,12 +470,7 @@ dotnet (Join-Path $work 'read/Read.dll') $profileDir $manifest 2>&1 | Tee-Object
 
 Write-Output 'Silently uninstalling the candidate and checking that the profile survived.'
 $beforeUninstall = Save-ProfileHashes 'profile-before-uninstall'
-$uninstallCommand = $entry.GetValue('UninstallString')
-if ($uninstallCommand -notmatch '^"(?<exe>[^"\r\n]+)"$') { throw 'Unexpected uninstall command.' }
-$uninstaller = $Matches.exe
-if ((Split-Path -Parent $uninstaller) -ne $installDir -or (Split-Path -Leaf $uninstaller) -notmatch '^unins\d{3}\.exe$') {
-    throw 'The uninstall entry does not point to an Inno uninstaller in the installation folder.'
-}
+$uninstaller = Get-UninstallerPath $entry
 $diagnosticsName = 'native-diagnostics.json'
 try { Invoke-SilentSetup $uninstaller 'uninstall-candidate.log' -Uninstall }
 finally { $diagnosticsCopy = Copy-UninstallDiagnostics $diagnosticsName }
@@ -447,3 +498,4 @@ if ((Test-Path -LiteralPath $installDir) -and @(Get-ChildItem -LiteralPath $inst
     throw 'The installation folder is not empty after uninstall.'
 }
 Write-Output 'Silent upgrade, compatibility read and uninstall passed.'
+Set-Content -LiteralPath (Join-Path $work 'candidate-build-root') -Value $buildRoot
