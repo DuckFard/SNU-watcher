@@ -137,43 +137,45 @@ function Invoke-DumpCommand([string]$FilePath, [string]$Arguments, [string]$Work
         if ($command.ExitCode -ne 0) { throw "The diagnostic command exited with code $($command.ExitCode)." }
     } finally {
         $command.Dispose()
-        Get-Content -LiteralPath $stdout, $stderr
+        Get-Content -LiteralPath $stdout, $stderr | Write-Host
     }
 }
 
 function Save-DesktopTimeoutDump([string]$Exe, [int]$OwnedPid, [string]$Name, [string]$RunRoot, [hashtable]$Environment) {
-    $publishRoot = [IO.Path]::GetDirectoryName($Exe)
-    $toolRoot = Join-Path $RunRoot ($Name + '-dump-tool')
-    $dumpPath = Join-Path $RunRoot ($Name + '-timeout.dmp')
-    $stagingPath = Join-Path ([IO.Path]::GetTempPath()) ('SnuWatcher-runtime-dump-' + [Guid]::NewGuid().ToString('N') + '.dmp')
+    $stagingPath = $null
     $phase = 'locate published createdump'
     try {
+        $publishRoot = [IO.Path]::GetDirectoryName($Exe)
         if (!(Test-Path -LiteralPath (Join-Path $publishRoot 'createdump.exe') -PathType Leaf)) {
             throw 'createdump.exe is missing from the self-contained publish.'
         }
+        Write-Host ("Collecting timeout diagnostics for desktop PID {0}." -f $OwnedPid)
         $phase = 'install dotnet-dump'
+        $toolRoot = Join-Path $RunRoot ($Name + '-dump-tool')
         $installArgs = 'tool install dotnet-dump --version 10.0.750501 --tool-path "{0}" --source https://api.nuget.org/v3/index.json --allow-roll-forward' -f $toolRoot
         Invoke-DumpCommand $Dotnet $installArgs $publishRoot (Join-Path $RunRoot ($Name + '-dump-install')) $Environment 30
 
         # Windows createdump can only dump its parent. Request the published copy through the target CLR.
         $phase = 'collect heap dump'
         $tool = Join-Path $toolRoot 'dotnet-dump.exe'
+        $stagingPath = Join-Path ([IO.Path]::GetTempPath()) ('SnuWatcher-runtime-dump-' + [Guid]::NewGuid().ToString('N') + '.dmp')
         $collectArgs = 'collect --process-id {0} --type Heap --output "{1}"' -f $OwnedPid, $stagingPath
         Invoke-DumpCommand $tool $collectArgs $publishRoot (Join-Path $RunRoot ($Name + '-dump-collect')) $Environment 15
         $size = (Get-Item -LiteralPath $stagingPath).Length
         if ($size -eq 0) { throw 'The dump file is empty.' }
+        $dumpPath = Join-Path $RunRoot ($Name + '-timeout.dmp')
         Move-Item -LiteralPath $stagingPath -Destination $dumpPath
-        Write-Output ("Desktop timeout heap dump: {0} ({1} bytes)" -f $dumpPath, $size)
+        Write-Host ("Desktop timeout heap dump: {0} ({1} bytes)" -f $dumpPath, $size)
 
         $phase = 'print managed stacks'
         $analyzeArgs = 'analyze "{0}" -c "setsymbolserver -disable" -c "setclrpath ." -c "clrstack -all" -c "exit"' -f $dumpPath
         Invoke-DumpCommand $tool $analyzeArgs $publishRoot (Join-Path $RunRoot ($Name + '-dump-stacks')) $Environment 15
     } catch {
-        Write-Output ("Desktop timeout dump could not {0}: {1}" -f $phase, $_.Exception.Message)
+        Write-Host ("Desktop timeout dump could not {0}: {1}" -f $phase, $_.Exception.Message)
     } finally {
         try {
-            if (Test-Path -LiteralPath $stagingPath) { Remove-Item -LiteralPath $stagingPath -Force }
-        } catch { Write-Output ('Desktop timeout dump staging file could not be removed: ' + $_.Exception.Message) }
+            if ($stagingPath -and (Test-Path -LiteralPath $stagingPath)) { Remove-Item -LiteralPath $stagingPath -Force }
+        } catch { Write-Host ('Desktop timeout dump staging file could not be removed: ' + $_.Exception.Message) }
     }
 }
 
