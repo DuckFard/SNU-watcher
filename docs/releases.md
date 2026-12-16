@@ -1,6 +1,6 @@
 # Unsigned Windows releases
 
-The owner authorized **unsigned releases after all functional gates pass**. Four previews were published as prereleases: `0.1.0-preview.1` to `0.1.0-preview.4` (tags `v0.1.0-preview.1` to `v0.1.0-preview.4`, Windows numeric versions `0.1.0.0` to `0.1.0.3`). **1.0.0** (tag `v1.0.0`, numeric version `1.0.0.0`) is the first full release and is marked Latest. Later releases follow the same procedure with their own version in each asset name, tag and title. This document is a procedure, not evidence that a release has passed or been published. Read the current [progress](PROGRESS.md) and candidate-specific native acceptance before publishing.
+The owner authorized **unsigned releases after all functional gates pass**. Four previews were published as prereleases: `0.1.0-preview.1` to `0.1.0-preview.4` (tags `v0.1.0-preview.1` to `v0.1.0-preview.4`, Windows numeric versions `0.1.0.0` to `0.1.0.3`). **1.0.0** (tag `v1.0.0`, numeric version `1.0.0.0`) was the first full release. Later releases follow the same procedure with their own version in each asset name, tag and title. This document is a procedure, not evidence that a release has passed or been published. Read the current [progress](PROGRESS.md) and candidate-specific native acceptance before publishing.
 
 Original project code remains MIT licensed. Microsoft Windows App SDK, Windows SDK, WebView2, .NET, SQLite and other components retain their own applicable terms. The installer presents `DISTRIBUTION-LICENSES.txt`, containing the original project license and exact collected upstream terms/notices. Installed `licenses/` preserves the individual files. This collection is not a new project EULA and does not relabel third-party code as MIT.
 
@@ -44,7 +44,7 @@ Run from the repository in PowerShell 7. The commands below build files; they do
 
 The build prints `Build output root: <path>`. After committing the source changes, build again from the clean revision intended for release. Run the offline, live, native, upgrade, repair and uninstall checks in the VM against those exact release bytes. For the repair check, move one installed DLL out of the installation folder, run the same installer again, and verify that it restores the installed files and preserves user data. The VM checks include upgrading while 1.0.0 is open, real notifications, visual checks and the SmartScreen warning.
 
-Windows foundation CI builds its own installer and adds coverage alongside the required VM checks on the exact release bytes. It tests a silent installation over the published 1.0.0 build, reading the seeded data with the candidate store, and silent uninstall with the data retained. While `release.json` specifies 1.0.0, this is a same-version reinstall with a different build. Qualifying 1.1.0 requires a passing `upgrade-from-1-0-0` job on the commit that bumps `release.json` to 1.1.0.
+Windows foundation CI builds its own installer and adds coverage alongside the required VM checks on the exact release bytes. It tests a silent installation over the published 1.0.0 build, reading the seeded data with the candidate store, and silent uninstall with the data retained. A candidate with version 1.0.0 exercises a same-version reinstall with a different build. Qualifying a new release requires a passing `upgrade-from-1-0-0` job on the approved source commit with the new version in `release.json`.
 
 After qualification, stage that exact build with the following commands.
 
@@ -73,10 +73,12 @@ Only the owner-controlled release step follows after all gates pass. The GitHub 
 Tag the already accepted, pushed source revision; verify its remote tag resolves to that exact commit before creating a release. Do not move/reuse an existing release tag. The following draft commands are for the final authorized release operation, not routine CI:
 
 ```powershell
-$tag = 'v1.0.0'
+$version = '<approved-version>'
+$tag = "v$version"
+$title = "SNU Watcher $version"
 $repo = 'DuckFard/SNU-watcher'
 # $sourceRevision is the full approved commit, not an unreviewed current branch.
-git tag -a $tag $sourceRevision -m 'SNU Watcher 1.0.0 unsigned release'
+git tag -a $tag $sourceRevision -m "$title unsigned release"
 if ($LASTEXITCODE -ne 0) { throw 'Tag creation failed.' }
 git push origin $tag
 if ($LASTEXITCODE -ne 0) { throw 'Tag push failed.' }
@@ -85,7 +87,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Remote tag lookup failed.' }
 # For an annotated tag, inspect its returned tag object and confirm the peeled
 # commit is $sourceRevision before continuing.
 # A full release is marked Latest; a preview uses --prerelease --latest=false instead of --latest.
-gh release create $tag --repo $repo --verify-tag --draft --latest --title 'SNU Watcher 1.0.0' --notes-file 'C:\absolute\path\to\release-notes.md'
+gh release create $tag --repo $repo --verify-tag --draft --latest --title $title --notes-file 'C:\absolute\path\to\release-notes.md'
 if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed.' }
 $assets = @(Get-ChildItem -LiteralPath $assetPath -File | Sort-Object Name | Select-Object -ExpandProperty FullName)
 gh release upload $tag @assets --repo $repo
