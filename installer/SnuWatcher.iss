@@ -272,10 +272,13 @@ begin
   if Result then Result := RunInstalledAppCommand(InstalledAppPath, '--unregister-notifications');
 end;
 
-function UninstallRecoveryMessage: String;
+function UninstallRecoveryMessage(Elevated: Boolean): String;
 begin
-  Result := 'SNU Watcher could not stop or remove its notification registration. ' +
-    'Quit the app and retry. If it cannot start, repair SNU Watcher with the installer, then retry uninstall.';
+  Result := 'SNU Watcher could not stop or remove its notification registration. ';
+  if Elevated then
+    Result := Result + 'Run the uninstall again without administrator rights.'
+  else
+    Result := Result + 'Quit the app and retry. If it cannot start, repair SNU Watcher with the installer, then retry uninstall.';
 end;
 // END INSTALLER RECOVERY
 
@@ -290,5 +293,5 @@ begin
   // Cleanup must succeed before any files are deleted. If the user subsequently
   // cancels uninstall, the next normal app launch registers notifications again.
   Result := CanUninstallExistingApp;
-  if not Result then MsgBox(UninstallRecoveryMessage, mbError, MB_OK);
+  if not Result then SuppressibleMsgBox(UninstallRecoveryMessage(IsAdmin), mbError, MB_OK, IDOK);
 end;
