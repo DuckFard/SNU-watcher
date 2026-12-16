@@ -29,6 +29,7 @@ watcher.toml
 *.p12
 
 # Private documents and temporary/release output
+CLAUDE.md
 *.pdf
 work/
 tmp/
