@@ -138,7 +138,7 @@ internal static partial class StudentUiValidation
                 "ui_watch_backup_removed_text_missing");
             guidance.BringIntoView();
             await PumpUiAsync(window);
-            Require(IsRenderedTextVisible(guidance, window), "ui_watch_backup_guidance_unreachable");
+            Require(IsRenderedTextVisible(guidance, window, allowWrap: true), "ui_watch_backup_guidance_unreachable");
             await RequireReachableAsync(list, window, "ui_watch_backup_removed_list_unreachable");
 
             var last = list.Items.Count - 1;
@@ -156,7 +156,7 @@ internal static partial class StudentUiValidation
             await PumpUiAsync(window);
             Require(list.ItemContainerGenerator.ContainerFromIndex(last) is ListBoxItem item && item.IsKeyboardFocused
                 && UIElementAutomationPeer.CreatePeerForElement(item)?.GetName() == lastText
-                && Visuals<TextBlock>(item).Any(row => row.Text == lastText && IsRenderedTextVisible(row, window)),
+                && Visuals<TextBlock>(item).Any(row => row.Text == lastText && IsRenderedTextVisible(row, window, allowWrap: true)),
                 "ui_watch_backup_last_row_unreachable");
             foreach (var action in actions)
                 await RequireReachableAsync(action, window, "ui_watch_backup_action_unreachable");

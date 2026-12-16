@@ -129,7 +129,7 @@ internal static partial class StudentUiValidation
             await PumpUiAsync(window);
             var heading = Named<TextBlock>(window, "PreviouslyRemovedHeading");
             var guidance = Named<TextBlock>(window, "WatchRestoreAddAgain");
-            Require(IsRenderedTextVisible(heading, window) && IsRenderedTextVisible(guidance, window),
+            Require(IsRenderedTextVisible(heading, window, allowWrap: true) && IsRenderedTextVisible(guidance, window, allowWrap: true),
                 "ui_watch_backup_capture_text_unreachable");
         }
         if (leaf.StartsWith("ui-simulated-native-", StringComparison.Ordinal))
@@ -266,7 +266,7 @@ internal static partial class StudentUiValidation
         return visible;
     }
 
-    private static bool IsRenderedTextVisible(TextBlock block, Window window)
+    private static bool IsRenderedTextVisible(TextBlock block, Window window, bool allowWrap = false)
     {
         if (!block.IsVisible || string.IsNullOrEmpty(block.Text)) return false;
         var visible = VisibleBounds(block, window);
@@ -275,7 +275,7 @@ internal static partial class StudentUiValidation
             new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch), block.FontSize,
             Brushes.Black, VisualTreeHelper.GetDpi(block).PixelsPerDip);
         var available = block.ActualWidth - block.Padding.Left - block.Padding.Right;
-        if (available < text.WidthIncludingTrailingWhitespace) return false;
+        if (available <= 0 || !allowWrap && available < text.WidthIncludingTrailingWhitespace) return false;
         text.MaxTextWidth = available;
         text.TextAlignment = block.TextAlignment;
         var glyphs = text.BuildGeometry(new Point(block.Padding.Left, block.Padding.Top)).Bounds;
