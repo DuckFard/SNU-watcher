@@ -28,7 +28,7 @@ internal sealed class SdkNativeNotificationDriver(Func<bool> registered, Func<bo
     {
         public NativeShowResult Show()
         {
-            // Pinned SDK 2.6.4 Show returns void synchronously; it has no cancellation/abort API.
+            // AppNotificationManager.Show is synchronous, returns void, and has no cancellation or abort API.
             // Only a newly nonzero ID proves posting acceptance. Exceptions and zero remain unknown.
             AppNotificationManager.Default.Show(notification);
             return new NativeShowResult(notification.Id);

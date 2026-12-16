@@ -110,7 +110,7 @@ Build the self-contained folder and unsigned candidate installer:
 .\scripts\Build-Native.ps1 -DotNetPath dotnet -IsccPath 'C:\Path\To\ISCC.exe'
 ```
 
-No PowerShell AUMID, credential, arbitrary URI, or remote script is used by the app. Microsoft.WindowsAppSDK is now pinned to current stable 2.6.4; the earlier developer-PC evidence above was collected with 1.8.260921001. Independent 2.6.4 VM acceptance is recorded below. A custom untrusted URI is never accepted by the notification/pipe parser. Installer Quit is a distinct same-user local action which notification arguments cannot invoke. Unsupported elevation has a typed failure with fixed normal-launch guidance before native registration.
+No PowerShell AUMID, credential, arbitrary URI, or remote script is used by the app. Microsoft.WindowsAppSDK is pinned to 2.7.2. The earlier developer-PC evidence above was collected with 1.8.260921001, and the independent VM acceptance below applies to 2.6.4. Native behavior with 2.7.2 remains unverified until the 1.1.0 VM pass on the exact release installer. A custom untrusted URI is never accepted by the notification/pipe parser. Installer Quit is a distinct same-user local action which notification arguments cannot invoke. Unsupported elevation has a typed failure with fixed normal-launch guidance before native registration.
 
 Every build uses a fresh `artifacts/native/<GUID>/publish` and installer directory, printed by the build script. Inno requires explicit source/output defines supplied by that script. Do not reuse an older SDK publish folder or interpret its historical installer hash as evidence for a new binary.
 
