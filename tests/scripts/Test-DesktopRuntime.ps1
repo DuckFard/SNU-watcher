@@ -1,5 +1,6 @@
 # Publish the actual WPF executable and exercise only its private, offline runtime-validation entry.
 # Preserves the fresh publish, marked profile and process evidence. It never launches the default app.
+#Requires -Version 7.4
 [CmdletBinding()]
 param([string]$Dotnet = 'dotnet')
 $ErrorActionPreference = 'Stop'
@@ -120,14 +121,75 @@ function Save-PrivateResultEvidence([string]$ProfileRoot, [string]$Destination) 
     } catch { Write-Output ('Private results could not be collected: ' + $_.Exception.Message) }
 }
 
+function Invoke-DumpCommand([string]$FilePath, [string]$Arguments, [string]$WorkingDirectory, [string]$LogPath,
+    [hashtable]$Environment, [int]$Seconds) {
+    $stdout = $LogPath + '.stdout.txt'
+    $stderr = $LogPath + '.stderr.txt'
+    $command = Start-Process -FilePath $FilePath -ArgumentList $Arguments -WorkingDirectory $WorkingDirectory -WindowStyle Hidden `
+        -Environment $Environment -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+    try {
+        $null = $command.Handle
+        if (!$command.WaitForExit($Seconds * 1000)) {
+            $command.Refresh()
+            if (!$command.HasExited) { $command.Kill($true) }
+            throw "The diagnostic command exceeded $Seconds seconds."
+        }
+        if ($command.ExitCode -ne 0) { throw "The diagnostic command exited with code $($command.ExitCode)." }
+    } finally {
+        $command.Dispose()
+        Get-Content -LiteralPath $stdout, $stderr
+    }
+}
+
+function Save-DesktopTimeoutDump([string]$Exe, [int]$OwnedPid, [string]$Name, [string]$RunRoot, [hashtable]$Environment) {
+    $publishRoot = [IO.Path]::GetDirectoryName($Exe)
+    $toolRoot = Join-Path $RunRoot ($Name + '-dump-tool')
+    $dumpPath = Join-Path $RunRoot ($Name + '-timeout.dmp')
+    $stagingPath = Join-Path ([IO.Path]::GetTempPath()) ('SnuWatcher-runtime-dump-' + [Guid]::NewGuid().ToString('N') + '.dmp')
+    $phase = 'locate published createdump'
+    try {
+        if (!(Test-Path -LiteralPath (Join-Path $publishRoot 'createdump.exe') -PathType Leaf)) {
+            throw 'createdump.exe is missing from the self-contained publish.'
+        }
+        $phase = 'install dotnet-dump'
+        $installArgs = 'tool install dotnet-dump --version 10.0.750501 --tool-path "{0}" --source https://api.nuget.org/v3/index.json --allow-roll-forward' -f $toolRoot
+        Invoke-DumpCommand $Dotnet $installArgs $publishRoot (Join-Path $RunRoot ($Name + '-dump-install')) $Environment 30
+
+        # Windows createdump can only dump its parent. Request the published copy through the target CLR.
+        $phase = 'collect heap dump'
+        $tool = Join-Path $toolRoot 'dotnet-dump.exe'
+        $collectArgs = 'collect --process-id {0} --type Heap --output "{1}"' -f $OwnedPid, $stagingPath
+        Invoke-DumpCommand $tool $collectArgs $publishRoot (Join-Path $RunRoot ($Name + '-dump-collect')) $Environment 15
+        $size = (Get-Item -LiteralPath $stagingPath).Length
+        if ($size -eq 0) { throw 'The dump file is empty.' }
+        Move-Item -LiteralPath $stagingPath -Destination $dumpPath
+        Write-Output ("Desktop timeout heap dump: {0} ({1} bytes)" -f $dumpPath, $size)
+
+        $phase = 'print managed stacks'
+        $analyzeArgs = 'analyze "{0}" -c "setsymbolserver -disable" -c "setclrpath ." -c "clrstack -all" -c "exit"' -f $dumpPath
+        Invoke-DumpCommand $tool $analyzeArgs $publishRoot (Join-Path $RunRoot ($Name + '-dump-stacks')) $Environment 15
+    } catch {
+        Write-Output ("Desktop timeout dump could not {0}: {1}" -f $phase, $_.Exception.Message)
+    } finally {
+        try {
+            if (Test-Path -LiteralPath $stagingPath) { Remove-Item -LiteralPath $stagingPath -Force }
+        } catch { Write-Output ('Desktop timeout dump staging file could not be removed: ' + $_.Exception.Message) }
+    }
+}
+
 function Invoke-OwnedDesktop([string]$Exe, [string]$Argument, [string]$Name, [string]$RunRoot) {
     $stdout = Join-Path $RunRoot ($Name + '.stdout.txt')
     $stderr = Join-Path $RunRoot ($Name + '.stderr.json')
+    $environment = @{}
+    foreach ($nameToRemove in (Get-ChildItem Env: | Where-Object Name -Match 'TOKEN|SECRET|PASSWORD|CREDENTIAL|^ACTIONS_' | Sort-Object Name)) {
+        $environment[$nameToRemove.Name] = $null
+    }
+    if ($environment.Count) { Write-Host ('Desktop environment variables removed: ' + (($environment.Keys | Sort-Object) -join ', ')) }
     $started = [DateTimeOffset]::UtcNow
     $process = Start-Process -FilePath $Exe -ArgumentList $Argument -WorkingDirectory ([IO.Path]::GetDirectoryName($Exe)) -WindowStyle Hidden `
-        -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+        -Environment $environment -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
     try {
-        # Keep the actual handle alive: Windows PowerShell 5.1 can otherwise lose redirected ExitCode.
+        # Keep the original process handle alive for process identity and redirected exit-code evidence.
         $ownedHandle = $process.Handle
         if ($null -eq $ownedHandle -or $ownedHandle -eq [IntPtr]::Zero) { throw 'The owned desktop process handle is unavailable.' }
         $ownedPid = $process.Id
@@ -137,7 +199,9 @@ function Invoke-OwnedDesktop([string]$Exe, [string]$Argument, [string]$Name, [st
             if (!$process.HasExited) {
                 $actualExe = [IO.Path]::GetFullPath($process.MainModule.FileName)
                 if (![string]::Equals($actualExe, $Exe, [StringComparison]::OrdinalIgnoreCase)) { throw 'Refusing to terminate an unverified desktop process.' }
-                $process.Kill()
+                Save-DesktopTimeoutDump $Exe $ownedPid $Name $RunRoot $environment
+                $process.Refresh()
+                if (!$process.HasExited) { $process.Kill() }
                 if (!$process.WaitForExit(5000)) { throw 'The owned desktop process did not stop after its deadline.' }
             }
         }
@@ -152,7 +216,7 @@ function Invoke-OwnedDesktop([string]$Exe, [string]$Argument, [string]$Name, [st
     } finally { $process.Dispose() }
 }
 
-if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -or [IntPtr]::Size -ne 8) { throw 'Run this smoke test from 64-bit Windows PowerShell.' }
+if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -or [IntPtr]::Size -ne 8) { throw 'Run this smoke test from 64-bit PowerShell on Windows.' }
 $repoRoot = [IO.Path]::GetFullPath((Split-Path (Split-Path $PSScriptRoot -Parent) -Parent))
 $runId = [Guid]::NewGuid().ToString('N')
 $artifactParent = [IO.Path]::GetFullPath((Join-Path $repoRoot 'artifacts/DesktopRuntime'))
