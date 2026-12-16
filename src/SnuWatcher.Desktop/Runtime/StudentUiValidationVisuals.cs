@@ -117,11 +117,21 @@ internal static partial class StudentUiValidation
             or "ui-search-ko-narrow.png" or "ui-watches-en-normal.png" or "ui-watches-ko-narrow.png"
             or "ui-settings-en-normal.png" or "ui-expired-ko.png" or "ui-simulated-native-en.png"
             or "ui-simulated-native-ko-narrow.png" or "ui-alerts-en-normal.png" or "ui-alerts-ko-narrow.png"
-            or "ui-alerts-ko-details-narrow.png", "ui_capture_name_invalid");
+            or "ui-alerts-ko-details-narrow.png" or "ui-restore-preview-en.png" or "ui-restore-preview-ko.png"
+            or "ui-restore-result-en.png" or "ui-restore-result-ko.png", "ui_capture_name_invalid");
         window.Width = narrow ? Math.Max(window.MinWidth, 700) : 1180;
         window.Height = narrow ? Math.Max(window.MinHeight, 620) : 820;
         foreach (var scroll in Visuals<ScrollViewer>(window)) scroll.ScrollToTop();
         await PumpUiAsync(window);
+        if (leaf.StartsWith("ui-restore-", StringComparison.Ordinal))
+        {
+            Named<Border>(window, "WatchBackupCard").BringIntoView();
+            await PumpUiAsync(window);
+            var heading = Named<TextBlock>(window, "PreviouslyRemovedHeading");
+            var guidance = Named<TextBlock>(window, "WatchRestoreAddAgain");
+            Require(IsRenderedTextVisible(heading, window, allowWrap: true) && IsRenderedTextVisible(guidance, window, allowWrap: true),
+                "ui_watch_backup_capture_text_unreachable");
+        }
         if (leaf.StartsWith("ui-simulated-native-", StringComparison.Ordinal))
         {
             var confirmation = Visuals<Button>(window).First(button => button.IsVisible
@@ -256,7 +266,7 @@ internal static partial class StudentUiValidation
         return visible;
     }
 
-    private static bool IsRenderedTextVisible(TextBlock block, Window window)
+    private static bool IsRenderedTextVisible(TextBlock block, Window window, bool allowWrap = false)
     {
         if (!block.IsVisible || string.IsNullOrEmpty(block.Text)) return false;
         var visible = VisibleBounds(block, window);
@@ -265,7 +275,7 @@ internal static partial class StudentUiValidation
             new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch), block.FontSize,
             Brushes.Black, VisualTreeHelper.GetDpi(block).PixelsPerDip);
         var available = block.ActualWidth - block.Padding.Left - block.Padding.Right;
-        if (available < text.WidthIncludingTrailingWhitespace) return false;
+        if (available <= 0 || !allowWrap && available < text.WidthIncludingTrailingWhitespace) return false;
         text.MaxTextWidth = available;
         text.TextAlignment = block.TextAlignment;
         var glyphs = text.BuildGeometry(new Point(block.Padding.Left, block.Padding.Top)).Bounds;

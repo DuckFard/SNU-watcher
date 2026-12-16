@@ -12,7 +12,7 @@ public sealed partial class MonitoringRuntimeSession : IRuntimeWatchBackup
     Task<ImmutableArray<SubscriptionSnapshot>> IRuntimeWatchBackup.ListSubscriptionsAsync(CancellationToken cancellationToken) =>
         AdmitUiOperation(token => RunPresentationAsync(() => _store.ListSubscriptionsAsync(token), token), cancellationToken);
 
-    Task<ImmutableHashSet<Guid>> IRuntimeWatchBackup.FindSavedAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    Task<ImmutableDictionary<Guid, WatchStatus>> IRuntimeWatchBackup.FindSavedAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ids);
         if (ids.Count > WatchBackupLimits.MaximumWatches) throw new ArgumentOutOfRangeException(nameof(ids));
@@ -20,9 +20,9 @@ public sealed partial class MonitoringRuntimeSession : IRuntimeWatchBackup
         // The store's list hides removed watches; a single lookup finds a watch in any state.
         return AdmitUiOperation(token => RunPresentationAsync(async () =>
         {
-            var saved = ImmutableHashSet.CreateBuilder<Guid>();
+            var saved = ImmutableDictionary.CreateBuilder<Guid, WatchStatus>();
             foreach (var id in requested)
-                if (await _store.FindSubscriptionAsync(id, token).ConfigureAwait(false) is not null) saved.Add(id);
+                if (await _store.FindSubscriptionAsync(id, token).ConfigureAwait(false) is { } watch) saved[id] = watch.Status;
             return saved.ToImmutable();
         }, token), cancellationToken);
     }

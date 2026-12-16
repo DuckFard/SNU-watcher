@@ -53,7 +53,7 @@ Receive a Windows popup identifying the course and section, with a shortcut to o
 <td valign="top">
 <img src="docs/assets/readme/icon-manage.svg" width="40" height="40" alt=""><br>
 <b>Manage your watches</b><br>
-Add, pause, resume, or remove watches, choose when they expire, and let SNU Watcher start in the tray when you sign in to Windows. You can watch up to 2,000 distinct sections at once. Mark several watches on the current page to pause, resume, or remove them together. A section shared by several active watches counts once. Use **Settings > Back up watches** to save them to a private file and restore them on another PC.
+Add, pause, resume, or remove watches, choose when they expire, and let SNU Watcher start in the tray when you sign in to Windows. You can watch up to 2,000 distinct sections at once. Mark several watches on the current page to pause, resume, or remove them together. A section shared by several active watches counts once. Use **Settings > Back up watches** to save them to a private file and restore them on another PC. The restore preview and result list the names and sections of watches skipped because they were removed in this app. To watch those sections again, find them in **Find courses** and add them as a new watch.
 </td>
 <td valign="top">
 <img src="docs/assets/readme/icon-freshness.svg" width="40" height="40" alt=""><br>

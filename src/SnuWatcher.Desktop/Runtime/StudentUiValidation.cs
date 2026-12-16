@@ -108,7 +108,7 @@ internal static partial class StudentUiValidation
             await VerifyUpdateNoticeUiAsync(window, graph, updates, source, deadline.Token);
             workArea = await VerifyActualWorkAreaAsync(profile, captures, window, graph, source, journey, workArea,
                 progress => workArea = progress, deadline.Token);
-            await VerifyWatchBackupUiAsync(window, graph, host, source, backupFiles, journey.WatchId, deadline.Token);
+            await VerifyWatchBackupUiAsync(profile, window, graph, host, source, backupFiles, journey.WatchId, captures, deadline.Token);
             journey = journey with { WatchBackup = true, PreferencesRevision = graph.Settings.Model.State.Stored!.Revision };
             Require(bindings.ErrorCount == 0, "ui_binding_errors_detected");
             _stage = "quit_drain";
