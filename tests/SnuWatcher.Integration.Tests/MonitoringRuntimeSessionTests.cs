@@ -380,15 +380,20 @@ public sealed class MonitoringRuntimeSessionTests
             WatchBackupDocument.FromSubscriptions(await original.Store.ListSubscriptionsAsync(default), new Version(1, 0), now)));
         await original.Store.ChangeSubscriptionAsync(new RemoveSubscription(later.Id, later.DefinitionRevision, now), default);
 
-        // The same PC: everything is already here and the removed watch stays removed.
+        // The same profile names the removed watch from the exported file.
         var again = await RestoreAsync(original, file);
-        Assert.Equal((3, 0, 0), (again.Plan.Total, again.Plan.ToAdd.Length, again.Result.Added));
+        Assert.Equal((3, 0, 2, 0), (again.Plan.Total, again.Plan.ToAdd.Length, again.Plan.AlreadyPresent, again.Result.Added));
+        var removedEntry = Assert.Single(again.Result.PreviouslyRemoved);
+        Assert.Same(Assert.Single(again.Plan.PreviouslyRemoved), removedEntry);
+        Assert.Equal((later.Id, "Removed later", StoreFixture.Key("002")),
+            (removedEntry.Id, removedEntry.Label, Assert.Single(removedEntry.Sections)));
         Assert.Equal(WatchStatus.Removed, (await original.Store.FindSubscriptionAsync(later.Id, default))!.Status);
 
         // A new PC: every saved watch is created with its identity and settings; the paused one ends paused.
         await using var fresh = await StoreFixture.CreateAsync();
         var restored = await RestoreAsync(fresh, file);
         Assert.Equal((3, WatchRestoreStop.Completed), (restored.Result.Added, restored.Result.Stop));
+        Assert.Empty(restored.Result.PreviouslyRemoved);
         var watches = (await fresh.Store.ListSubscriptionsAsync(default)).ToDictionary(watch => watch.Id);
         var copy = watches[group.Id];
         Assert.Equal((group.Label, group.Kind, false, group.Expiry!.LocalDate, WatchStatus.Active),

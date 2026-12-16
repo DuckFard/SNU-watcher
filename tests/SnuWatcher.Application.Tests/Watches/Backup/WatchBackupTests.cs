@@ -188,28 +188,36 @@ public sealed class WatchBackupTests
     }
 
     [Fact]
-    public void RestorePlanAddsOnlyNewUnendedWatches()
+    public void RestorePlanSeparatesRemovedMatchesAndAddsOnlyNewUnendedWatches()
     {
         var file = WatchBackupDocument.FromSubscriptions(Saved(), new Version(1, 0), Now.AddDays(-30)); // Ended was not yet over then.
         Assert.Equal(WatchBackupStatus.Active, file.Watches[2].Status);
         var fresh = new WatchBackupEntry(Guid.NewGuid(), "New", SubscriptionKind.Section, [Key012], false, null, WatchBackupStatus.Expired);
-        var removed = new WatchBackupEntry(Removed, "Removed", SubscriptionKind.Section, [Key012], false, null, WatchBackupStatus.Active);
-        file = new(file.ApplicationVersion, file.ExportedAtUtc, [.. file.Watches, fresh, removed]);
-        Guid[] existing = [Active, Removed];
+        var removed = new WatchBackupEntry(Removed, "Removed", SubscriptionKind.Group, [Key012, Key013], false, null, WatchBackupStatus.Active);
+        var removedAndExpired = new WatchBackupEntry(Guid.NewGuid(), "Removed and expired", SubscriptionKind.Section,
+            [Key013], false, null, WatchBackupStatus.Expired);
+        file = new(file.ApplicationVersion, file.ExportedAtUtc, [.. file.Watches, fresh, removed, removedAndExpired]);
+        var existing = new Dictionary<Guid, WatchStatus>
+        {
+            [Active] = WatchStatus.Active, [Removed] = WatchStatus.Removed, [removedAndExpired.Id] = WatchStatus.Removed,
+        };
 
         var plan = WatchRestorePlan.Create(file, existing, Now);
 
-        Assert.Equal((5, 2, 2), (plan.Total, plan.AlreadyPresent, plan.Skipped)); // Ended date passed; fresh saved as expired.
+        Assert.Equal((6, 1, 2), (plan.Total, plan.AlreadyPresent, plan.Skipped));
+        Assert.Equal([removed, removedAndExpired], plan.PreviouslyRemoved.ToArray());
         Assert.Equal([Paused], plan.ToAdd.Select(entry => entry.Id));
-        var earlier = WatchRestorePlan.Create(file, [], Now.AddDays(-30));
-        Assert.Equal((4, 0, 1), (earlier.ToAdd.Length, earlier.AlreadyPresent, earlier.Skipped));
+        var earlier = WatchRestorePlan.Create(file, ImmutableDictionary<Guid, WatchStatus>.Empty, Now.AddDays(-30));
+        Assert.Equal((4, 0, 2), (earlier.ToAdd.Length, earlier.AlreadyPresent, earlier.Skipped));
+        Assert.Empty(earlier.PreviouslyRemoved);
     }
 
     [Fact]
     public async Task RunnerCreatesActiveAndPausedWatchesThroughTheirCommands()
     {
         var runtime = new Runtime();
-        var plan = WatchRestorePlan.Create(WatchBackupDocument.FromSubscriptions(Saved(), new Version(1, 0), Now), [], Now);
+        var plan = WatchRestorePlan.Create(WatchBackupDocument.FromSubscriptions(Saved(), new Version(1, 0), Now),
+            ImmutableDictionary<Guid, WatchStatus>.Empty, Now);
 
         var result = await WatchRestoreRunner.RestoreAsync(plan, runtime, TimeProvider.System);
 
@@ -223,7 +231,8 @@ public sealed class WatchBackupTests
     [Fact]
     public async Task RunnerReportsRefusalsAndCancellation()
     {
-        var plan = WatchRestorePlan.Create(WatchBackupDocument.FromSubscriptions(Saved(), new Version(1, 0), Now), [], Now);
+        var plan = WatchRestorePlan.Create(WatchBackupDocument.FromSubscriptions(Saved(), new Version(1, 0), Now),
+            ImmutableDictionary<Guid, WatchStatus>.Empty, Now);
 
         var refused = new Runtime { FailAt = 2 };
         var result = await WatchRestoreRunner.RestoreAsync(plan, refused, TimeProvider.System);
@@ -245,7 +254,8 @@ public sealed class WatchBackupTests
     [InlineData(true)]
     public async Task RunnerKeepsConfirmedAdditionsWhenTheNextCreateFailsOrReturnsAnotherWatch(bool mismatchedId)
     {
-        var plan = WatchRestorePlan.Create(WatchBackupDocument.FromSubscriptions(Saved(), new Version(1, 0), Now), [], Now);
+        var plan = WatchRestorePlan.Create(WatchBackupDocument.FromSubscriptions(Saved(), new Version(1, 0), Now),
+            ImmutableDictionary<Guid, WatchStatus>.Empty, Now);
         var runtime = new Runtime
         {
             FailAt = mismatchedId ? 0 : 2,
@@ -312,6 +322,7 @@ public sealed class WatchBackupTests
         public Task<SubscriptionSnapshot> ChangeAsync(SubscriptionChange command, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<OwnedRefreshResult> RefreshAsync(SectionKey key, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<ImmutableArray<SubscriptionSnapshot>> ListSubscriptionsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<ImmutableHashSet<Guid>> FindSavedAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<ImmutableDictionary<Guid, WatchStatus>> FindSavedAsync(IReadOnlyCollection<Guid> ids,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 }

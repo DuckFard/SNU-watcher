@@ -8,6 +8,6 @@ public interface IRuntimeWatchBackup
 {
     /// <summary>Every saved watch that is not removed, read on the store's background lane.</summary>
     Task<ImmutableArray<SubscriptionSnapshot>> ListSubscriptionsAsync(CancellationToken cancellationToken = default);
-    /// <summary>Which of these identities are saved here in any state, including removed, read on the store's background lane.</summary>
-    Task<ImmutableHashSet<Guid>> FindSavedAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+    /// <summary>The current status for each matching watch, read on the store's background lane.</summary>
+    Task<ImmutableDictionary<Guid, WatchStatus>> FindSavedAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
 }

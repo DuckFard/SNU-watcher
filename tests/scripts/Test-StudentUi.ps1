@@ -246,12 +246,13 @@ function Assert-UiResult($Result, [string]$RunId, [int]$OwnedProcessId) {
 
 function Copy-UiCaptures($Result, [string]$ProfileRoot, [string]$RunRoot) {
     $captures = @(Get-UiField $Result 'captures')
-    if ($captures.Count -ne 17) { throw 'Unexpected number of private UI captures.' }
+    if ($captures.Count -ne 21) { throw 'Unexpected number of private UI captures.' }
     $allowed = @('ui-start-en.png','ui-search-en-normal.png','ui-search-ko-normal.png','ui-search-ko-narrow.png',
         'ui-watches-en-normal.png','ui-watches-ko-narrow.png','ui-settings-en-normal.png','ui-expired-ko.png',
         'ui-actual-search.png','ui-actual-watches-list.png','ui-actual-watches-details.png','ui-actual-settings.png',
         'ui-simulated-native-en.png','ui-simulated-native-ko-narrow.png','ui-alerts-en-normal.png',
-        'ui-alerts-ko-narrow.png','ui-alerts-ko-details-narrow.png')
+        'ui-alerts-ko-narrow.png','ui-alerts-ko-details-narrow.png',
+        'ui-restore-preview-en.png','ui-restore-preview-ko.png','ui-restore-result-en.png','ui-restore-result-ko.png')
     $seen = @{}
     $destination = Join-Path $RunRoot 'captures'
     $null = [IO.Directory]::CreateDirectory($destination)

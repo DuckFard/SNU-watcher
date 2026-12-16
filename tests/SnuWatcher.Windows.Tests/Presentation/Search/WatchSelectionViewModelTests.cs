@@ -1,6 +1,9 @@
+using System.Collections.Immutable;
 using SnuWatcher.Application.Persistence;
 using SnuWatcher.Core;
+using SnuWatcher.Windows.Hosting;
 using SnuWatcher.Windows.Presentation.Search;
+using SnuWatcher.Windows.Tests.Hosting;
 using SnuWatcher.Windows.Tests.Presentation.Common;
 using Xunit;
 
@@ -146,4 +149,32 @@ public sealed class WatchSelectionViewModelTests
     }
 
     private static SectionKey Key(string course = "F32.102", string section = "012") => new(2026, "U000200002", "U000300002", course, section, "0");
+
+    [Fact]
+    public async Task AddingTheSameSearchSectionsAfterRemovalCreatesANewWatch()
+    {
+        using var fixture = new RuntimeProfileFixture();
+        var opened = await WindowsMonitoringHost.OpenValidationAsync(fixture.Profile, () => new HostTestSource(), new HostTestChannel());
+        await using var host = opened.Host!;
+        await host.Session.SetOnlineAsync(false);
+        await using var dispatcher = new DedicatedUiDispatcher();
+        var clock = new SearchClock();
+        await using var view = new WatchSelectionViewModel(host.WatchCommands, dispatcher, clock);
+        var rows = ImmutableArray.Create(SearchQueries.Row(Key()), SearchQueries.Row(Key(section: "013")));
+
+        await dispatcher.InvokeAsync(() => view.ReplaceSelection(rows));
+        await view.SaveCommand.ExecuteAsync();
+        var original = Assert.IsType<SubscriptionSnapshot>(view.Model.State.Created);
+        var removed = await host.WatchCommands.ChangeAsync(new RemoveSubscription(
+            original.Id, original.DefinitionRevision, clock.GetUtcNow()));
+        Assert.Equal(WatchStatus.Removed, removed.Status);
+
+        await dispatcher.InvokeAsync(() => view.ReplaceSelection(rows));
+        await view.SaveCommand.ExecuteAsync();
+
+        var replacement = Assert.Single(await host.WatchBackup.ListSubscriptionsAsync());
+        Assert.NotEqual(original.Id, replacement.Id);
+        Assert.Equal(original.Members.Select(member => member.Key), replacement.Members.Select(member => member.Key));
+        Assert.Equal(replacement.Id, view.Model.State.Created?.Id);
+    }
 }

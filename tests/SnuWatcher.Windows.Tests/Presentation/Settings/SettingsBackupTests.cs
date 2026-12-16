@@ -48,10 +48,17 @@ public sealed class SettingsBackupTests
     {
         await using var dispatcher = new DedicatedUiDispatcher();
         var existing = Entry();
-        var ports = new BackupPorts { Known = [existing.Id], Content = File(existing, Entry(), Entry(expired: true)) };
+        var removed = Entry(label: "Old course");
+        var ports = new BackupPorts
+        {
+            Known = ImmutableDictionary<Guid, WatchStatus>.Empty.Add(existing.Id, WatchStatus.Active).Add(removed.Id, WatchStatus.Removed),
+            Content = File(existing, Entry(), Entry(expired: true), removed),
+        };
         await using var model = CreateModel(dispatcher, ports);
         await model.OpenWatchBackupCommand.ExecuteAsync();
-        Assert.Equal(new WatchRestorePreview(3, 1, 1, 1), model.BackupModel.State.Preview);
+        var preview = Assert.IsType<WatchRestorePreview>(model.BackupModel.State.Preview);
+        Assert.Equal((4, 1, 1, 1), (preview.Total, preview.ToAdd, preview.AlreadyPresent, preview.Skipped));
+        AssertRemovedEntry(removed, Assert.Single(preview.PreviouslyRemoved));
         Assert.Empty(ports.Created);
         Assert.False(model.SaveWatchBackupCommand.CanExecute(null));
         await model.CancelRestoreCommand.ExecuteAsync();
@@ -76,21 +83,33 @@ public sealed class SettingsBackupTests
     }
 
     [Fact]
-    public async Task ConfirmRechecksKnownIdsAndReportsPartialWrites()
+    public async Task ConfirmNamesWatchesRemovedSinceThePreview()
     {
         await using var dispatcher = new DedicatedUiDispatcher();
-        var nowPresent = Entry();
+        var nowRemoved = Entry(label: "Just removed");
+        var alreadyRemoved = Entry(label: "Removed before preview");
         var added = Entry();
-        var refused = Entry();
-        var ports = new BackupPorts { Content = File(nowPresent, added, refused), Refused = refused.Id };
+        var ports = new BackupPorts
+        {
+            Content = File(nowRemoved, alreadyRemoved, added),
+            Known = ImmutableDictionary<Guid, WatchStatus>.Empty
+                .Add(nowRemoved.Id, WatchStatus.Active).Add(alreadyRemoved.Id, WatchStatus.Removed),
+        };
         await using var model = CreateModel(dispatcher, ports);
         await model.OpenWatchBackupCommand.ExecuteAsync();
-        Assert.Equal(new WatchRestorePreview(3, 3, 0, 0), model.BackupModel.State.Preview);
-        ports.Known = [nowPresent.Id];
+        var preview = Assert.IsType<WatchRestorePreview>(model.BackupModel.State.Preview);
+        Assert.Equal(1, preview.AlreadyPresent);
+        AssertRemovedEntry(alreadyRemoved, Assert.Single(preview.PreviouslyRemoved));
+
+        ports.Known = ports.Known.SetItem(nowRemoved.Id, WatchStatus.Removed);
         await model.ConfirmRestoreCommand.ExecuteAsync();
+
         Assert.Equal(added.Id, Assert.Single(ports.Created).Id);
-        Assert.Equal(new WatchRestoreResult(2, 1, 0, WatchRestoreStop.Failed), model.BackupModel.State.Result);
-        Assert.Equal("Ui.WatchRestorePartial", model.BackupModel.State.IssueKey);
+        var result = Assert.IsType<WatchRestoreResult>(model.BackupModel.State.Result);
+        Assert.Equal((1, 1, WatchRestoreStop.Completed), (result.Planned, result.Added, result.Stop));
+        Assert.Collection(result.PreviouslyRemoved, entry => AssertRemovedEntry(nowRemoved, entry),
+            entry => AssertRemovedEntry(alreadyRemoved, entry));
+        Assert.Equal("Ui.WatchRestoreDone", model.BackupModel.State.IssueKey);
         Assert.Null(model.BackupModel.State.Preview);
     }
 
@@ -157,9 +176,15 @@ public sealed class SettingsBackupTests
         new(new SettingsStore(), new SettingsProfile(), dispatcher, new SettingsClock(),
             watchBackup: ports, watchCommands: ports, backupFiles: ports, applicationVersion: new Version(1, 2));
 
-    private static WatchBackupEntry Entry(bool expired = false) =>
-        new(Guid.NewGuid(), "Fixture", SubscriptionKind.Section, [new SectionKey(2026, "W", "01", "722.451", "012", "00")],
+    private static WatchBackupEntry Entry(bool expired = false, string label = "Fixture") =>
+        new(Guid.NewGuid(), label, SubscriptionKind.Section, [new SectionKey(2026, "W", "01", "722.451", "012", "00")],
             true, expired ? new DateOnly(2026, 10, 31) : null, WatchBackupStatus.Active);
+
+    private static void AssertRemovedEntry(WatchBackupEntry expected, WatchBackupEntry actual)
+    {
+        Assert.Equal((expected.Id, expected.Label), (actual.Id, actual.Label));
+        Assert.Equal(expected.Sections.ToArray(), actual.Sections.ToArray());
+    }
 
     private static ReadOnlyMemory<byte> File(params WatchBackupEntry[] entries) =>
         WatchBackupJson.Serialize(new(new Version(1, 2), SettingsClock.Now, entries));
@@ -167,10 +192,9 @@ public sealed class SettingsBackupTests
     private sealed class BackupPorts : IWatchBackupFileAction, IRuntimeWatchBackup, IRuntimeWatchCommands
     {
         public ReadOnlyMemory<byte>? Content { get; init; }
-        public Guid? Refused { get; init; }
         public Guid? Failed { get; init; }
         public Guid? AtSectionLimit { get; init; }
-        public ImmutableHashSet<Guid> Known { get; set; } = [];
+        public ImmutableDictionary<Guid, WatchStatus> Known { get; set; } = ImmutableDictionary<Guid, WatchStatus>.Empty;
         public ImmutableArray<NewSubscription> Created { get; private set; } = [];
         public Func<ReadOnlyMemory<byte>, CancellationToken, Task<WatchBackupSaveOutcome>>? Save { get; init; }
         public Task<WatchBackupSaveOutcome> SaveAsync(ReadOnlyMemory<byte> content, CancellationToken cancellationToken = default) =>
@@ -178,12 +202,12 @@ public sealed class SettingsBackupTests
         public Task<ReadOnlyMemory<byte>?> OpenAsync(CancellationToken cancellationToken = default) => Task.FromResult(Content);
         public Task<ImmutableArray<SubscriptionSnapshot>> ListSubscriptionsAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(ImmutableArray<SubscriptionSnapshot>.Empty);
-        public Task<ImmutableHashSet<Guid>> FindSavedAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Known.Intersect(ids));
+        public Task<ImmutableDictionary<Guid, WatchStatus>> FindSavedAsync(IReadOnlyCollection<Guid> ids,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(ids.Where(Known.ContainsKey).ToImmutableDictionary(id => id, id => Known[id]));
         public Task<SubscriptionSnapshot> CreateAsync(NewSubscription command, CancellationToken cancellationToken = default)
         {
             if (command.Id == AtSectionLimit) throw new ActiveSectionLimitException();
-            if (command.Id == Refused) throw new InvalidOperationException("private store detail");
             if (command.Id == Failed) throw new IOException("storage failure");
             Created = Created.Add(command);
             return Task.FromResult(new SubscriptionSnapshot(command.Id, 1, 1, command.Kind, command.Label, WatchStatus.Active,

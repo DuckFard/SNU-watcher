@@ -11,33 +11,40 @@ namespace SnuWatcher.Application.Watches.Backup;
 /// </summary>
 public sealed record WatchRestorePlan
 {
-    private WatchRestorePlan(int total, ImmutableArray<WatchBackupEntry> toAdd, int alreadyPresent, int skipped)
-    { Total = total; ToAdd = toAdd; AlreadyPresent = alreadyPresent; Skipped = skipped; }
+    private WatchRestorePlan(int total, ImmutableArray<WatchBackupEntry> toAdd, int alreadyPresent, int skipped,
+        ImmutableArray<WatchBackupEntry> previouslyRemoved)
+    { Total = total; ToAdd = toAdd; AlreadyPresent = alreadyPresent; Skipped = skipped; PreviouslyRemoved = previouslyRemoved; }
 
     /// <summary>Watches in the file.</summary>
     public int Total { get; }
     /// <summary>Entries that will be created, in file order.</summary>
     public ImmutableArray<WatchBackupEntry> ToAdd { get; }
-    /// <summary>Entries whose identity is already saved here, in any state.</summary>
+    /// <summary>Entries whose identity is saved here as an active, paused or expired watch.</summary>
     public int AlreadyPresent { get; }
     /// <summary>Entries not restored because their end date has passed.</summary>
     public int Skipped { get; }
+    /// <summary>Entries matching removed watches, in file order.</summary>
+    public ImmutableArray<WatchBackupEntry> PreviouslyRemoved { get; }
 
     /// <summary>Plans against the identities saved here in any state, including removed.</summary>
-    public static WatchRestorePlan Create(WatchBackupDocument document, IEnumerable<Guid> saved, DateTimeOffset nowUtc)
+    public static WatchRestorePlan Create(WatchBackupDocument document, IReadOnlyDictionary<Guid, WatchStatus> saved, DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(saved);
-        var known = saved.ToHashSet();
         var add = ImmutableArray.CreateBuilder<WatchBackupEntry>();
+        var removed = ImmutableArray.CreateBuilder<WatchBackupEntry>();
         int present = 0, skipped = 0;
         foreach (var entry in document.Watches)
         {
-            if (known.Contains(entry.Id)) present++;
+            if (saved.TryGetValue(entry.Id, out var status))
+            {
+                if (status == WatchStatus.Removed) removed.Add(entry);
+                else present++;
+            }
             else if (entry.IsExpiredAt(nowUtc)) skipped++;
             else add.Add(entry);
         }
-        return new(document.Watches.Length, add.ToImmutable(), present, skipped);
+        return new(document.Watches.Length, add.ToImmutable(), present, skipped, removed.ToImmutable());
     }
 }
 
@@ -61,6 +68,8 @@ public sealed record WatchRestoreResult
     /// <summary>Watches refused because adding them would exceed the active section limit.</summary>
     public int Refused { get; }
     public WatchRestoreStop Stop { get; }
+    /// <summary>Entries matching removed watches when the restore was confirmed.</summary>
+    public ImmutableArray<WatchBackupEntry> PreviouslyRemoved { get; internal init; } = [];
 }
 
 /// <summary>
@@ -81,16 +90,18 @@ public static class WatchRestoreRunner
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(clock);
         int added = 0, refused = 0;
+        WatchRestoreResult Finish(WatchRestoreStop stop) =>
+            new(plan.ToAdd.Length, added, refused, stop) { PreviouslyRemoved = plan.PreviouslyRemoved };
         foreach (var entry in plan.ToAdd)
         {
-            if (cancellationToken.IsCancellationRequested) return new(plan.ToAdd.Length, added, refused, WatchRestoreStop.Canceled);
+            if (cancellationToken.IsCancellationRequested) return Finish(WatchRestoreStop.Canceled);
             try
             {
                 var command = entry.ToNewSubscription(clock.GetUtcNow());
                 var created = entry.Status == WatchBackupStatus.Paused
                     ? await commands.CreatePausedAsync(command, cancellationToken).ConfigureAwait(false)
                     : await commands.CreateAsync(command, cancellationToken).ConfigureAwait(false);
-                if (created.Id != entry.Id) return new(plan.ToAdd.Length, added, refused, WatchRestoreStop.Failed);
+                if (created.Id != entry.Id) return Finish(WatchRestoreStop.Failed);
             }
             catch (ActiveSectionLimitException)
             {
@@ -100,14 +111,14 @@ public static class WatchRestoreRunner
             catch (OperationCanceledException)
             {
                 // An admitted create may still commit; restoring again later adds it only if it is missing.
-                return new(plan.ToAdd.Length, added, refused, WatchRestoreStop.Canceled);
+                return Finish(WatchRestoreStop.Canceled);
             }
             catch (Exception error) when (error is not OutOfMemoryException)
             {
-                return new(plan.ToAdd.Length, added, refused, WatchRestoreStop.Failed);
+                return Finish(WatchRestoreStop.Failed);
             }
             added++;
         }
-        return new(plan.ToAdd.Length, added, refused, WatchRestoreStop.Completed);
+        return Finish(WatchRestoreStop.Completed);
     }
 }

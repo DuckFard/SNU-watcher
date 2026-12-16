@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.ComponentModel;
 using SnuWatcher.Application.Monitoring.Hosting;
 using SnuWatcher.Application.Watches.Backup;
@@ -5,14 +6,27 @@ using SnuWatcher.Windows.Presentation.Common;
 
 namespace SnuWatcher.Windows.Presentation.Settings;
 
-/// <summary>Counts shown before a restore changes anything.</summary>
-public sealed record WatchRestorePreview(int Total, int ToAdd, int AlreadyPresent, int Skipped);
+/// <summary>Counts and removed matches shown before a restore changes anything.</summary>
+public sealed record WatchRestorePreview(int Total, int ToAdd, int AlreadyPresent, int Skipped)
+{
+    /// <summary>Backup entries matching removed watches at preview time.</summary>
+    public ImmutableArray<WatchBackupEntry> PreviouslyRemoved { get; init; } = [];
+}
 
 /// <summary>The watch backup card: a fixed status key, an optional restore preview and the last restore's known result.</summary>
 public sealed record SettingsBackupState(bool IsBusy, string? IssueKey, WatchRestorePreview? Preview, WatchRestoreResult? Result)
 {
     /// <summary>The same limit message shown when adding or resuming a watch.</summary>
     public string? RefusalMessageKey => Result is { Refused: > 0 } ? "Ui.ActiveSectionLimit" : null;
+
+    private ImmutableArray<WatchBackupEntry> RemovedEntries => Preview?.PreviouslyRemoved ?? Result?.PreviouslyRemoved ?? [];
+    /// <summary>How many backup entries matched removed watches.</summary>
+    public int RemovedCount => RemovedEntries.Length;
+    /// <summary>The preview always shows the count. The result shows it when there are removed matches.</summary>
+    public bool ShowRemovedSummary => Preview is not null || RemovedCount > 0;
+    /// <summary>Each removed match's backup label and section identifiers, in file order.</summary>
+    public ImmutableArray<string> RemovedRows => RemovedEntries.Select(entry =>
+        $"{entry.Label} — {string.Join(", ", entry.Sections)}").ToImmutableArray();
 }
 
 public sealed partial class SettingsViewModel
@@ -96,7 +110,8 @@ public sealed partial class SettingsViewModel
             var plan = WatchRestorePlan.Create(document, saved, clock.GetUtcNow());
             pendingRestore = document;
             await BackupUpdateAsync(state => state with { IssueKey = null, Result = null,
-                Preview = new(plan.Total, plan.ToAdd.Length, plan.AlreadyPresent, plan.Skipped) }).ConfigureAwait(false);
+                Preview = new(plan.Total, plan.ToAdd.Length, plan.AlreadyPresent, plan.Skipped)
+                    { PreviouslyRemoved = plan.PreviouslyRemoved } }).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
