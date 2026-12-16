@@ -16,7 +16,14 @@ Scheduler/queue tests use the private test dependency [Microsoft.Extensions.Time
 
 Dependency versions are pinned in project files and `packages.lock.json`. CI uses locked restore, commit-pinned GitHub actions, and no SNU requests. An audit listing is evidence for review, not an assertion that the command automatically fails on every advisory.
 
-If a Dependabot NuGet update fails locked restore with `NU1004`, start a fresh branch from `main` and reapply the package changes there. With SDK 10.0.403, run `dotnet restore SnuWatcher.slnx --force-evaluate` to regenerate all solution lock files, including the locks of projects that reference the changed project. Run `dotnet restore tests/upgrade/Read/Read.csproj --force-evaluate` for the standalone upgrade reader. The Seed project's lock belongs to v1.0.0. Commit the package changes and regenerated lock files together, then run `./scripts/Test-Foundation.ps1` to verify locked restore. See the [upstream lock-file issue](https://github.com/dependabot/dependabot-core/issues/13474).
+If a Dependabot NuGet update needs manual work, start a fresh branch from `main` and reapply the package changes there. A locked restore failure with `NU1004` can mean that projects referencing the changed project still have stale lock files. With SDK 10.0.403, run `dotnet restore SnuWatcher.slnx --force-evaluate` to regenerate all solution lock files and `dotnet restore tests/upgrade/Read/Read.csproj --force-evaluate` for the standalone upgrade reader. The Seed project's lock belongs to v1.0.0. See the [upstream lock-file issue](https://github.com/dependabot/dependabot-core/issues/13474).
+
+For a shipped package update, review its license terms and update the applicable version records. The release packaging check requires a reviewed license for the shipped version, and the SQLite connection factory checks the exact native engine identity.
+
+- For native SQLite, update `SqliteEngineIdentity` and the expectations in `Test-PersistencePublish.ps1`, `Test-MonitoringPublish.ps1` and the unsupported-source case in `SqliteFactoryTests`.
+- Update the versioned license fallbacks in `scripts/Distribution.Metadata.ps1`, the license provenance in [release-license-sources.json](third-party/release-license-sources.json), and the persistence package pins and native identity in [SQLite dependencies](sqlite-dependencies.md) as applicable.
+
+Commit the package changes, regenerated lock files and updated version records together. Run `./scripts/Test-Foundation.ps1` to verify locked restore.
 
 Persistence tests use the production connection factory and actual pinned native SQLite engine, not an in-memory repository substitute. They exercise replay, version conflicts, unknown-response ordering, generation eligibility, transactional rollback and reopening pending work. Injected failures run before transaction commit; a separate reopen verifies durable state. The bounded command-lane tests distinguish cancellation before execution from cancellation after a commit has begun. Native engine pins and notice files are recorded in [SQLite dependencies](sqlite-dependencies.md).
 

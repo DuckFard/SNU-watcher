@@ -17,7 +17,7 @@ updates:
       day: monday
       time: "09:00"
       timezone: Asia/Seoul
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 3
     cooldown:
       default-days: 7
     ignore:
@@ -29,12 +29,21 @@ updates:
       windows-app-sdk:
         patterns:
           - Microsoft.WindowsAppSDK
-      nuget-dependencies:
+      nuget-minor-and-patch:
         patterns:
           - "*"
         exclude-patterns:
           - Microsoft.WindowsAppSDK
-        group-by: dependency-name
+        update-types:
+          - minor
+          - patch
+      nuget-major:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - Microsoft.WindowsAppSDK
+        update-types:
+          - major
 
   - package-ecosystem: github-actions
     directory: /
