@@ -42,7 +42,11 @@ Run from the repository in PowerShell 7. The commands below build files; they do
 ./scripts/Build-Native.ps1 -DotNetPath dotnet -IsccPath 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 ```
 
-The build prints `Build output root: <path>`. After the source changes are committed, build again from the clean revision intended for release and complete the offline, live and native qualification on those exact bytes. Windows foundation CI tests a silent installation over the published 1.0.0 build, reading the seeded data with the candidate store, and silent uninstall with the data retained. While `release.json` specifies 1.0.0, this is a same-version reinstall with a different build. Qualifying 1.1.0 requires a passing `upgrade-from-1-0-0` job on the commit that bumps `release.json` to 1.1.0. In the VM, still test upgrading while 1.0.0 is open, real notifications, visual checks and the SmartScreen warning, along with the other native qualification checks. After qualification, stage that exact build:
+The build prints `Build output root: <path>`. After committing the source changes, build again from the clean revision intended for release. Run the offline, live, native, upgrade, repair and uninstall checks in the VM against those exact release bytes. For the repair check, move one installed DLL out of the installation folder, run the same installer again, and verify that it restores the installed files and preserves user data. The VM checks include upgrading while 1.0.0 is open, real notifications, visual checks and the SmartScreen warning.
+
+Windows foundation CI builds its own installer and adds coverage alongside the required VM checks on the exact release bytes. It tests a silent installation over the published 1.0.0 build, reading the seeded data with the candidate store, and silent uninstall with the data retained. While `release.json` specifies 1.0.0, this is a same-version reinstall with a different build. Qualifying 1.1.0 requires a passing `upgrade-from-1-0-0` job on the commit that bumps `release.json` to 1.1.0.
+
+After qualification, stage that exact build with the following commands.
 
 ```powershell
 $buildRoot = 'C:\absolute\path\to\repository\artifacts\native\<GUID>'
