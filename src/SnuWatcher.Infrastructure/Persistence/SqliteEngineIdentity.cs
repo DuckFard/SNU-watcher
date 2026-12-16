@@ -4,8 +4,8 @@ namespace SnuWatcher.Infrastructure.Persistence;
 public sealed record SqliteEngineIdentity(string Version, string SourceId)
 {
     /// <summary>The explicitly pinned native package, including the WAL-reset corruption fix.</summary>
-    public static SqliteEngineIdentity Expected { get; } = new("3.54.1",
-        "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76");
+    public static SqliteEngineIdentity Expected { get; } = new("3.55.0",
+        "2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985");
 
     /// <summary>Fail before application database access if packaging selected a different native engine.</summary>
     public SqliteEngineIdentity RequireSupported() => this == Expected

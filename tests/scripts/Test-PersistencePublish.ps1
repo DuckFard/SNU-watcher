@@ -136,8 +136,8 @@ try {
     if ($exitCode -ne 0) { throw ('Persistence smoke failed; inspect ' + $stderr) }
 } finally { $process.Dispose() }
 $result = Get-Content -LiteralPath $stdout -Raw | ConvertFrom-Json
-$expectedSource = '2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76'
-if ($result.testStatus -cne 'PASSED' -or $result.nativeVersion -cne '3.54.1' -or $result.nativeSourceId -cne $expectedSource -or
+$expectedSource = '2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985'
+if ($result.testStatus -cne 'PASSED' -or $result.nativeVersion -cne '3.55.0' -or $result.nativeSourceId -cne $expectedSource -or
     $result.appLocalNative -ne $true -or $result.pendingCount -ne 1 -or $result.eventStable -ne $true -or
     $result.replayStable -ne $true -or $result.privateOwnerGate -ne $true) { throw 'The published persistence evidence did not meet its contract.' }
 $result | ConvertTo-Json -Compress

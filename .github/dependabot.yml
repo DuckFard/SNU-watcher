@@ -20,11 +20,30 @@ updates:
     open-pull-requests-limit: 3
     cooldown:
       default-days: 7
+    ignore:
+      - dependency-name: Microsoft.Data.Sqlite.Core
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
     groups:
+      windows-app-sdk:
+        patterns:
+          - Microsoft.WindowsAppSDK
       nuget-minor-and-patch:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - Microsoft.WindowsAppSDK
         update-types:
           - minor
           - patch
+      nuget-major:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - Microsoft.WindowsAppSDK
+        update-types:
+          - major
 
   - package-ecosystem: github-actions
     directory: /
@@ -33,7 +52,7 @@ updates:
       day: monday
       time: "09:00"
       timezone: Asia/Seoul
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 1
     cooldown:
       default-days: 7
     groups:

@@ -7,10 +7,10 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.2" />
     <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" PrivateAssets="all" />
-    <PackageReference Include="coverlet.collector" Version="6.0.4" PrivateAssets="all" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
+    <PackageReference Include="coverlet.collector" Version="10.1.1" PrivateAssets="all" />
     <ProjectReference Include="../../src/SnuWatcher.Windows/SnuWatcher.Windows.csproj" />
     <Compile Include="../../src/SnuWatcher.Desktop/Runtime/StudentUiValidationFailureDiagnostics.cs" Link="StudentUiValidationFailureDiagnostics.cs" />
     <Compile Include="../../src/SnuWatcher.Desktop/Presentation/AboutVersion.cs" Link="AboutVersion.cs" />

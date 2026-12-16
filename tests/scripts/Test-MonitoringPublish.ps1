@@ -209,8 +209,8 @@ try {
 } finally { $process.Dispose() }
 if ((Get-Item -LiteralPath $stderr).Length -ne 0) { throw 'The monitoring smoke wrote unexpected stderr; inspect its preserved artifacts.' }
 $result = Get-Content -LiteralPath $stdout -Raw | ConvertFrom-Json
-$expectedSource = '2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76'
-if ($result.testStatus -cne 'PASSED' -or $result.nativeVersion -cne '3.54.1' -or $result.nativeSourceId -cne $expectedSource -or
+$expectedSource = '2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985'
+if ($result.testStatus -cne 'PASSED' -or $result.nativeVersion -cne '3.55.0' -or $result.nativeSourceId -cne $expectedSource -or
     $result.appLocalNative -ne $true -or $result.schemaVersion -ne 5 -or $result.eventCount -ne 1 -or $result.acceptedBatchCount -ne 1 -or
     $result.eventStable -ne $true -or $result.baselineStable -ne $true -or $result.pendingCount -ne 0 -or $result.resendCount -ne 0 -or
     $result.sourceHttpIntents -ne 0 -or $result.actorsDrained -ne $true -or $result.catalogReads -lt 1 -or $result.searchReads -ne 1) {
