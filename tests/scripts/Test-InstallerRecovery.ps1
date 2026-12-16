@@ -171,7 +171,8 @@ begin
   AssertCondition(FakeCommands = '--quit;--unregister-notifications;', 'Cleanup order must be quit then unregister');
   ResetCase; FakeQuit := True; FakeUnregister := True;
   AssertCondition(CanUninstallExistingApp, 'Uninstall requires both successful CLI commands');
-  AssertCondition(Pos('repair', Lowercase(UninstallRecoveryMessage)) > 0, 'Uninstall guidance must explain repair');
+  AssertCondition(Pos('repair', Lowercase(UninstallRecoveryMessage(False))) > 0, 'Standard uninstall guidance must explain repair');
+  AssertCondition(Pos('without administrator rights', UninstallRecoveryMessage(True)) > 0, 'Elevated uninstall guidance must explain how to retry');
 end;
 '@
 
