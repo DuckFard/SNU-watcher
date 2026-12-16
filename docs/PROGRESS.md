@@ -21,6 +21,12 @@ Updated: 2026-12-01, Asia/Seoul. The summary below is current; later sections pr
 
 The existing Python watcher source is preserved under `legacy/`. Its runtime, personal watch configuration, state and processes were not changed by this foundation work.
 
+## 1.1.0 qualification
+
+The unsigned [**1.1.0 release**](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.1.0) is for Windows 11 x64. Its approved source commit is **`{{COMMIT}}`** and the installer SHA-256 is **`{{INSTALLER_SHA256}}`**. It adds watch backup and restore, bulk watch actions, section additions to existing groups, automatic current-term retry after reconnecting, and release-note excerpts in update notices.
+
+{{EVIDENCE}}
+
 ## 1.0.0 qualification — 2026-11-30
 
 The unsigned installer is **1.0.0** (Windows version `1.0.0.0`), build **`21e83a14d2aa4361b5fb15edcfe72ec0`**, from clean source **`5f19e9b62b0847bc23cb568b489fd4c9263573ef`**. Its **104,780,447-byte** installer SHA-256 is **`E127CEBE3A8D056D15A64ACF012594382C62E75412A77CDF268F2B5CE82CCF80`**, and its build manifest SHA-256 is `906AEAF4DFBB75960AE9F432815E393D70855CD09A85EAE6CA45426AC2651BB1`. It carries **859 payload files** (the new one is the notification header icon), built with .NET SDK **10.0.403** and Inno Setup 6.7.3. It ships the fixes for the preview.4 limitations (notification header name, Korean date placeholder, My watches sideways scroll), a 30-second hang guard for a flaky CI test, the version bump, and three app fixes found by the live checks of this qualification. VM checks ran on the same Windows 11 Enterprise Evaluation guest (build 26100, 1280×800) under an ordinary account, offline except for the live checks.
