@@ -8,6 +8,10 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="AngleSharp" Version="1.11.1" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.16" />
+    <PackageReference Include="SQLite" Version="3.55.0" />
+    <PackageReference Include="Tomlyn" Version="2.11.1" />
     <ProjectReference Include="../SnuWatcher.Application/SnuWatcher.Application.csproj" />
     <ProjectReference Include="../SnuWatcher.Infrastructure/SnuWatcher.Infrastructure.csproj" />
   </ItemGroup>
