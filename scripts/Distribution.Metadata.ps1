@@ -49,8 +49,8 @@ function Get-PackageLegalFiles([string] $PackagePath, [string] $RepositoryPath, 
     }
     # Version-bound fallbacks require a fresh review when a dependency changes.
     $fallbacks = @{
-        'AngleSharp/1.8.6' = 'AngleSharp-LICENSE.txt'; 'Microsoft.Data.Sqlite.Core/10.0.14' = 'Microsoft.Data.Sqlite-LICENSE.txt';
-        'Tomlyn/2.10.1' = 'Tomlyn-LICENSE.txt'; 'Microsoft.Windows.SDK.NET.Ref/10.0.19041.57' = 'Windows-SDK-LICENSE.txt';
+        'AngleSharp/1.11.1' = 'AngleSharp-LICENSE.txt'; 'Microsoft.Data.Sqlite.Core/10.0.16' = 'Microsoft.Data.Sqlite-LICENSE.txt';
+        'Tomlyn/2.11.1' = 'Tomlyn-LICENSE.txt'; 'Microsoft.Windows.SDK.NET.Ref/10.0.19041.57' = 'Windows-SDK-LICENSE.txt';
         'Microsoft.Windows.SDK.BuildTools/10.0.26100.4654' = 'Windows-SDK-LICENSE.txt'
     }
     $version = $Metadata.SelectSingleNode('//*[local-name()="metadata"]/*[local-name()="version"]').InnerText

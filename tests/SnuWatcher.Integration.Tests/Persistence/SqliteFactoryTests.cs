@@ -29,7 +29,7 @@ public sealed class SqliteFactoryTests : IDisposable
 
     [Theory]
     [InlineData("3.51.2", "old-engine")]
-    [InlineData("3.54.1", "unexpected-source")]
+    [InlineData("3.55.0", "unexpected-source")]
     public void RejectsAnUnsupportedNativeIdentity(string version, string sourceId) =>
         Assert.Throws<NotSupportedException>(() => new SqliteEngineIdentity(version, sourceId).RequireSupported());
 
