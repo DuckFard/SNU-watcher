@@ -77,7 +77,7 @@ function Write-DistributionMetadata([string] $RepositoryPath, [string] $PublishP
     $assets = Get-Content -LiteralPath (Join-Path $RepositoryPath 'src/SnuWatcher.Desktop/obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable
     $legalRoot = Join-Path $PublishPath 'licenses'
     $components = @()
-    $noticeParts = @('SNU Watcher ' + $Configuration.version,
+    $noticeParts = @(('SNU Watcher ' + $Configuration.version),
         'Original SNU Watcher code is MIT licensed. Redistributed components retain their own terms below.',
         'Review and accept the applicable component terms when installing or redistributing this application.',
         (Get-Content -LiteralPath (Join-Path $RepositoryPath 'LICENSE') -Raw))
