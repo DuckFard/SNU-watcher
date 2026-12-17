@@ -96,6 +96,7 @@ $library = @($sbom.components | Where-Object name -eq 'Example.Library')[0]
 Assert-Release ($library.hashes[0].alg -eq 'SHA-256' -and $library.hashes[0].content -ne 'NotARawArchiveHash') 'NuGet contentHash was mislabeled as a standard package checksum.'
 Assert-Release (@($library.properties | Where-Object { $_.name -eq 'snu:nuget:contentHash' -and $_.value -eq 'NotARawArchiveHash' }).Count -eq 1) 'Named NuGet integrity metadata was lost.'
 $notices = Get-Content -LiteralPath (Join-Path $publish 'DISTRIBUTION-LICENSES.txt') -Raw
+Assert-Release ($notices.StartsWith('SNU Watcher ' + $config.version + "`r`n`r`n" + 'Original SNU Watcher code is MIT licensed.', [StringComparison]::Ordinal)) 'The notice header ran the version and license lines together.'
 Assert-Release ($notices.Contains('Copyright Fixture') -and $notices.Contains('Copyright Example') -and $notices.Contains('Copyright Runtime')) 'Distribution omitted original or runtime license text.'
 Assert-Release ($notices.Contains('Notice for Example.Library')) 'Package NOTICE text was omitted.'
 Assert-Release ($notices.Contains('Copyright Font')) 'The bundled font license text was omitted.'
