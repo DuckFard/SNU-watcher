@@ -386,7 +386,7 @@ function Assert-UninstallDiagnostics($path) {
         notificationId = $null
         visibleBannerConfirmed = $false
         cleanVmGatePassed = $false
-        build = 'M2 feasibility candidate'
+        build = "$($build.version)+$($build.source.revision)"
     }
     $timestamp = [DateTimeOffset]::MinValue
     if ($report -isnot [Collections.IDictionary] -or $report.Count -ne ($expected.Count + 1) -or

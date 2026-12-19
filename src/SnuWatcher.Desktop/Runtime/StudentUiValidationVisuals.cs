@@ -124,14 +124,8 @@ internal static partial class StudentUiValidation
         foreach (var scroll in Visuals<ScrollViewer>(window)) scroll.ScrollToTop();
         await PumpUiAsync(window);
         if (leaf.StartsWith("ui-restore-", StringComparison.Ordinal))
-        {
-            Named<Border>(window, "WatchBackupCard").BringIntoView();
-            await PumpUiAsync(window);
-            var heading = Named<TextBlock>(window, "PreviouslyRemovedHeading");
-            var guidance = Named<TextBlock>(window, "WatchRestoreAddAgain");
-            Require(IsRenderedTextVisible(heading, window, allowWrap: true) && IsRenderedTextVisible(guidance, window, allowWrap: true),
-                "ui_watch_backup_capture_text_unreachable");
-        }
+            await RequireRestoreTextAsync(window, "ui_watch_backup_capture_guidance_unreachable",
+                "ui_watch_backup_capture_heading_unreachable");
         if (leaf.StartsWith("ui-simulated-native-", StringComparison.Ordinal))
         {
             var confirmation = Visuals<Button>(window).First(button => button.IsVisible
