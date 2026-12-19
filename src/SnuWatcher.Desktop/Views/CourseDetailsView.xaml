@@ -160,7 +160,7 @@
           <TextBlock>
             <TextBlock.Style>
               <Style TargetType="TextBlock" BasedOn="{StaticResource Student.Label}">
-                <Setter Property="Text" Value="{Binding Model.State.Read.CompletedAtUtc, StringFormat={}{0:u}}"/>
+                <Setter Property="Text" Value="{Binding Model.State.ReadCompletedAtText}"/>
                 <Style.Triggers>
                   <DataTrigger Binding="{Binding Model.State.Read}" Value="{x:Null}">
                     <Setter Property="Text" Value="{DynamicResource Ui.NotChecked}"/>

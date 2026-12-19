@@ -9,10 +9,11 @@ namespace SnuWatcher.Windows.Tests.Notifications;
 internal static class NativeNotificationFixture
 {
     internal static readonly DateTimeOffset Now = new(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
-    internal static BatchDesktopSubmission Submission(DateTimeOffset? expiry = null, Guid? batchId = null) => new(
+    internal static BatchDesktopSubmission Submission(DateTimeOffset? expiry = null, Guid? batchId = null,
+        DateTimeOffset? checkedAtUtc = null) => new(
         new BatchDeliveryEnvelope(batchId ?? Guid.NewGuid(), Guid.NewGuid(), new SectionKey(2026, "U000200002", "S", "F32.102", "012", "000"),
-            new SeatCount(116, 120), Now, 1, [new BatchRecipient(Guid.NewGuid(), 1, [OpeningReason.IncreasedSeats])],
-            new BatchCoverageSummary(1, new string('a', 64), 1, 1)), Now, expiry, TimeSpan.FromMinutes(2));
+            new SeatCount(116, 120), checkedAtUtc ?? Now, 1, [new BatchRecipient(Guid.NewGuid(), 1, [OpeningReason.IncreasedSeats])],
+            new BatchCoverageSummary(1, new string('a', 64), 1, 1)), checkedAtUtc ?? Now, expiry, TimeSpan.FromMinutes(2));
     internal static UiPreferencesSnapshot Preferences(long revision = 1, UiLanguage language = UiLanguage.English, bool muted = false) =>
         new(revision, new UiPreferencesValues(language, null, null, WatchMonitorProfile.Normal, UiCloseBehavior.MinimizeToTray, 0, muted), Now);
     internal static async Task EventuallyAsync(Func<bool> predicate)

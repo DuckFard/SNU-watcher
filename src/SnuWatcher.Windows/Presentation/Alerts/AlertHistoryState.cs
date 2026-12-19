@@ -15,6 +15,8 @@ public sealed record AlertHistoryState
     public bool IsStale { get; init; }
     /// <summary>Original successful page-read stamp; failure never advances it.</summary>
     public DateTimeOffset? LastSuccessfulReadAtUtc { get; init; }
+    /// <summary>Display time of the last successful history read, empty before the first success.</summary>
+    public string LastSuccessfulReadText => StudentTimeFormatting.Format(LastSuccessfulReadAtUtc);
     /// <summary>Current ordinal page position, not a total page count.</summary>
     public long PageNumber { get; init; } = 1;
     /// <summary>An exact older continuation exists.</summary>
