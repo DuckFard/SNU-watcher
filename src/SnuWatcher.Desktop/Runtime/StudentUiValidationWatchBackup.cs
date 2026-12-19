@@ -138,7 +138,8 @@ internal static partial class StudentUiValidation
                     : "To watch these sections again, look them up in Find courses and add them as a new watch.";
                 Require(heading.Text == title && guidance.Text == tip && new ListBoxAutomationPeer(list).GetName() == title,
                     "ui_watch_backup_removed_text_missing");
-                await RequireRestoreTextAsync(window);
+                await RequireRestoreTextAsync(window, "ui_watch_backup_guidance_unreachable",
+                    "ui_watch_backup_heading_unreachable");
                 await RequireReachableAsync(list, window, "ui_watch_backup_removed_list_unreachable");
 
                 var last = list.Items.Count - 1;
@@ -172,13 +173,19 @@ internal static partial class StudentUiValidation
         }
     }
 
-    private static async Task RequireRestoreTextAsync(StudentWindow window)
+    private static async Task RequireRestoreTextAsync(StudentWindow window, string guidanceCode, string headingCode)
     {
         Named<Border>(window, "WatchBackupCard").BringIntoView();
         await PumpUiAsync(window);
-        var heading = Named<TextBlock>(window, "PreviouslyRemovedHeading");
+
         var guidance = Named<TextBlock>(window, "WatchRestoreAddAgain");
-        Require(IsRenderedTextVisible(heading, window, allowWrap: true) && IsRenderedTextVisible(guidance, window, allowWrap: true),
-            "ui_watch_backup_capture_text_unreachable");
+        guidance.BringIntoView();
+        await PumpUiAsync(window);
+        Require(IsRenderedTextVisible(guidance, window, allowWrap: true), guidanceCode);
+
+        var heading = Named<TextBlock>(window, "PreviouslyRemovedHeading");
+        heading.BringIntoView();
+        await PumpUiAsync(window);
+        Require(IsRenderedTextVisible(heading, window, allowWrap: true), headingCode);
     }
 }

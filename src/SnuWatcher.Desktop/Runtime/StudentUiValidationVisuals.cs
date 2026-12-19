@@ -124,7 +124,8 @@ internal static partial class StudentUiValidation
         foreach (var scroll in Visuals<ScrollViewer>(window)) scroll.ScrollToTop();
         await PumpUiAsync(window);
         if (leaf.StartsWith("ui-restore-", StringComparison.Ordinal))
-            await RequireRestoreTextAsync(window);
+            await RequireRestoreTextAsync(window, "ui_watch_backup_capture_guidance_unreachable",
+                "ui_watch_backup_capture_heading_unreachable");
         if (leaf.StartsWith("ui-simulated-native-", StringComparison.Ordinal))
         {
             var confirmation = Visuals<Button>(window).First(button => button.IsVisible
