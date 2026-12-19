@@ -10,8 +10,7 @@ internal static class WatchFormatting
     internal static string Identifier(SectionKey key) => $"{key.CourseCode} {key.Section}";
     internal static string Counts(SectionHealthSnapshot? health) => health?.LastKnownCounts is { } seats
         ? string.Create(CultureInfo.InvariantCulture, $"{seats.Registered}/{seats.Capacity}") : "—";
-    internal static string Time(DateTimeOffset? value) => value is { } time
-        ? TimeZoneInfo.ConvertTime(time, WatchExpiry.DefaultZone).ToString("yyyy-MM-dd HH:mm:ss 'KST'", CultureInfo.InvariantCulture) : "—";
+    internal static string Time(DateTimeOffset? value) => value is { } time ? StudentTimeFormatting.Format(time) : "—";
     internal static string Status(WatchStatus status) => status switch
     {
         WatchStatus.Active => "Ui.Active", WatchStatus.Paused => "Ui.Paused",
