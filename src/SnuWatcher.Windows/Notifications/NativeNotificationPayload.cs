@@ -4,6 +4,7 @@ using System.Xml;
 using System.Xml.Linq;
 using SnuWatcher.Application.Delivery.Batches;
 using SnuWatcher.Application.Presentation.Preferences;
+using SnuWatcher.Windows.Presentation;
 
 namespace SnuWatcher.Windows.Notifications;
 
@@ -34,7 +35,7 @@ public static class NativeNotificationPayload
         var envelope = submission.Envelope;
         var identity = envelope.Key.CourseCode + " (" + envelope.Key.Section + ")";
         var counts = envelope.CurrentCounts.Registered.ToString(CultureInfo.InvariantCulture) + "/" + envelope.CurrentCounts.Capacity.ToString(CultureInfo.InvariantCulture);
-        var time = envelope.CurrentSuccessAtUtc.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture);
+        var time = StudentTimeFormatting.Format(envelope.CurrentSuccessAtUtc);
         var expiry = envelope.CurrentSuccessAtUtc + submission.MaxSourceAge;
         if (submission.EligibilityExpiresAtUtc is { } recipientExpiry && recipientExpiry < expiry) expiry = recipientExpiry;
         return language == UiLanguage.English

@@ -90,6 +90,9 @@ public sealed record CourseSearchSnapshot(int? SelectedYear, CatalogTerm? Select
     public static CourseSearchSnapshot Initial(int? year) => new(year, null, null, null, "", "", "", "", [], [], [], [],
         CourseUiLoadState.Idle, CourseUiLoadState.Idle, null, null, null);
 
+    /// <summary>Display time of the search read, empty before a read completes.</summary>
+    public string SearchReadCompletedAtText => StudentTimeFormatting.Format(SearchRead?.CompletedAtUtc);
+
     /// <summary>The page of the displayed results, or null for an unpaged (every page) read.</summary>
     public int? CurrentPage => SearchRead?.Data?.Query.Page;
     /// <summary>The last result page the source reported for the displayed listing.</summary>
@@ -125,7 +128,11 @@ public sealed record SearchPageLink(int Number, bool IsCurrent);
 /// <param name="Read">Original metadata result; capacity never replaces search quota counts.</param>
 /// <param name="Status">Current read state.</param>
 /// <param name="TermName">Optional source-reported display label; never an identity or inferred alias.</param>
-public sealed record CourseDetailsSnapshot(SectionKey? Key, SourceRead<CourseDetails>? Read, CourseUiLoadState Status, string? TermName = null);
+public sealed record CourseDetailsSnapshot(SectionKey? Key, SourceRead<CourseDetails>? Read, CourseUiLoadState Status, string? TermName = null)
+{
+    /// <summary>Display time of the details read, empty before a read completes.</summary>
+    public string ReadCompletedAtText => StudentTimeFormatting.Format(Read?.CompletedAtUtc);
+}
 
 /// <summary>Confirmed rows remain immutable; an ambiguous save freezes its original command and editing state.</summary>
 /// <param name="Rows">Explicit source-confirmed current selection.</param>

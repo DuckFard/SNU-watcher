@@ -357,7 +357,7 @@
                              Text="{Binding Model.State.ResultCount}"/>
                   <TextBlock Text="{DynamicResource Ui.ResultCountSuffix}" Style="{DynamicResource Student.Muted}" FontSize="13" Margin="0,0,10,0"/>
                   <TextBlock Text="{DynamicResource Ui.SearchCompleted}" Style="{DynamicResource Student.Muted}" Margin="0,0,5,0"/>
-                  <TextBlock Text="{Binding Model.State.SearchRead.CompletedAtUtc, StringFormat={}{0:u}}" Style="{DynamicResource Student.Muted}"/>
+                  <TextBlock Text="{Binding Model.State.SearchReadCompletedAtText}" Style="{DynamicResource Student.Muted}"/>
                 </WrapPanel>
               </Border>
             </WrapPanel>

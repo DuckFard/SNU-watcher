@@ -21,6 +21,7 @@ public sealed class CourseDetailsViewModelTests
         var ordinary = new SearchQueries();
         queries.DetailsHandler = (key, token) => { if (key == first) { firstStarted.TrySetResult(); return release.Task; } return ordinary.GetDetailsAsync(key, token); };
         await using var view = new CourseDetailsViewModel(queries, dispatcher);
+        Assert.Equal("", view.Model.State.ReadCompletedAtText);
         var firstTask = view.LoadAsync(first);
         try
         {
@@ -32,6 +33,7 @@ public sealed class CourseDetailsViewModelTests
             Assert.Equal(second, view.Model.State.Read!.Data!.Key);
             Assert.Equal(CourseUiLoadState.Complete, view.Model.State.Status);
             Assert.Equal(new[] { first, second }, queries.Details);
+            Assert.Equal("2026-11-01 10:00:00 KST", view.Model.State.ReadCompletedAtText);
         }
         finally { release.TrySetResult(await ordinary.GetDetailsAsync(first)); await firstTask; }
     }

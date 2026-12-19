@@ -9,11 +9,13 @@ namespace SnuWatcher.Windows.Tests.Notifications;
 public sealed class NativePayloadTests
 {
     [Theory]
-    [InlineData(UiLanguage.English, "Open registration", "does not reserve")]
-    [InlineData(UiLanguage.Korean, "수강신청 열기", "좌석을 예약하지")]
-    public void OpeningHasExactIdentityOriginalTimeAndOnlyFixedHttpsActivation(UiLanguage language, string button, string warning)
+    [InlineData(UiLanguage.English, "Open registration", "does not reserve", "Checked 2026-12-20 06:47:56 KST")]
+    [InlineData(UiLanguage.Korean, "수강신청 열기", "좌석을 예약하지", "확인 2026-12-20 06:47:56 KST")]
+    public void OpeningHasExactIdentityOriginalTimeAndOnlyFixedHttpsActivation(UiLanguage language, string button, string warning,
+        string expectedCheckedLine)
     {
-        var submission = NativeNotificationFixture.Submission();
+        var checkedAtUtc = new DateTimeOffset(2026, 12, 19, 21, 47, 56, TimeSpan.Zero);
+        var submission = NativeNotificationFixture.Submission(checkedAtUtc: checkedAtUtc);
         var payload = NativeNotificationPayload.CreateOpening(submission, language, false);
         var xml = XElement.Parse(payload.Xml);
         Assert.Equal("protocol", xml.Attribute("activationType")?.Value);
@@ -25,13 +27,14 @@ public sealed class NativePayloadTests
         Assert.Contains("F32.102", payload.Xml);
         Assert.Contains("012", payload.Xml);
         Assert.Contains("116/120", payload.Xml);
-        Assert.Contains("12:00:00", payload.Xml);
+        var body = xml.Descendants("text").ElementAt(1).Value;
+        Assert.Equal(expectedCheckedLine, body.Split('\n')[1]);
         Assert.Contains(warning, payload.Xml);
         Assert.Empty(xml.Descendants("audio"));
         Assert.True(Encoding.UTF8.GetByteCount(payload.Xml) <= NativeNotificationPayload.MaximumUtf8Bytes);
         Assert.Equal(submission.Envelope.NativeDedupeKey, payload.Tag + payload.Group);
         Assert.Equal(16, payload.Tag.Length); Assert.Equal(16, payload.Group.Length);
-        Assert.Equal(NativeNotificationFixture.Now.AddMinutes(2), payload.ExpiresAtUtc);
+        Assert.Equal(checkedAtUtc.AddMinutes(2), payload.ExpiresAtUtc);
     }
 
     [Fact]
