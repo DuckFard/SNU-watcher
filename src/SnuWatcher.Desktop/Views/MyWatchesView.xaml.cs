@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -215,20 +216,48 @@ public partial class MyWatchesView : UserControl
     {
         if (CompactNavigation is null) return;
         var hideList = compact == true && showingDetails;
-        var moveFocus = hideList && ListPanel.Visibility == Visibility.Visible && ListPanel.IsKeyboardFocusWithin;
+        var listIsClosing = hideList && ListPanel.Visibility == Visibility.Visible;
+        var keyboardWasInList = listIsClosing && ListPanel.IsKeyboardFocusWithin;
+        // An unattached view only has logical focus. Preserve its focus scope without requesting keyboard focus.
+        var logicalScope = listIsClosing && PresentationSource.FromVisual(ListPanel) is null
+            ? FocusManager.GetFocusScope(ListPanel) : null;
+        var logicalWasInList = logicalScope is not null &&
+            FocusManager.GetFocusedElement(logicalScope) is Visual focused && ListPanel.IsAncestorOf(focused);
+
         CompactNavigation.Visibility = compact == true ? Visibility.Visible : Visibility.Collapsed;
-        ListPanel.Visibility = hideList ? Visibility.Collapsed : Visibility.Visible;
+        if (!hideList) ListPanel.Visibility = Visibility.Visible;
         DetailsPanel.Visibility = compact == true && !showingDetails ? Visibility.Collapsed : Visibility.Visible;
         ListNavigation.FontWeight = showingDetails ? FontWeights.Normal : FontWeights.SemiBold;
         DetailsNavigation.FontWeight = showingDetails ? FontWeights.SemiBold : FontWeights.Normal;
         ListNavigation.BorderThickness = new(showingDetails ? 1 : 2);
         DetailsNavigation.BorderThickness = new(showingDetails ? 2 : 1);
 
-        if (moveFocus)
+        if (keyboardWasInList || logicalWasInList)
         {
+            // Make the destination available, then hand off focus before WPF hides its old owner.
             DetailsPanel.UpdateLayout();
-            if (!DetailsPanel.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)) || !DetailsPanel.IsKeyboardFocusWithin)
-                DetailsNavigation.Focus();
+            var target = FirstDetailsTabStop(DetailsPanel) ?? DetailsNavigation;
+            if (keyboardWasInList) target.Focus();
+            else FocusManager.SetFocusedElement(logicalScope!, target);
+        }
+        if (hideList) ListPanel.Visibility = Visibility.Collapsed;
+    }
+
+    // Details uses declaration order. Nested tab indices, such as a grid cell's, belong to their own controls.
+    internal static UIElement? FirstDetailsTabStop(DependencyObject panel) =>
+        DescendantTabStops(panel).FirstOrDefault();
+
+    private static IEnumerable<UIElement> DescendantTabStops(DependencyObject parent)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is UIElement element)
+            {
+                if (element.Visibility != Visibility.Visible || !element.IsEnabled) continue;
+                if (element.Focusable && KeyboardNavigation.GetIsTabStop(element)) yield return element;
+            }
+            foreach (var tabStop in DescendantTabStops(child)) yield return tabStop;
         }
     }
 }
