@@ -217,7 +217,7 @@ internal static partial class StudentUiValidation
 
         _stage = "group_addition";
         source.ShowAdditionalSection();
-        await VerifyGroupAdditionAsync(window, graph, ct);
+        await VerifyGroupAdditionAsync(window, graph, watchKeyboard, ct);
         proof = proof with { GroupAddition = true };
 
         _stage = "bulk_actions";

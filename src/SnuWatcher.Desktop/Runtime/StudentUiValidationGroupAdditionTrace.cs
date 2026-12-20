@@ -28,8 +28,8 @@ internal static partial class StudentUiValidation
         string? KeyDownFirstHandledAt, string? KeyUpFirstHandledAt, int CheckedEvents, int ClickEvents,
         bool XamlClickHandlerRan, bool ToggleSectionRequested, int ModelPublications);
 
-    private sealed class GroupAdditionSpaceException(GroupSpaceEvidence detail)
-        : InvalidOperationException("ui_addition_space_did_not_select")
+    private sealed class GroupAdditionSpaceException(string code, GroupSpaceEvidence detail)
+        : InvalidOperationException(code)
     {
         internal GroupSpaceEvidence Detail { get; } = detail;
     }
@@ -100,7 +100,6 @@ internal static partial class StudentUiValidation
 
         internal GroupSpaceEvidence Complete()
         {
-            Capture("after-dispatcher-pump");
             return new(before, CaptureModel(), samples.ToArray(), keyDownFirstHandledAt, keyUpFirstHandledAt,
                 checkedEvents, clickEvents, xamlClickHandlerRan, toggleSectionRequested, modelPublications);
         }

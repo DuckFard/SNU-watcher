@@ -98,6 +98,7 @@ internal static partial class StudentUiValidation
             step = "ui_watch_keyboard_layout_restore_failed";
             await PumpAsync();
             evidence.Exit = trace.CaptureExit();
+            evidence.SampleMouse(window, "watch-keyboard-exit");
             return evidence.WatchListKeyboardMilliseconds = elapsed.ElapsedMilliseconds;
         }
         catch (OperationCanceledException error) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)

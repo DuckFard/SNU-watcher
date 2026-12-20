@@ -79,7 +79,19 @@ internal static partial class StudentUiValidation
             source.HoldCatalog();
             window = new(graph.Shell, () => quitRequested.TrySetResult(), enableTray: false) { ShowInTaskbar = false };
             System.Windows.Application.Current.MainWindow = window;
-            window.Show(); window.Activate();
+            var startupWindow = window;
+            var sampledStartup = false;
+            void SampleStartup(object? sender, EventArgs args)
+            {
+                if (sampledStartup || !startupWindow.IsVisible) return;
+                watchKeyboard.SampleMouse(startupWindow, "window-first-activated");
+                sampledStartup = true;
+            }
+            window.Activated += SampleStartup;
+            try { window.Show(); window.Activate(); }
+            finally { window.Activated -= SampleStartup; }
+            if (!sampledStartup)
+                watchKeyboard.SampleMouse(window, "window-after-activation-attempt");
             await PumpUiAsync(window);
             workArea = ReadStartupWorkArea(window);
             Require(workArea.StartupBoundsWithinWorkArea, "ui_startup_window_outside_work_area");
@@ -143,6 +155,7 @@ internal static partial class StudentUiValidation
                 glyphGuardsVerified = true,
                 actualWorkAreaVerified = true, workArea,
                 keyboardScope = "in-process WPF focus and routed events", journey, watchKeyboard, captures,
+                mouseState = watchKeyboard.MouseState,
                 source = new { source.CatalogCalls, source.InteractiveSearchCalls, source.WatchSearchCalls, source.DetailsCalls },
                 recordedActions = new { actions.RegistrationIntents, actions.GenieIntents, actions.CopyIntents },
             });
@@ -182,6 +195,7 @@ internal static partial class StudentUiValidation
                             _ => null
                         },
                         journey = new { watchKeyboard.WatchListKeyboardMilliseconds }, watchKeyboard,
+                        mouseState = watchKeyboard.MouseState,
                         deadlineCancelled, elapsedMilliseconds = failureElapsedMilliseconds,
                         budgetSeconds = StudentUiValidationFailureDiagnostics.BudgetSeconds,
                         runId = runId.ToString("N"), processId = Environment.ProcessId, profileGuarded = true,

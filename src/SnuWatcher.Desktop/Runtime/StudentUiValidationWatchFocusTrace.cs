@@ -29,6 +29,14 @@ internal static partial class StudentUiValidation
         public long WatchListKeyboardMilliseconds { get; set; }
         public WatchEnterEvidence? Enter { get; set; }
         public WatchKeyboardExit? Exit { get; set; }
+        internal List<JourneyMouseSample> MouseState { get; } = [];
+
+        internal JourneyMouseSample SampleMouse(Window window, string step)
+        {
+            var sample = JourneyMouseState.Capture(window, step);
+            MouseState.Add(sample);
+            return sample;
+        }
     }
 
     private sealed class WatchFocusTrace : IDisposable
