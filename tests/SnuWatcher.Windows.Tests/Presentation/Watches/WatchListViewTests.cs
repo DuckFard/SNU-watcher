@@ -462,6 +462,40 @@ public sealed class WatchListViewTests
     });
 
     [Fact]
+    public Task CompactEnterMovesLogicalFocusToTheFirstDetailsTabStop() => WithCompactSelectionAsync(async (view, grid, model) =>
+    {
+        FocusManager.SetIsFocusScope(view, true);
+        var cell = CellIn(RowAt(grid, 0));
+        FocusManager.SetFocusedElement(view, cell);
+
+        SendKey(view, cell, Key.Enter, Keyboard.PreviewKeyDownEvent);
+        await LayoutAsync(view, width: 720);
+
+        AssertCompactDetails(view, shown: true);
+        var details = (Border)view.FindName("DetailsPanel");
+        var firstTabStop = Children<Button>(details).Single(button => ReferenceEquals(button.Command, model.PauseCommand));
+        var focused = FocusManager.GetFocusedElement(view);
+        Assert.True(ReferenceEquals(firstTabStop, focused),
+            $"Expected the first Details tab stop. Logical focus is {focused?.GetType().Name ?? "unset"}; " +
+            $"still on the hidden cell: {ReferenceEquals(cell, focused)}.");
+    });
+
+    [Fact]
+    public Task CompactEnterUsesDetailsNavigationWhenThePaneHasNoTabStops() => WithCompactSelectionAsync(async (view, grid, _) =>
+    {
+        FocusManager.SetIsFocusScope(view, true);
+        var cell = CellIn(RowAt(grid, 0));
+        FocusManager.SetFocusedElement(view, cell);
+        ((Border)view.FindName("DetailsPanel")).IsEnabled = false;
+
+        SendKey(view, cell, Key.Enter, Keyboard.PreviewKeyDownEvent);
+        await LayoutAsync(view, width: 720);
+
+        AssertCompactDetails(view, shown: true);
+        Assert.Same(view.FindName("DetailsNavigation"), FocusManager.GetFocusedElement(view));
+    });
+
+    [Fact]
     public Task CompactAppSelectionKeepsLogicalFocusOutsideTheList() => WithCompactSelectionAsync(async (view, _, model) =>
     {
         FocusManager.SetIsFocusScope(view, true);
