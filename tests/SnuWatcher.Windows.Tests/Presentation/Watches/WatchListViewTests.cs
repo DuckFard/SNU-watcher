@@ -1,3 +1,12 @@
+using System.Collections.Immutable;
+using SnuWatcher.Application.Persistence;
+using SnuWatcher.Application.Presentation.Reads;
+using SnuWatcher.Application.Sources;
+using SnuWatcher.Core;
+using SnuWatcher.Windows.Presentation.Search;
+using SnuWatcher.Windows.Presentation.Settings;
+using SnuWatcher.Windows.Presentation.Shell;
+using SnuWatcher.Windows.Tests.Presentation.Shell;
 using System.Windows;
 using System.Windows.Controls;
 using Xunit;
@@ -94,6 +103,74 @@ public sealed class WatchListViewTests
         Assert.Equal(watch.Subscription.Id, model.State.Details?.Source.Subscription.Id);
         Assert.True(RowAt(grid, 1).IsSelected, "SelectWatchAsync opened the new watch without highlighting its row.");
     });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task NewlyCreatedWatchStaysHighlightedAfterItsFirstCheckAndAgeTicks(bool group) =>
+        WithViewAsync(async (view, fixture, model) =>
+        {
+            var ports = new ShellPorts();
+            var ui = new WpfUiDispatcher(view.Dispatcher);
+            await using var search = new CourseSearchViewModel(fixture, fixture, ui, fixture.Clock);
+            await using var settings = new SettingsViewModel(ports, ports, ui, fixture.Clock);
+            await using var shell = new StudentShellViewModel(search, model, settings, fixture, ports, ui, fixture.Clock);
+            fixture.Add(1);
+            await model.ReloadCommand.ExecuteAsync();
+            await LayoutAsync(view);
+
+            var keys = group
+                ? new[] { WatchPresentationFixture.Key("002"), WatchPresentationFixture.Key("003") }
+                : new[] { WatchPresentationFixture.Key("002") };
+            fixture.Create = command =>
+            {
+                var watch = new SubscriptionSnapshot(command.Id, 1, 1, command.Kind, command.Label, WatchStatus.Active,
+                    command.InitialNoticeEnabled, command.Expiry, command.CreatedAtUtc,
+                    command.Sections.Select(key => new MemberSnapshot(key, 0, null)));
+                fixture.Put(new(new(fixture.Epoch, 1, fixture.Clock.GetUtcNow()), watch,
+                    command.Sections.Select(SectionSnapshot.Unchecked)));
+                return watch;
+            };
+            search.WatchSelection.ReplaceSelection(keys.Select(key =>
+                new CourseSearchRow(key, "New watch", null, null, null, 39, 40, null, null, fixture.Clock.GetUtcNow()))
+                .ToImmutableArray(), "Fall");
+            await search.WatchSelection.SaveCommand.ExecuteAsync();
+
+            var created = Assert.IsType<SubscriptionSnapshot>(search.WatchSelection.Model.State.Created);
+            Assert.Equal(group ? SubscriptionKind.Group : SubscriptionKind.Section, created.Kind);
+            await ShellFixture.EventuallyAsync(() => shell.SelectedPage == StudentPage.MyWatches
+                && model.State.Details?.Source.Subscription.Id == created.Id && !model.State.SelectionPending);
+            var grid = await LayoutAsync(view);
+            Assert.True(RowAt(grid, 1).IsSelected, "The new watch was not highlighted when its details first opened.");
+            Assert.False(RowAt(grid, 0).IsSelected);
+
+            await TickAsync(3);
+            var selectedBeforeFirstCheck = RowAt(grid, 1).IsSelected;
+            var reloadBefore = model.SuccessfulReloadVersion;
+            fixture.Put(new(new(fixture.Epoch, 1, fixture.Clock.GetUtcNow()), created,
+                keys.Select(key => fixture.Current(key))));
+            shell.UpdateRuntime(null, null, committedGeneration: 1);
+            await ShellFixture.EventuallyAsync(() => model.SuccessfulReloadVersion > reloadBefore
+                && !model.ReloadCommand.IsExecuting && !model.State.SelectionPending);
+            await LayoutAsync(view);
+            Assert.All(model.State.Details!.Members, member => Assert.NotNull(member.Health.LastSuccessfulAtUtc));
+            var selectedAfterFirstCheck = RowAt(grid, 1).IsSelected;
+            await TickAsync(4);
+
+            Assert.True(RowAt(grid, 1).IsSelected,
+                $"The new watch lost its highlight after 14 seconds (before first-check reload: {selectedBeforeFirstCheck}, after: {selectedAfterFirstCheck}).");
+            Assert.False(RowAt(grid, 0).IsSelected);
+
+            async Task TickAsync(int count)
+            {
+                for (var index = 0; index < count; index++)
+                {
+                    fixture.Clock.Advance(TimeSpan.FromSeconds(2));
+                    shell.RefreshAges();
+                    await LayoutAsync(view);
+                }
+            }
+        });
 
     private static async Task WithViewAsync(Func<MyWatchesView, WatchPresentationFixture, WatchListViewModel, Task> exercise)
     {

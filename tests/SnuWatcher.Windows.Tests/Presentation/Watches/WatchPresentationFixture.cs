@@ -32,6 +32,7 @@ internal sealed class WatchPresentationFixture : IWatchDashboardReader, IRuntime
     internal ConcurrentQueue<SectionKey> Refreshes { get; } = new();
     internal Func<Guid, CancellationToken, Task<WatchDetailsSnapshot?>>? ReadDetails { get; set; }
     internal Func<WatchPageCursor?, CancellationToken, Task<WatchPageReadResult>>? ReadPage { get; set; }
+    internal Func<NewSubscription, SubscriptionSnapshot>? Create { get; set; }
     internal Func<SubscriptionChange, CancellationToken, Task<SubscriptionSnapshot>>? Change { get; set; }
     internal Func<CourseSearchQuery, CancellationToken, Task<SourceRead<CourseSearchData>>>? Search { get; set; }
     internal bool FailReads { get; set; }
@@ -94,7 +95,7 @@ internal sealed class WatchPresentationFixture : IWatchDashboardReader, IRuntime
         throw new NotSupportedException();
 
     public Task<SubscriptionSnapshot> CreateAsync(NewSubscription command, CancellationToken cancellationToken = default) =>
-        throw new InvalidOperationException("This presentation does not create watches.");
+        Task.FromResult((Create ?? throw new InvalidOperationException("Unexpected watch creation."))(command));
     public Task<SourceRead<CourseSearchData>> SearchAsync(CourseSearchQuery query, CancellationToken cancellationToken = default) =>
         (Search ?? throw new InvalidOperationException("Unexpected interactive search."))(query, cancellationToken);
     public Task<SourceRead<CourseCatalogData>> GetCatalogAsync(CatalogQuery query, CancellationToken cancellationToken = default) =>
