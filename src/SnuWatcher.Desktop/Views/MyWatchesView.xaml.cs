@@ -27,6 +27,7 @@ public partial class MyWatchesView : UserControl
     private WatchGridRow[] rows = [];
     private bool applyingState;
     private bool navigatingRows;
+    private WatchGridRow? pressedWatch;
     private DispatcherOperation? detailsFocusHandoff;
 
     internal event Action<string, UIElement?>? DetailsFocusAttempt;
@@ -41,7 +42,9 @@ public partial class MyWatchesView : UserControl
         InitializeComponent();
         // The grid's class handler runs before this handler, even when it handles the navigation key.
         WatchRows.AddHandler(KeyDownEvent, new KeyEventHandler((_, _) => navigatingRows = false), handledEventsToo: true);
+        WatchRows.AddHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(OnWatchRowsMouseDown), handledEventsToo: true);
         WatchRows.AddHandler(Mouse.MouseUpEvent, new MouseButtonEventHandler(OnWatchRowsMouseUp), handledEventsToo: true);
+        WatchRows.MouseLeave += (_, _) => pressedWatch = null;
         SetBinding(WatchStateProperty, new Binding(nameof(WatchListViewModel.State)));
     }
 
@@ -87,7 +90,7 @@ public partial class MyWatchesView : UserControl
             if (lastSelectedId != selectedId)
             {
                 lastSelectedId = selectedId;
-                if (compact == true && selectedId is not null && !navigatingRows)
+                if (compact == true && selectedId is not null && !navigatingRows && pressedWatch?.Id != selectedId)
                     ShowDetails();
             }
         }
@@ -122,7 +125,10 @@ public partial class MyWatchesView : UserControl
     private void OnWatchRowsPreviewKeyDown(object sender, KeyEventArgs args)
     {
         if (compact != true) return;
-        navigatingRows = args.Key is Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End;
+        navigatingRows = args.Key is Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End or Key.Tab;
+        // A handled preview can prevent WPF from raising the bubbling event that normally clears the flag.
+        if (navigatingRows)
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () => navigatingRows = false);
         if (args.Key == Key.Enter && WatchAt(args.OriginalSource as DependencyObject) is { } row)
         {
             args.Handled = true;
@@ -130,10 +136,18 @@ public partial class MyWatchesView : UserControl
         }
     }
 
+    private void OnWatchRowsMouseDown(object sender, MouseButtonEventArgs args)
+    {
+        if (args.ChangedButton == MouseButton.Left)
+            pressedWatch = compact == true ? WatchAt(args.OriginalSource as DependencyObject) : null;
+    }
+
     private void OnWatchRowsMouseUp(object sender, MouseButtonEventArgs args)
     {
-        if (compact == true && args.ChangedButton == MouseButton.Left &&
-            WatchAt(args.OriginalSource as DependencyObject) is { } row)
+        if (args.ChangedButton != MouseButton.Left) return;
+        var row = pressedWatch;
+        pressedWatch = null;
+        if (compact == true && row is not null && ReferenceEquals(WatchAt(args.OriginalSource as DependencyObject), row))
             OpenWatch(row);
     }
 
@@ -254,6 +268,15 @@ public partial class MyWatchesView : UserControl
         if (!DetailsPanel.IsVisible)
         {
             DetailsFocusAttempt?.Invoke("handoff-pane-not-visible", null);
+            return;
+        }
+
+        var focused = Keyboard.FocusedElement;
+        // WPF can move focus to a list ancestor, such as PageContent, while it collapses the focused row.
+        if (focused is not null && !(focused is Visual visual &&
+            (ReferenceEquals(visual, ListPanel) || ListPanel.IsAncestorOf(visual) || visual.IsAncestorOf(ListPanel))))
+        {
+            DetailsFocusAttempt?.Invoke("handoff-focus-moved", focused as UIElement);
             return;
         }
 

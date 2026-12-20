@@ -44,10 +44,9 @@ internal static partial class StudentUiValidation
             trace.Capture("after-key-down", down.Handled);
             if (mouse.WpfLeftButton == nameof(MouseButtonState.Pressed))
             {
-                if (!mouse.PhysicalLeftDown && mouse.ThreadLeftDown)
+                if (!mouse.PhysicalLeftDown)
                     throw new GroupAdditionSpaceException("ui_addition_stale_mouse_state", trace.Complete());
-                if (mouse.PhysicalLeftDown)
-                    await WaitForPhysicalReleaseAsync(window, evidence, trace, ct);
+                await WaitForPhysicalReleaseAsync(window, evidence, trace, ct);
             }
             var up = new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Space)
                 { RoutedEvent = Keyboard.KeyUpEvent };
@@ -71,15 +70,20 @@ internal static partial class StudentUiValidation
     private static async Task WaitForPhysicalReleaseAsync(Window window, WatchKeyboardEvidence evidence,
         GroupAdditionSpaceTrace trace, CancellationToken ct)
     {
+        JourneyMouseSample? endpoint = null;
         var failure = await StudentUiSpaceRelease.WaitWhileHeldAsync(
-            () => (JourneyMouseState.PhysicalLeftDown, false),
+            () =>
+            {
+                endpoint = JourneyMouseState.Capture(window, "group-space-physical-release");
+                return (endpoint.PhysicalLeftDown, endpoint.WpfLeftButton == nameof(MouseButtonState.Pressed));
+            },
             async token =>
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(25), token);
                 await PumpUiAsync(window).WaitAsync(token);
             }, TimeSpan.FromSeconds(3), ct);
+        if (endpoint is not null) evidence.MouseState.Add(endpoint);
         if (failure is null) return;
-        evidence.SampleMouse(window, "group-space-physical-release-deadline");
         throw new GroupAdditionSpaceException(failure, trace.Complete());
     }
 }

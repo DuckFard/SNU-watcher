@@ -11,17 +11,22 @@ internal static class StudentUiSpaceRelease
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(budget);
+        var state = read();
         try
         {
-            while (read().PhysicalDown)
+            while (state.PhysicalDown)
+            {
                 await pump(deadline.Token);
+                state = read();
+            }
         }
         catch (OperationCanceledException) when (deadline.IsCancellationRequested)
         {
             ct.ThrowIfCancellationRequested();
-            if (read().PhysicalDown) return "ui_addition_mouse_button_held";
+            state = read();
         }
         ct.ThrowIfCancellationRequested();
-        return null;
+        if (state.PhysicalDown) return "ui_addition_mouse_button_held";
+        return state.WpfPressed ? "ui_addition_stale_mouse_state" : null;
     }
 }

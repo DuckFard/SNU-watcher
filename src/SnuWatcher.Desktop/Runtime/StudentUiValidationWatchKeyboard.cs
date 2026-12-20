@@ -24,6 +24,7 @@ internal static partial class StudentUiValidation
         var view = Visuals<MyWatchesView>(window).Single(element => element.IsVisible);
         var list = (Border)view.FindName("ListPanel");
         var details = (Border)view.FindName("DetailsPanel");
+        Require(Named<ContentControl>(window, "PageContent").IsAncestorOf(list), "ui_watch_keyboard_list_ancestor_missing");
         using var trace = new WatchFocusTrace(window, list, details, view);
         try
         {
@@ -66,15 +67,16 @@ internal static partial class StudentUiValidation
             await MoveAsync(Key.Up, first, "ui_watch_keyboard_up_failed");
             await MoveAsync(Key.Down, second, "ui_watch_keyboard_down_failed");
 
-            // With two watches the First button is enabled; Previous and Next have nowhere to go.
-            step = "ui_watch_keyboard_paging_unreachable";
-            await TabToAsync(Named<Button>(window, "FirstWatchPageButton"));
             if (compact)
             {
+                await TabThroughCompactListAsync(grid, first, second);
                 await OpenCompactDetailsAsync(grid, details);
             }
             else
             {
+                // With two watches the First button is enabled; Previous and Next have nowhere to go.
+                step = "ui_watch_keyboard_paging_unreachable";
+                await TabToAsync(Named<Button>(window, "FirstWatchPageButton"));
                 step = "ui_watch_keyboard_details_unreachable";
                 await TabToAsync(details);
                 var width = window.Width;
@@ -86,6 +88,7 @@ internal static partial class StudentUiValidation
                     window.Width = 800;
                     await PumpAsync();
                     await ShowCompactPaneAsync(window, "ListNavigation", required: true).WaitAsync(token);
+                    await TabThroughCompactListAsync(grid, first, second);
                     await OpenCompactDetailsAsync(grid, details);
                 }
                 finally
@@ -165,6 +168,28 @@ internal static partial class StudentUiValidation
             Press(Key.Tab);
             await PumpAsync();
             Require(Keyboard.FocusedElement is UIElement { IsVisible: true } && !list.IsKeyboardFocusWithin, step);
+        }
+
+        async Task TabThroughCompactListAsync(DataGrid grid, object first, object second)
+        {
+            step = "ui_watch_keyboard_compact_tab_entry_failed";
+            await TabToAsync(grid);
+            var firstRow = grid.ItemContainerGenerator.ContainerFromItem(first) as DataGridRow;
+            if (firstRow is { IsKeyboardFocusWithin: true, IsSelected: false })
+                await MoveAsync(Key.Down, second, "ui_watch_keyboard_compact_second_row_unreachable");
+            if (firstRow is not { IsSelected: true, IsKeyboardFocusWithin: true })
+                await MoveAsync(Key.Up, first, "ui_watch_keyboard_compact_first_row_unreachable");
+
+            var page = Named<Button>(window, "FirstWatchPageButton");
+            for (var count = 0; count < 32 && !page.IsKeyboardFocused; count++)
+            {
+                step = "ui_watch_keyboard_compact_tab_opened_details";
+                Press(Key.Tab);
+                await PumpAsync();
+                Require(list.IsVisible && !details.IsVisible, step);
+            }
+            step = "ui_watch_keyboard_compact_paging_unreachable";
+            Require(page.IsKeyboardFocused, step);
         }
 
         async Task TabToAsync(UIElement target)
