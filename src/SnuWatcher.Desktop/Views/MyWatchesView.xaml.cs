@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using SnuWatcher.Application.Sources;
 using SnuWatcher.Desktop.Presentation;
@@ -24,6 +25,7 @@ public partial class MyWatchesView : UserControl
     private Guid? lastSelectedId;
     private WatchGridRow[] rows = [];
     private bool applyingState;
+    private bool navigatingRows;
 
     private static readonly DependencyProperty WatchStateProperty = DependencyProperty.Register(
         "WatchState", typeof(WatchListState), typeof(MyWatchesView),
@@ -33,6 +35,9 @@ public partial class MyWatchesView : UserControl
     public MyWatchesView()
     {
         InitializeComponent();
+        // The grid's class handler runs before this handler, even when it handles the navigation key.
+        WatchRows.AddHandler(KeyDownEvent, new KeyEventHandler((_, _) => navigatingRows = false), handledEventsToo: true);
+        WatchRows.AddHandler(Mouse.MouseUpEvent, new MouseButtonEventHandler(OnWatchRowsMouseUp), handledEventsToo: true);
         SetBinding(WatchStateProperty, new Binding(nameof(WatchListViewModel.State)));
     }
 
@@ -74,27 +79,76 @@ public partial class MyWatchesView : UserControl
             }
 
             var selectedId = state?.SelectedId;
-            var selected = rows.FirstOrDefault(row => row.Id == selectedId);
-            if (!ReferenceEquals(WatchRows.SelectedItem, selected))
-                WatchRows.SelectedItem = selected;
-
+            MatchSelection(selectedId);
             if (lastSelectedId != selectedId)
             {
                 lastSelectedId = selectedId;
-                // Arrowing through rows must leave the compact list visible for the next key.
-                if (compact == true && selectedId is not null &&
-                    (!WatchRows.IsKeyboardFocusWithin || Mouse.LeftButton == MouseButtonState.Pressed))
+                if (compact == true && selectedId is not null && !navigatingRows)
                     ShowDetails();
             }
         }
         finally { applyingState = false; }
     }
 
+    private void MatchSelection(Guid? selectedId)
+    {
+        var selected = rows.FirstOrDefault(row => row.Id == selectedId);
+        if (!ReferenceEquals(WatchRows.SelectedItem, selected))
+            WatchRows.SelectedItem = selected;
+    }
+
     private void OnWatchSelectionChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (!applyingState && args.AddedItems.Count > 0 && args.AddedItems[0] is WatchGridRow row
-            && DataContext is WatchListViewModel model)
+        if (applyingState || !ReferenceEquals(args.OriginalSource, WatchRows) || DataContext is not WatchListViewModel model)
+            return;
+        if (args.AddedItems.Count > 0 && args.AddedItems[0] is WatchGridRow row)
             model.SelectedRow = row.Snapshot;
+        if ((WatchRows.SelectedItem as WatchGridRow)?.Id == model.SelectedRow?.Id) return;
+
+        // Let WPF finish its selection transaction, then read whichever watch the model has selected now.
+        Dispatcher.BeginInvoke(DispatcherPriority.DataBind, () =>
+        {
+            if (DataContext is not WatchListViewModel current) return;
+            applyingState = true;
+            try { MatchSelection(current.State.SelectedId); }
+            finally { applyingState = false; }
+        });
+    }
+
+    private void OnWatchRowsPreviewKeyDown(object sender, KeyEventArgs args)
+    {
+        if (compact != true) return;
+        navigatingRows = args.Key is Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End;
+        if (args.Key == Key.Enter && WatchAt(args.OriginalSource as DependencyObject) is { } row)
+        {
+            args.Handled = true;
+            OpenWatch(row);
+        }
+    }
+
+    private void OnWatchRowsMouseUp(object sender, MouseButtonEventArgs args)
+    {
+        if (compact == true && args.ChangedButton == MouseButton.Left &&
+            WatchAt(args.OriginalSource as DependencyObject) is { } row)
+            OpenWatch(row);
+    }
+
+    private void OpenWatch(WatchGridRow row)
+    {
+        if (DataContext is not WatchListViewModel model) return;
+        model.SelectedRow = row.Snapshot;
+        if (model.State.SelectedId == row.Id) ShowDetails();
+    }
+
+    private static WatchGridRow? WatchAt(DependencyObject? source)
+    {
+        while (source is not null)
+        {
+            if (source is WatchMarkCheckBox) return null;
+            if (source is DataGridRow { Item: WatchGridRow row }) return row;
+            source = source is Visual ? VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source);
+        }
+        return null;
     }
 
 

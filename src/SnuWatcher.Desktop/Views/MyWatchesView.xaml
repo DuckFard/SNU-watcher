@@ -89,7 +89,7 @@
           </WrapPanel>
         </StackPanel>
         <DataGrid x:Name="WatchRows" Grid.Row="3" ItemsSource="{Binding Source={StaticResource WatchGroups}}"
-                  SelectionChanged="OnWatchSelectionChanged" SizeChanged="OnWatchRowsSizeChanged" HorizontalScrollBarVisibility="Disabled"
+                  SelectionChanged="OnWatchSelectionChanged" PreviewKeyDown="OnWatchRowsPreviewKeyDown" SizeChanged="OnWatchRowsSizeChanged" HorizontalScrollBarVisibility="Disabled"
                   AutomationProperties.Name="{DynamicResource Ui.MyWatches}" SelectionMode="Single"
                   VirtualizingPanel.IsVirtualizingWhenGrouping="True" IsSynchronizedWithCurrentItem="False">
           <DataGrid.Style><Style TargetType="DataGrid" BasedOn="{StaticResource Student.Results}">

@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -16,63 +15,134 @@ internal static partial class StudentUiValidation
         StudentUiValidationClock clock, CancellationToken ct)
     {
         var elapsed = Stopwatch.StartNew();
-        var compact = await ShowCompactPaneAsync(window, "ListNavigation", required: false);
-        var grid = Named<DataGrid>(window, "WatchRows");
-        Require(grid.Items.Count == 2, "ui_watch_keyboard_fixture_missing");
-        var first = grid.Items[0];
-        var second = grid.Items[1];
-        grid.ScrollIntoView(first);
-        await PumpUiAsync(window);
-        var row = (DataGridRow)grid.ItemContainerGenerator.ContainerFromItem(first);
-        var cell = Visuals<DataGridCell>(row).First(control => control.Column.DisplayIndex == 0);
-        Keyboard.Focus(cell);
-        Require(ReferenceEquals(Keyboard.FocusedElement, cell), "ui_watch_keyboard_initial_focus_missing");
-        row.IsSelected = true;
-
-        for (var tick = 0; tick < 3; tick++)
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(12));
+        var token = deadline.Token;
+        var step = "ui_watch_keyboard_list_missing";
+        try
         {
-            clock.AdvanceUtc(TimeSpan.FromSeconds(2));
-            graph.Shell.RefreshAges();
-            await PumpUiAsync(window);
-            Require(ReferenceEquals(Keyboard.FocusedElement, cell) && row.IsSelected && grid.IsEnabled,
-                "ui_watch_keyboard_focus_lost_on_tick");
+            var compact = await ShowCompactPaneAsync(window, "ListNavigation", required: false).WaitAsync(token);
+            var grid = Named<DataGrid>(window, "WatchRows");
+            Require(grid.Items.Count == 2, "ui_watch_keyboard_fixture_missing");
+            var first = grid.Items[0];
+            var second = grid.Items[1];
+
+            var markAll = Named<CheckBox>(window, "MarkAllField");
+            step = "ui_watch_keyboard_mark_all_unreachable";
+            await TabToAsync(markAll);
+            step = "ui_watch_keyboard_tab_entry_failed";
+            Press(Key.Tab);
+            await PumpAsync();
+            Require(grid.IsKeyboardFocusWithin, step);
+
+            var row = grid.ItemContainerGenerator.ContainerFromItem(first) as DataGridRow;
+            if (row is not { IsKeyboardFocusWithin: true })
+                await MoveAsync(Key.Up, first, "ui_watch_keyboard_initial_row_unreachable");
+            else if (!row.IsSelected)
+            {
+                await MoveAsync(Key.Down, second, "ui_watch_keyboard_initial_selection_failed");
+                await MoveAsync(Key.Up, first, "ui_watch_keyboard_initial_row_unreachable");
+            }
+
+            step = "ui_watch_keyboard_focus_lost_on_tick";
+            row = grid.ItemContainerGenerator.ContainerFromItem(first) as DataGridRow;
+            var focused = Keyboard.FocusedElement;
+            Require(row is { IsSelected: true, IsKeyboardFocusWithin: true }, step);
+            for (var tick = 0; tick < 3; tick++)
+            {
+                clock.AdvanceUtc(TimeSpan.FromSeconds(2));
+                graph.Shell.RefreshAges();
+                await PumpAsync();
+                Require(ReferenceEquals(Keyboard.FocusedElement, focused) && row!.IsSelected && grid.IsEnabled, step);
+            }
+
+            await MoveAsync(Key.Down, second, "ui_watch_keyboard_down_failed");
+            await MoveAsync(Key.Up, first, "ui_watch_keyboard_up_failed");
+            await MoveAsync(Key.Down, second, "ui_watch_keyboard_down_failed");
+
+            // With two watches the First button is enabled; Previous and Next have nowhere to go.
+            step = "ui_watch_keyboard_paging_unreachable";
+            await TabToAsync(Named<Button>(window, "FirstWatchPageButton"));
+            var details = Named<Border>(window, "DetailsPanel");
+            if (compact)
+            {
+                await OpenCompactDetailsAsync(grid, details);
+            }
+            else
+            {
+                step = "ui_watch_keyboard_details_unreachable";
+                await TabToAsync(details);
+                var width = window.Width;
+                var minimum = window.MinWidth;
+                try
+                {
+                    step = "ui_watch_keyboard_compact_layout_missing";
+                    window.MinWidth = 640;
+                    window.Width = 800;
+                    await PumpAsync();
+                    await ShowCompactPaneAsync(window, "ListNavigation", required: true).WaitAsync(token);
+                    await OpenCompactDetailsAsync(grid, details);
+                }
+                finally
+                {
+                    window.Width = width;
+                    window.MinWidth = minimum;
+                }
+            }
+
+            return elapsed.ElapsedMilliseconds;
+        }
+        catch (OperationCanceledException error) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            throw new InvalidOperationException(step, error);
         }
 
-        await MoveAsync(Key.Down, second);
-        await MoveAsync(Key.Up, first);
-        await MoveAsync(Key.Down, second);
+        Task PumpAsync() => PumpUiAsync(window).WaitAsync(token);
 
-        await TabToAsync(Named<Button>(window, "FirstWatchPageButton"), "ui_watch_keyboard_paging_unreachable");
-        if (!compact)
-            await TabToAsync(Named<Border>(window, "DetailsPanel"), "ui_watch_keyboard_details_unreachable");
-        return elapsed.ElapsedMilliseconds;
-
-        async Task MoveAsync(Key key, object expected)
+        void Press(Key key)
         {
-            var focused = (UIElement)Keyboard.FocusedElement;
-            var source = PresentationSource.FromVisual(focused)
-                ?? throw new InvalidOperationException("ui_watch_keyboard_source_missing");
-            focused.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
+            token.ThrowIfCancellationRequested();
+            var focused = Keyboard.FocusedElement as UIElement ?? window;
+            var source = PresentationSource.FromVisual(focused) ?? throw new InvalidOperationException(step);
+            InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
             {
-                RoutedEvent = Keyboard.KeyDownEvent
+                RoutedEvent = Keyboard.PreviewKeyDownEvent,
+                Source = focused
             });
+        }
+
+        async Task MoveAsync(Key key, object expected, string failure)
+        {
+            step = failure;
+            Press(key);
             var id = ((WatchGridRow)expected).Id;
             await EventuallyAsync(() => graph.Watches.State.Details?.Source.Subscription.Id == id
-                && !graph.Watches.State.SelectionPending, ct);
-            await PumpUiAsync(window);
+                && !graph.Watches.State.SelectionPending, token);
+            await PumpAsync();
+            var grid = Named<DataGrid>(window, "WatchRows");
             Require(grid.ItemContainerGenerator.ContainerFromItem(expected) is DataGridRow
-                { IsSelected: true, IsKeyboardFocusWithin: true }, "ui_watch_keyboard_focus_lost_on_selection");
+                { IsSelected: true, IsKeyboardFocusWithin: true }, step);
         }
 
-        async Task TabToAsync(UIElement target, string failure)
+        async Task OpenCompactDetailsAsync(DataGrid grid, Border details)
         {
-            for (var step = 0; step < 12 && !target.IsKeyboardFocusWithin; step++)
+            step = "ui_watch_keyboard_tab_reentry_failed";
+            await TabToAsync(grid);
+            var row = grid.ItemContainerGenerator.ContainerFromItem(grid.CurrentCell.Item) as DataGridRow;
+            step = "ui_watch_keyboard_enter_details_failed";
+            Press(Key.Enter);
+            await PumpAsync();
+            Require(details.IsVisible && !grid.IsVisible && row is { IsSelected: true }, step);
+        }
+
+        async Task TabToAsync(UIElement target)
+        {
+            for (var count = 0; count < 32 && !target.IsKeyboardFocusWithin; count++)
             {
-                Require(Keyboard.FocusedElement is UIElement focused
-                    && focused.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)), failure);
-                await PumpUiAsync(window);
+                Press(Key.Tab);
+                await PumpAsync();
             }
-            Require(target.IsKeyboardFocusWithin, failure);
+            Require(target.IsKeyboardFocusWithin, step);
         }
     }
 }
