@@ -172,6 +172,130 @@ public sealed class WatchListViewTests
             }
         });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task HighlightFollowsSelectionReloadAndPaging(bool group) => WithViewAsync(async (view, fixture, model) =>
+    {
+        fixture.RowsPerPage = 2;
+        fixture.Add(1);
+        var watch = fixture.Add(2, sections: group
+            ? [fixture.Current(WatchPresentationFixture.Key("002")), fixture.Current(WatchPresentationFixture.Key("003"))]
+            : [fixture.Current(WatchPresentationFixture.Key("002"))]);
+        fixture.Add(3);
+        await model.ReloadCommand.ExecuteAsync();
+        var grid = await LayoutAsync(view);
+        RowAt(grid, 1).IsSelected = true;
+        await LayoutAsync(view);
+        Assert.True(RowAt(grid, 1).IsSelected, "The clicked watch was not highlighted.");
+        Assert.False(RowAt(grid, 0).IsSelected);
+
+        grid.CurrentCell = new(grid.Items[0], grid.Columns[0]);
+        RowAt(grid, 0).IsSelected = true;
+        await LayoutAsync(view);
+        Assert.True(RowAt(grid, 0).IsSelected, "The prior row was not highlighted.");
+        grid.CurrentCell = new(grid.Items[1], grid.Columns[0]);
+        RowAt(grid, 1).IsSelected = true;
+        await LayoutAsync(view);
+        Assert.True(RowAt(grid, 1).IsSelected, "The next row was not highlighted.");
+
+        fixture.Clock.Advance(TimeSpan.FromSeconds(2));
+        model.RefreshAges();
+        await LayoutAsync(view);
+        var afterTick = RowAt(grid, 1).IsSelected;
+
+        fixture.Put(new(watch.Stamp, watch.Subscription, watch.Sections.Select(section => fixture.Current(section.Key, enrolled: 40))));
+        await model.ReloadCommand.ExecuteAsync();
+        await LayoutAsync(view);
+        var afterReload = RowAt(grid, 1).IsSelected;
+        Assert.All(model.State.Details!.Members, member => Assert.Equal("40/40", member.CountsText));
+        await model.NextCommand.ExecuteAsync();
+        await LayoutAsync(view);
+        Assert.False(RowAt(grid, 0).IsSelected);
+        await model.PreviousCommand.ExecuteAsync();
+        await LayoutAsync(view);
+        var afterPaging = RowAt(grid, 1).IsSelected;
+
+        Assert.True(afterTick && afterReload && afterPaging,
+            $"The watch was not highlighted throughout (tick: {afterTick}, reload: {afterReload}, paging: {afterPaging}).");
+    });
+
+    [Fact]
+    public Task TabTargetsFollowListPagingAndDetailsOrder() => WithViewAsync(async (view, fixture, model) =>
+    {
+        fixture.RowsPerPage = 1;
+        var first = fixture.Add(1);
+        fixture.Add(2);
+        await model.ReloadCommand.ExecuteAsync();
+        await model.SelectWatchAsync(first.Subscription.Id);
+        var grid = await LayoutAsync(view);
+        Assert.True(RowAt(grid, 0).IsSelected);
+
+        var next = Children<Button>(view).Single(button => ReferenceEquals(button.Command, model.NextCommand));
+        var pause = Children<Button>(view).Single(button => ReferenceEquals(button.Command, model.PauseCommand));
+        Assert.True(next.IsEnabled && next.IsTabStop && pause.IsEnabled && pause.IsTabStop);
+        var tree = Children<FrameworkElement>(view).ToList();
+        Assert.True(tree.IndexOf(grid) < tree.IndexOf(next) && tree.IndexOf(next) < tree.IndexOf(pause));
+    });
+
+    [Fact]
+    public Task AgeTickUpdatesRenderedStatusAndDetailsAge() => WithViewAsync(async (view, fixture, model) =>
+    {
+        var watch = fixture.Add(1, sections: [fixture.Current(WatchPresentationFixture.Key(), age: TimeSpan.FromSeconds(118))]);
+        await model.ReloadCommand.ExecuteAsync();
+        await model.SelectWatchAsync(watch.Subscription.Id);
+        var grid = await LayoutAsync(view);
+        var details = (Border)view.FindName("DetailsPanel");
+        string Resource(string key) => (string)view.FindResource(key);
+        Assert.DoesNotContain(Children<TextBlock>(RowAt(grid, 0)), text => text.Text == Resource("Ui.Delayed"));
+        Assert.Contains(Children<TextBlock>(details), text => text.Text == string.Format(Resource("Ui.AgeMinute"), 1));
+
+        fixture.Clock.Advance(TimeSpan.FromSeconds(4));
+        model.RefreshAges();
+        await LayoutAsync(view);
+        Assert.Contains(Children<TextBlock>(RowAt(grid, 0)), text => text.Text == Resource("Ui.Delayed"));
+        Assert.Contains(Children<TextBlock>(details), text => text.Text == string.Format(Resource("Ui.AgeMinutes"), 2));
+    });
+
+    [Fact]
+    public Task AgeTickKeepsGroupsMarkedActionAndScrollOnAFullPage() => WithViewAsync(async (view, fixture, model) =>
+    {
+        for (var index = 1; index <= 25; index++)
+        {
+            var key = new SectionKey(index <= 13 ? 2025 : 2026, "2", "1", "F32.102", index.ToString("D3"), "000");
+            fixture.Add(index, sections: [fixture.Current(key)]);
+        }
+        await model.ReloadCommand.ExecuteAsync();
+        var grid = await LayoutAsync(view);
+        Assert.Equal(2, grid.Items.Groups!.Count);
+
+        model.SetMarked(WatchPresentationFixture.Id(1), true);
+        await model.PauseMarkedCommand.ExecuteAsync();
+        Assert.IsType<PauseSubscription>(Assert.Single(fixture.Changes));
+        model.SetMarked(WatchPresentationFixture.Id(2), true);
+        await LayoutAsync(view);
+        var scroll = Children<ScrollViewer>(grid).First();
+        scroll.ScrollToEnd();
+        await LayoutAsync(view);
+        var offset = scroll.VerticalOffset;
+        Assert.True(offset > 0);
+        var summary = model.State.BulkSummary;
+        Assert.NotNull(summary);
+
+        fixture.Clock.Advance(TimeSpan.FromSeconds(2));
+        model.RefreshAges();
+        await LayoutAsync(view);
+        Assert.Equal(25, grid.Items.Count);
+        Assert.Equal(2, grid.Items.Groups!.Count);
+        Assert.Equal(WatchPresentationFixture.Id(2), Assert.Single(model.State.MarkedIds));
+        Assert.Same(summary, model.State.BulkSummary);
+        Assert.Equal(offset, scroll.VerticalOffset);
+        grid.ScrollIntoView(grid.Items[1]);
+        await LayoutAsync(view);
+        var mark = Children<CheckBox>(RowAt(grid, 1)).Single(box => box.Name == "MarkField");
+        Assert.True(mark.IsChecked);
+    });
+
     private static async Task WithViewAsync(Func<MyWatchesView, WatchPresentationFixture, WatchListViewModel, Task> exercise)
     {
         var ui = await Ui.Value.WaitAsync(TimeSpan.FromSeconds(15));
