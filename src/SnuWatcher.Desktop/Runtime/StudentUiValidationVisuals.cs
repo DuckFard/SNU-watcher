@@ -23,7 +23,9 @@ using System.Windows.Threading;
 using SnuWatcher.Windows.Hosting;
 using SnuWatcher.Windows.Presentation.Common;
 using SnuWatcher.Windows.Presentation.Search;
+using SnuWatcher.Desktop.Presentation;
 using SnuWatcher.Windows.Presentation.Watches;
+
 using SnuWatcher.Windows.Presentation.Alerts;
 using SnuWatcher.Windows.Presentation.Settings;
 
@@ -155,9 +157,9 @@ internal static partial class StudentUiValidation
         if (leaf.StartsWith("ui-watches-", StringComparison.Ordinal))
         {
             var compact = await ShowCompactPaneAsync(window, "ListNavigation", narrow);
-            var grid = Visuals<DataGrid>(window).FirstOrDefault(candidate => candidate.IsVisible && candidate.Items.OfType<WatchRow>().Any())
+            var grid = Visuals<DataGrid>(window).FirstOrDefault(candidate => candidate.IsVisible && candidate.Items.OfType<WatchGridRow>().Any())
                 ?? throw new InvalidOperationException("ui_watch_list_missing");
-            RequireVisibleRow(grid, window, item => item is WatchRow, "ui_watch_rows_not_visible", requireIdentifier: false);
+            RequireVisibleRow(grid, window, item => item is WatchGridRow, "ui_watch_rows_not_visible", requireIdentifier: false);
             RequireWatchColumnsVisible(window);
             // Two panes show the list and its selected member together; compact panes show them separately.
             if (!compact) RequireVisibleWatchMember(window);

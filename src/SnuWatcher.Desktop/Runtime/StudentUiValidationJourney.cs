@@ -38,6 +38,7 @@ internal sealed record StudentUiJourney
     public bool TermAfterReconnect { get; init; }
     public bool BrowseAllPaged { get; init; }
     public bool TabTraversal { get; init; }
+    public long WatchListKeyboardMilliseconds { get; init; }
     public bool EnterSearch { get; init; }
     public bool FixedActionIntents { get; init; }
     public bool WatchBackup { get; init; }
@@ -59,7 +60,8 @@ internal static partial class StudentUiValidation
     private static async Task<StudentUiJourney> RunJourneyAsync(RuntimeProfile profile, StudentWindow window,
         StudentDesktopSession graph, WindowsMonitoringHost host, StudentUiValidationSource source,
         StudentUiValidationClock clock, StudentUiValidationActions actions, StudentUiBindingProbe bindings,
-        StudentUiSimulatedNativeControls simulatedNative, List<StudentUiCapture> captures, CancellationToken ct)
+        StudentUiSimulatedNativeControls simulatedNative, List<StudentUiCapture> captures,
+        WatchKeyboardEvidence watchKeyboard, CancellationToken ct)
     {
         var proof = new StudentUiJourney();
         await VerifyTermAfterReconnectAsync(window, graph, host, source, ct);
@@ -206,13 +208,16 @@ internal static partial class StudentUiValidation
         RequireReadableAutomationNames(window, "ui_watch_row_name_unreadable");
         captures.Add(await CaptureAsync(profile, window, "ui-watches-en-normal.png", false, ct));
         _stage = "second_watch";
-        await RequireSecondWatchOpensAsync(window, graph, created.Id, ct);
+        proof = proof with
+        {
+            WatchListKeyboardMilliseconds = await RequireSecondWatchOpensAsync(window, graph, clock, created.Id, watchKeyboard, ct)
+        };
         // A compact reference capture selects the list; lifecycle actions belong to the details pane.
         await ShowCompactPaneAsync(window, "DetailsNavigation", required: false);
 
         _stage = "group_addition";
         source.ShowAdditionalSection();
-        await VerifyGroupAdditionAsync(window, graph, ct);
+        await VerifyGroupAdditionAsync(window, graph, watchKeyboard, ct);
         proof = proof with { GroupAddition = true };
 
         _stage = "bulk_actions";

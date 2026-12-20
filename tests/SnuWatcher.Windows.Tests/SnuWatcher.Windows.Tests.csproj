@@ -6,6 +6,7 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <UseWPF>true</UseWPF>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
   </PropertyGroup>
   <ItemGroup>
     <Using Include="System.IO" />
@@ -16,10 +17,14 @@
     <PackageReference Include="coverlet.collector" Version="10.1.1" PrivateAssets="all" />
     <ProjectReference Include="../../src/SnuWatcher.Windows/SnuWatcher.Windows.csproj" />
     <Compile Include="../../src/SnuWatcher.Desktop/Runtime/StudentUiValidationFailureDiagnostics.cs" Link="StudentUiValidationFailureDiagnostics.cs" />
+    <Compile Include="../../src/SnuWatcher.Desktop/Runtime/StudentUiSpaceRelease.cs" Link="StudentUiSpaceRelease.cs" />
     <Compile Include="../../src/SnuWatcher.Desktop/Presentation/AboutVersion.cs" Link="AboutVersion.cs" />
     <!-- Compile the shipped WPF resources without loading the Windows App SDK executable in the test host. -->
     <Page Include="../../src/SnuWatcher.Desktop/Resources/StudentTheme.xaml;../../src/SnuWatcher.Desktop/Resources/StudentPalette*.xaml;../../src/SnuWatcher.Desktop/Resources/Strings.*.xaml" Link="Resources/%(Filename)%(Extension)" />
     <Compile Include="../../src/SnuWatcher.Desktop/Presentation/Motion.cs;../../src/SnuWatcher.Desktop/Presentation/Paint.cs;../../src/SnuWatcher.Desktop/Presentation/CountText.cs;../../src/SnuWatcher.Desktop/Presentation/ResourceText.cs;../../src/SnuWatcher.Desktop/Presentation/WpfUiDispatcher.cs" Link="Presentation/%(Filename)%(Extension)" />
+    <Page Include="../../src/SnuWatcher.Desktop/Views/MyWatchesView.xaml" Link="Views/MyWatchesView.xaml" />
+    <Compile Include="../../src/SnuWatcher.Desktop/Views/MyWatchesView.xaml.cs" Link="Views/MyWatchesView.xaml.cs" />
+    <Compile Include="../../src/SnuWatcher.Desktop/Presentation/SectionSelectionConverter.cs;../../src/SnuWatcher.Desktop/Presentation/WatchMarkCheckBox.cs;../../src/SnuWatcher.Desktop/Presentation/WatchGridRow.cs;../../src/SnuWatcher.Desktop/Presentation/DatePickerPlaceholder.cs" Link="Presentation/%(Filename)%(Extension)" />
     <None Include="../../src/SnuWatcher.Desktop/Views/MyWatchesView.xaml;../../src/SnuWatcher.Desktop/Views/FindCoursesView.xaml" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
