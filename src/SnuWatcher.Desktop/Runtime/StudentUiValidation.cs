@@ -173,7 +173,8 @@ internal static partial class StudentUiValidation
                     WriteUiResult(profile, new
                     {
                         schemaVersion = 2, codePath = "ui-validation", testStatus = "FAILED", code, stage = _stage,
-                        failureKind = failureKind.ToString(), deadlineCancelled, elapsedMilliseconds = failureElapsedMilliseconds,
+                        failureKind = failureKind.ToString(), failureDetail = (error as WatchFocusException)?.Detail,
+                        deadlineCancelled, elapsedMilliseconds = failureElapsedMilliseconds,
                         budgetSeconds = StudentUiValidationFailureDiagnostics.BudgetSeconds,
                         runId = runId.ToString("N"), processId = Environment.ProcessId, profileGuarded = true,
                         noLiveHttp = true, httpRequests = 0, noOsNotifications = true, nativeNotificationCalls = 0,

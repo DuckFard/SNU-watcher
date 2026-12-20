@@ -28,6 +28,8 @@ public partial class MyWatchesView : UserControl
     private bool applyingState;
     private bool navigatingRows;
 
+    internal event Action<string, UIElement?>? DetailsFocusAttempt;
+
     private static readonly DependencyProperty WatchStateProperty = DependencyProperty.Register(
         "WatchState", typeof(WatchListState), typeof(MyWatchesView),
         new PropertyMetadata(null, (target, change) => ((MyWatchesView)target).ApplyState((WatchListState?)change.NewValue)));
@@ -237,7 +239,11 @@ public partial class MyWatchesView : UserControl
             // Make the destination available, then hand off focus before WPF hides its old owner.
             DetailsPanel.UpdateLayout();
             var target = FirstDetailsTabStop(DetailsPanel) ?? DetailsNavigation;
-            if (keyboardWasInList) target.Focus();
+            if (keyboardWasInList)
+            {
+                var tookFocus = target.Focus();
+                DetailsFocusAttempt?.Invoke(tookFocus ? "target-focused" : "target-focus-rejected", target);
+            }
             else FocusManager.SetFocusedElement(logicalScope!, target);
         }
         if (hideList) ListPanel.Visibility = Visibility.Collapsed;

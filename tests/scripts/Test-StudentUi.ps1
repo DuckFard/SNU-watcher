@@ -416,7 +416,18 @@ $marker = [IO.File]::Open($markerPath, [IO.FileMode]::CreateNew, [IO.FileAccess]
 try { $marker.Write($markerBytes,0,$markerBytes.Length); $marker.Flush() } finally { $marker.Dispose() }
 
 $valid = Invoke-OwnedStudentUi $exe ('--ui-validation=' + $runId) 'valid' $runRoot
-if ($valid.ExitCode -ne 0) { throw ('The private UI child failed; inspect preserved evidence in ' + $runRoot) }
+if ($valid.ExitCode -ne 0) {
+    $failedResultPath = Join-Path $profileRoot ('result-' + $valid.ProcessId + '.json')
+    if (Test-Path -LiteralPath $failedResultPath -PathType Leaf) {
+        try {
+            $failed = Read-UiJson $failedResultPath
+            if ($failed.code -ceq 'ui_watch_keyboard_enter_details_focus_failed' -and $null -ne $failed.failureDetail) {
+                $failed.failureDetail | ConvertTo-Json -Depth 8 -Compress
+            }
+        } catch { Write-Warning 'The private UI focus failure detail could not be read.' }
+    }
+    throw ('The private UI child failed; inspect preserved evidence in ' + $runRoot)
+}
 if ((Get-Item -LiteralPath $valid.Stdout -Force).Length -ne 0 -or (Get-Item -LiteralPath $valid.Stderr -Force).Length -ne 0) {
     throw 'A successful private UI run must leave stdout/stderr empty.'
 }

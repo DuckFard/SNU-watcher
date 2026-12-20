@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -20,6 +21,10 @@ internal static partial class StudentUiValidation
         deadline.CancelAfter(TimeSpan.FromSeconds(12));
         var token = deadline.Token;
         var step = "ui_watch_keyboard_list_missing";
+        var view = Visuals<MyWatchesView>(window).Single(element => element.IsVisible);
+        var list = (Border)view.FindName("ListPanel");
+        var details = (Border)view.FindName("DetailsPanel");
+        using var trace = new WatchFocusTrace(window, list, details, view);
         try
         {
             var compact = await ShowCompactPaneAsync(window, "ListNavigation", required: false).WaitAsync(token);
@@ -64,7 +69,6 @@ internal static partial class StudentUiValidation
             // With two watches the First button is enabled; Previous and Next have nowhere to go.
             step = "ui_watch_keyboard_paging_unreachable";
             await TabToAsync(Named<Button>(window, "FirstWatchPageButton"));
-            var details = Named<Border>(window, "DetailsPanel");
             if (compact)
             {
                 await OpenCompactDetailsAsync(grid, details);
@@ -131,15 +135,16 @@ internal static partial class StudentUiValidation
             await TabToAsync(grid);
             var row = grid.ItemContainerGenerator.ContainerFromItem(grid.CurrentCell.Item) as DataGridRow;
             step = "ui_watch_keyboard_enter_details_failed";
+            var enterStart = trace.Count;
             Press(Key.Enter);
             await PumpAsync();
             Require(details.IsVisible && !grid.IsVisible && row is { IsSelected: true }, step);
             step = "ui_watch_keyboard_enter_details_focus_failed";
             var emptyDetailsNavigationFallback = MyWatchesView.FirstDetailsTabStop(details) is null &&
                 Named<Button>(window, "DetailsNavigation").IsKeyboardFocused;
-            Require(details.IsKeyboardFocusWithin || emptyDetailsNavigationFallback, step);
+            if (!details.IsKeyboardFocusWithin && !emptyDetailsNavigationFallback)
+                throw new WatchFocusException(trace.Capture(enterStart));
 
-            var list = Named<Border>(window, "ListPanel");
             step = "ui_watch_keyboard_tab_returned_to_hidden_list";
             Press(Key.Tab);
             await PumpAsync();
