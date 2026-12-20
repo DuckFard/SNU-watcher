@@ -428,15 +428,144 @@ public sealed class WatchListViewTests
         AssertCompactDetails(view, shown: true);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task CompactTabAcrossRowsKeepsTheListOpen(bool reverse) => WithCompactSelectionAsync(async (view, grid, model) =>
+    {
+        if (reverse)
+        {
+            await model.SelectWatchAsync(WatchPresentationFixture.Id(2));
+            view.ShowList();
+            await LayoutAsync(view, width: 720);
+        }
+
+        var from = RowAt(grid, reverse ? 1 : 0);
+        var to = reverse ? 0 : 1;
+        var cell = reverse ? CellIn(from) : Children<DataGridCell>(from).Last();
+        SendKey(view, cell, Key.Tab, Keyboard.PreviewKeyDownEvent);
+        // A detached DataGrid cannot move native focus. Commit the selection from the forward or reverse Tab move.
+        grid.CurrentCell = new(grid.Items[to], grid.Columns[reverse ? grid.Columns.Count - 1 : 0]);
+        RowAt(grid, to).IsSelected = true;
+        SendKey(view, cell, Key.Tab, Keyboard.KeyDownEvent);
+        await LayoutAsync(view, width: 720);
+
+        Assert.Equal(WatchPresentationFixture.Id(to + 1), model.State.SelectedId);
+        Assert.True(RowAt(grid, to).IsSelected);
+        AssertCompactDetails(view, shown: false);
+    });
+
+    [Fact]
+    public Task CompactTabOutDoesNotSuppressLaterAutomationSelection() => WithCompactSelectionAsync(async (view, grid, _) =>
+    {
+        var cell = Children<DataGridCell>(RowAt(grid, 0)).Last();
+        SendKey(view, cell, Key.Tab, Keyboard.PreviewKeyDownEvent);
+        SendKey(view, cell, Key.Tab, Keyboard.KeyDownEvent);
+        FocusManager.SetFocusedElement(view, (Button)view.FindName("FirstWatchPageButton"));
+        var peer = new DataGridItemAutomationPeer(grid.Items[1], new DataGridAutomationPeer(grid));
+        ((ISelectionItemProvider)peer.GetPattern(PatternInterface.SelectionItem)).Select();
+        await LayoutAsync(view, width: 720);
+
+        Assert.True(RowAt(grid, 1).IsSelected);
+        AssertCompactDetails(view, shown: true);
+    });
+
     [Fact]
     public Task CompactClickOnSelectedRowOpensDetails() => WithCompactSelectionAsync((view, grid, _) =>
     {
         var row = RowAt(grid, 0);
+        SendMouse(CellIn(row), Mouse.PreviewMouseDownEvent);
         SendMouse(CellIn(row), Mouse.MouseUpEvent);
         Assert.True(row.IsSelected);
         AssertCompactDetails(view, shown: true);
         return Task.CompletedTask;
     });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task CompactCrossRowMouseReleaseDoesNotOpenDetails(bool startOnMark) =>
+        WithCompactSelectionAsync(async (view, grid, _) =>
+        {
+            var first = RowAt(grid, 0);
+            UIElement press = startOnMark ? Children<WatchMarkCheckBox>(first).Single() : CellIn(first);
+            SendMouse(press, Mouse.PreviewMouseDownEvent);
+            SendMouse(CellIn(RowAt(grid, 1)), Mouse.MouseUpEvent);
+            await LayoutAsync(view, width: 720);
+
+            Assert.True(first.IsSelected);
+            AssertCompactDetails(view, shown: false);
+        });
+
+    [Fact]
+    public Task CompactClickOnAnotherRowWaitsForMatchingRelease() => WithCompactSelectionAsync(async (view, grid, model) =>
+    {
+        var row = RowAt(grid, 1);
+        var cell = CellIn(row);
+        SendMouse(cell, Mouse.PreviewMouseDownEvent);
+        // DataGrid ordinarily selects on the bubbling press after this preview.
+        row.IsSelected = true;
+        Assert.Equal(WatchPresentationFixture.Id(2), model.State.SelectedId);
+        AssertCompactDetails(view, shown: false);
+
+        SendMouse(cell, Mouse.MouseUpEvent);
+        await LayoutAsync(view, width: 720);
+        Assert.True(row.IsSelected);
+        AssertCompactDetails(view, shown: true);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task CompactHandoffRespectsFocusAtDispatch(bool useAncestorFallback) =>
+        WithCompactSelectionAsync(async (view, grid, model) =>
+        {
+            var list = (Border)view.FindName("ListPanel");
+            var details = (Border)view.FindName("DetailsPanel");
+            var pause = Children<Button>(details).Single(button => ReferenceEquals(button.Command, model.PauseCommand));
+            var outside = (Button)view.FindName("ListNavigation");
+            var attempts = new List<(string Status, UIElement? Target)>();
+            view.DetailsFocusAttempt += (status, target) => attempts.Add((status, target));
+            FocusManager.SetIsFocusScope(view, true);
+            // WPF cannot own native focus without an active window. Supply its focus observations in the
+            // test thread, then let the real visibility change and Input-priority callback run.
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var writeFlag = typeof(UIElement).GetMethod("WriteFlag", flags)!;
+            var focusWithin = Enum.Parse(writeFlag.GetParameters()[0].ParameterType, "IsKeyboardFocusWithinCache");
+            var visible = Enum.Parse(writeFlag.GetParameters()[0].ParameterType, "IsVisibleCache");
+            var keyboard = Keyboard.PrimaryDevice;
+            var focus = typeof(KeyboardDevice).GetField("_focus", flags)!;
+            var previous = focus.GetValue(keyboard);
+            try
+            {
+                writeFlag.Invoke(list, [focusWithin, true]);
+                SendKey(view, CellIn(RowAt(grid, 0)), Key.Enter, Keyboard.PreviewKeyDownEvent);
+                Assert.Contains(attempts, attempt => attempt.Status == "handoff-queued");
+                writeFlag.Invoke(list, [focusWithin, false]);
+                writeFlag.Invoke(details, [visible, true]);
+                writeFlag.Invoke(pause, [visible, true]);
+                UIElement owner = useAncestorFallback ? view : outside;
+                FocusManager.SetFocusedElement(view, owner);
+                focus.SetValue(keyboard, owner);
+                await LayoutAsync(view, width: 720);
+
+                if (useAncestorFallback)
+                    Assert.Contains(attempts, attempt => ReferenceEquals(attempt.Target, pause));
+                else
+                {
+                    Assert.Contains(attempts, attempt => attempt.Status == "handoff-focus-moved" && ReferenceEquals(attempt.Target, outside));
+                    Assert.DoesNotContain(attempts, attempt => ReferenceEquals(attempt.Target, pause));
+                    Assert.Same(outside, FocusManager.GetFocusedElement(view));
+                }
+            }
+            finally
+            {
+                focus.SetValue(keyboard, previous);
+                writeFlag.Invoke(list, [focusWithin, false]);
+                writeFlag.Invoke(details, [visible, false]);
+                writeFlag.Invoke(pause, [visible, false]);
+            }
+        });
 
     [Fact]
     public Task CompactEnterOnSelectedRowOpensDetails() => WithCompactSelectionAsync((view, grid, _) =>

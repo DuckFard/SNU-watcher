@@ -17,6 +17,7 @@
     <PackageReference Include="coverlet.collector" Version="10.1.1" PrivateAssets="all" />
     <ProjectReference Include="../../src/SnuWatcher.Windows/SnuWatcher.Windows.csproj" />
     <Compile Include="../../src/SnuWatcher.Desktop/Runtime/StudentUiValidationFailureDiagnostics.cs" Link="StudentUiValidationFailureDiagnostics.cs" />
+    <Compile Include="../../src/SnuWatcher.Desktop/Runtime/StudentUiSpaceRelease.cs" Link="StudentUiSpaceRelease.cs" />
     <Compile Include="../../src/SnuWatcher.Desktop/Presentation/AboutVersion.cs" Link="AboutVersion.cs" />
     <!-- Compile the shipped WPF resources without loading the Windows App SDK executable in the test host. -->
     <Page Include="../../src/SnuWatcher.Desktop/Resources/StudentTheme.xaml;../../src/SnuWatcher.Desktop/Resources/StudentPalette*.xaml;../../src/SnuWatcher.Desktop/Resources/Strings.*.xaml" Link="Resources/%(Filename)%(Extension)" />

@@ -71,23 +71,15 @@ internal static partial class StudentUiValidation
     private static async Task WaitForPhysicalReleaseAsync(Window window, WatchKeyboardEvidence evidence,
         GroupAdditionSpaceTrace trace, CancellationToken ct)
     {
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(TimeSpan.FromSeconds(3));
-        try
-        {
-            while (JourneyMouseState.PhysicalLeftDown)
+        var failure = await StudentUiSpaceRelease.WaitWhileHeldAsync(
+            () => (JourneyMouseState.PhysicalLeftDown, false),
+            async token =>
             {
-                await Task.Delay(TimeSpan.FromMilliseconds(25), deadline.Token);
-                await PumpUiAsync(window).WaitAsync(deadline.Token);
-            }
-        }
-        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
-        {
-            ct.ThrowIfCancellationRequested();
-            var mouse = evidence.SampleMouse(window, "group-space-physical-release-deadline");
-            if (mouse.PhysicalLeftDown)
-                throw new GroupAdditionSpaceException("ui_addition_mouse_button_held", trace.Complete());
-        }
-        ct.ThrowIfCancellationRequested();
+                await Task.Delay(TimeSpan.FromMilliseconds(25), token);
+                await PumpUiAsync(window).WaitAsync(token);
+            }, TimeSpan.FromSeconds(3), ct);
+        if (failure is null) return;
+        evidence.SampleMouse(window, "group-space-physical-release-deadline");
+        throw new GroupAdditionSpaceException(failure, trace.Complete());
     }
 }
