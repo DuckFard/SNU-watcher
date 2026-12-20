@@ -279,6 +279,8 @@
   <sys:String x:Key="Ui.ClockChanged">Observation time needs rechecking</sys:String>
   <sys:String x:Key="Ui.WatchLabelInvalid">Enter a watch name with 1–120 characters.</sys:String>
   <sys:String x:Key="Ui.WatchSavedReloadFailed">Watch saved. Its latest status could not be loaded.</sys:String>
+  <sys:String x:Key="Ui.WatchRemoved">Your watch was removed.</sys:String>
+  <sys:String x:Key="Ui.WatchRemovedReloadFailed">Watch removed. The watch list could not be refreshed.</sys:String>
   <sys:String x:Key="Ui.PageRestarted">The watchlist changed. The current page was reloaded.</sys:String>
   <sys:String x:Key="Ui.PageHistoryLimit">Older page history was cleared. Use First page to return to the beginning.</sys:String>
   <sys:String x:Key="Ui.SelectWatch">Select a watch to see its sections and controls.</sys:String>
@@ -289,6 +291,14 @@
   <sys:String x:Key="Ui.SourceRestricted">Source access is paused</sys:String>
   <sys:String x:Key="Ui.SourceChanged">Source data could not be read</sys:String>
   <sys:String x:Key="Ui.Age">Observation age</sys:String>
+  <sys:String x:Key="Ui.AgeUnknown">—</sys:String>
+  <sys:String x:Key="Ui.AgeUnderMinute">Less than a minute</sys:String>
+  <sys:String x:Key="Ui.AgeMinute">{0} minute</sys:String>
+  <sys:String x:Key="Ui.AgeMinutes">{0} minutes</sys:String>
+  <sys:String x:Key="Ui.AgeHour">{0} hour</sys:String>
+  <sys:String x:Key="Ui.AgeHours">{0} hours</sys:String>
+  <sys:String x:Key="Ui.AgeDay">{0} day</sys:String>
+  <sys:String x:Key="Ui.AgeDays">{0} days</sys:String>
   <sys:String x:Key="Ui.MemberCount">Sections in this watch</sys:String>
   <sys:String x:Key="Ui.WatchDetailsUnavailable">Watch details are unavailable.</sys:String>
   <sys:String x:Key="Ui.RefreshDeferred">The check is waiting for its permitted time.</sys:String>

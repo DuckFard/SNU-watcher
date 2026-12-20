@@ -273,6 +273,37 @@
     </Setter>
   </Style>
 
+  <!-- Keep the native date-entry and calendar parts, including the localized watermark. -->
+  <Style x:Key="Student.DateField" TargetType="DatePicker">
+    <Style.Resources>
+      <Style TargetType="DatePickerTextBox">
+        <Setter Property="Background" Value="{DynamicResource Snu.Surface}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Snu.Ink}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource Snu.Ink}"/>
+        <Style.Triggers>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter Property="Background" Value="{DynamicResource Snu.DisabledFill}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Snu.DisabledText}"/>
+          </Trigger>
+        </Style.Triggers>
+      </Style>
+    </Style.Resources>
+    <Setter Property="Background" Value="{DynamicResource Snu.Surface}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Snu.FieldBorder}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="BorderBrush" Value="{DynamicResource Snu.FieldBorderHover}"/>
+      </Trigger>
+      <Trigger Property="IsKeyboardFocusWithin" Value="True">
+        <Setter Property="BorderBrush" Value="{DynamicResource Snu.Focus}"/>
+      </Trigger>
+      <Trigger Property="IsEnabled" Value="False">
+        <Setter Property="Background" Value="{DynamicResource Snu.DisabledFill}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Snu.DisabledBorder}"/>
+      </Trigger>
+    </Style.Triggers>
+  </Style>
   <!-- Every check box: a rounded square that turns blue when checked and blue-edged on hover. -->
   <Style TargetType="CheckBox">
     <Setter Property="Foreground" Value="{DynamicResource Snu.Ink}"/>
@@ -516,6 +547,11 @@
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value>
     </Setter>
+  </Style>
+
+  <!-- Header elements inherit through the logical TabItem, so read the visual presenter's foreground explicitly. -->
+  <Style x:Key="Student.TabLabel" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource AncestorType=ContentPresenter}}"/>
   </Style>
 
   <!-- Sub-tabs inside a page (details / watch selection, compact pane switch). -->

@@ -306,8 +306,8 @@
     <!-- Compact layouts display one full-height pane rather than splitting a short viewport. -->
     <TabControl x:Name="CompactPaneSelector" Grid.Row="1" Height="36" Margin="0,0,0,6" Visibility="Collapsed" Style="{DynamicResource Student.Tabs}"
                 SelectionChanged="OnCompactPaneChanged" AutomationProperties.Name="{DynamicResource Ui.FindCourses}">
-      <TabItem><TabItem.Header><TextBlock Text="{DynamicResource Ui.Results}"/></TabItem.Header></TabItem>
-      <TabItem><TabItem.Header><TextBlock Text="{DynamicResource Ui.Details}"/></TabItem.Header></TabItem>
+      <TabItem><TabItem.Header><TextBlock Style="{StaticResource Student.TabLabel}" Text="{DynamicResource Ui.Results}"/></TabItem.Header></TabItem>
+      <TabItem><TabItem.Header><TextBlock Style="{StaticResource Student.TabLabel}" Text="{DynamicResource Ui.Details}"/></TabItem.Header></TabItem>
     </TabControl>
     <Grid x:Name="ContentLayout" Grid.Row="2">
       <Grid.ColumnDefinitions>
@@ -560,13 +560,13 @@
       <!-- Section details and the watch form, as two tabs with the full side height. -->
       <Border x:Name="SideStack" Grid.Column="1" Style="{DynamicResource Student.Card}" Padding="16,6,16,12" Margin="0">
         <TabControl x:Name="SidePanel" Style="{DynamicResource Student.Tabs}" AutomationProperties.Name="{DynamicResource Ui.Details}">
-          <TabItem><TabItem.Header><TextBlock Text="{DynamicResource Ui.Details}" TextWrapping="Wrap"/></TabItem.Header>
+          <TabItem><TabItem.Header><TextBlock Style="{StaticResource Student.TabLabel}" Text="{DynamicResource Ui.Details}" TextWrapping="Wrap"/></TabItem.Header>
             <views:CourseDetailsView DataContext="{Binding Details}"/>
           </TabItem>
           <TabItem>
             <TabItem.Header>
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="{DynamicResource Ui.WatchSelected}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <TextBlock Style="{StaticResource Student.TabLabel}" Text="{DynamicResource Ui.WatchSelected}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                 <!-- How many sections are ticked, so the tab says what it will watch. -->
                 <Border CornerRadius="9" MinWidth="18" Padding="5,0" Margin="6,0,0,0" Background="{DynamicResource Snu.Blue}" VerticalAlignment="Center">
                   <Border.Style><Style TargetType="Border"><Style.Triggers>

@@ -243,6 +243,13 @@ public sealed record WatchMemberRow
     public string LastCheckText => WatchFormatting.Time(Health.LastCompletedAttemptAtUtc);
     /// <summary>The row's accessible name: WPF names a grid row after its item, so this is what a screen reader says.</summary>
     public override string ToString() => AccessibleName.Of(Identifier);
-    /// <summary>Age of the original successful observation; no false zero for missing/future facts.</summary>
-    public string AgeText => Health.Age?.ToString("c", System.Globalization.CultureInfo.InvariantCulture) ?? "—";
+    /// <summary>Localized age of the original successful observation in its largest whole unit.</summary>
+    public WatchCountMessage AgeMessage => Health.Age switch
+    {
+        null => new("Ui.AgeUnknown"),
+        { Days: > 0 } age => new(age.Days == 1 ? "Ui.AgeDay" : "Ui.AgeDays", age.Days),
+        { Hours: > 0 } age => new(age.Hours == 1 ? "Ui.AgeHour" : "Ui.AgeHours", age.Hours),
+        { Minutes: > 0 } age => new(age.Minutes == 1 ? "Ui.AgeMinute" : "Ui.AgeMinutes", age.Minutes),
+        _ => new("Ui.AgeUnderMinute"),
+    };
 }

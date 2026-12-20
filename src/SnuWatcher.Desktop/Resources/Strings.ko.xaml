@@ -279,6 +279,8 @@
   <sys:String x:Key="Ui.ClockChanged">조회 시간을 다시 확인해야 함</sys:String>
   <sys:String x:Key="Ui.WatchLabelInvalid">1~120자로 관심 강좌 이름을 입력하세요.</sys:String>
   <sys:String x:Key="Ui.WatchSavedReloadFailed">관심 강좌를 저장했습니다. 최신 상태는 불러오지 못했습니다.</sys:String>
+  <sys:String x:Key="Ui.WatchRemoved">관심 강좌를 삭제했습니다.</sys:String>
+  <sys:String x:Key="Ui.WatchRemovedReloadFailed">관심 강좌를 삭제했습니다. 관심 강좌 목록을 새로 불러오지 못했습니다.</sys:String>
   <sys:String x:Key="Ui.PageRestarted">관심 강좌 목록이 변경되어 현재 페이지를 다시 불러왔습니다.</sys:String>
   <sys:String x:Key="Ui.PageHistoryLimit">오래된 페이지 기록을 지웠습니다. 처음으로 돌아가려면 첫 페이지를 누르세요.</sys:String>
   <sys:String x:Key="Ui.SelectWatch">관심 강좌를 선택해 포함된 강좌와 관리 기능을 확인하세요.</sys:String>
@@ -289,6 +291,14 @@
   <sys:String x:Key="Ui.SourceRestricted">사이트 접속이 일시 중지됨</sys:String>
   <sys:String x:Key="Ui.SourceChanged">사이트 데이터를 읽을 수 없음</sys:String>
   <sys:String x:Key="Ui.Age">조회 후 경과 시간</sys:String>
+  <sys:String x:Key="Ui.AgeUnknown">—</sys:String>
+  <sys:String x:Key="Ui.AgeUnderMinute">1분 미만</sys:String>
+  <sys:String x:Key="Ui.AgeMinute">{0}분</sys:String>
+  <sys:String x:Key="Ui.AgeMinutes">{0}분</sys:String>
+  <sys:String x:Key="Ui.AgeHour">{0}시간</sys:String>
+  <sys:String x:Key="Ui.AgeHours">{0}시간</sys:String>
+  <sys:String x:Key="Ui.AgeDay">{0}일</sys:String>
+  <sys:String x:Key="Ui.AgeDays">{0}일</sys:String>
   <sys:String x:Key="Ui.MemberCount">포함된 강좌 수</sys:String>
   <sys:String x:Key="Ui.WatchDetailsUnavailable">관심 강좌의 상세 정보를 불러올 수 없습니다.</sys:String>
   <sys:String x:Key="Ui.RefreshDeferred">허용된 조회 시간을 기다리는 중입니다.</sys:String>
