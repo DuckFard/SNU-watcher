@@ -7,6 +7,8 @@ using System.Windows.Threading;
 using System.Xml.Linq;
 using SnuWatcher.Application.Persistence;
 using SnuWatcher.Core;
+using SnuWatcher.Desktop.Presentation;
+using SnuWatcher.Windows.Presentation.Watches;
 using Xunit;
 
 namespace SnuWatcher.Windows.Tests.Presentation.Watches;
@@ -165,9 +167,145 @@ public sealed class WatchDisplayTests
         Assert.Equal(basedOn, (string?)style.Element(Presentation + "Style")?.Attribute("BasedOn"));
     }
 
-    private static readonly XNamespace Presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
-    private static XDocument ReadWatchView() => XDocument.Load(Path.Combine(AppContext.BaseDirectory, "MyWatchesView.xaml"));
+    [Fact]
+    public void ActualTabLabelsUseTheHeaderForegroundStyle()
+    {
+        var view = ReadView("FindCoursesView");
+        var tabs = view.Descendants(Presentation + "TabControl")
+            .Where(tab => (string?)tab.Attribute("Style") == "{DynamicResource Student.Tabs}");
+        Assert.Equal(2, tabs.Count());
+        var headers = tabs.SelectMany(tab => tab.Descendants(Presentation + "TabItem.Header")).ToArray();
+        Assert.Equal(4, headers.Length);
+        foreach (var header in headers)
+        {
+            var label = Assert.Single(header.Descendants(Presentation + "TextBlock"),
+                text => (string?)text.Attribute("Foreground") != "{DynamicResource Snu.OnBlue}");
+            var key = (string?)label.Attribute("Text");
+            Assert.True((string?)label.Attribute("Style") == "{StaticResource Student.TabLabel}",
+                $"Find courses header {key} must use Student.TabLabel.");
+        }
+    }
 
+    [Theory]
+    [InlineData(false, "Ui.WatchRemoved")]
+    [InlineData(true, "Ui.WatchRemovedReloadFailed")]
+    public Task CompactDetailsDisplaysConfirmedRemoval(bool failReload, string expectedKey) => OnStaWithDispatcherAsync(async () =>
+    {
+        await using var fixture = new WatchPresentationFixture();
+        var watch = fixture.Add(1);
+        var model = fixture.ViewModel;
+        await model.ReloadCommand.ExecuteAsync();
+        await model.SelectWatchAsync(watch.Subscription.Id);
+        fixture.Change = (change, _) =>
+        {
+            var receipt = fixture.Apply(change);
+            fixture.FailReads = failReload;
+            return Task.FromResult(receipt);
+        };
+        var view = ReadView("MyWatchesView");
+        var details = view.Descendants(Presentation + "Border").Single(element => (string?)element.Attribute(Xaml + "Name") == "DetailsPanel");
+        var status = details.Descendants(Presentation + "TextBlock")
+            .Where(element => (string?)element.Attribute(Xaml + "Name") == "CompactRemovalMessage")
+            .Select(element => new XElement(element)).ToArray();
+        foreach (var element in status)
+        {
+            var key = element.Attribute(XNamespace.Get("clr-namespace:SnuWatcher.Desktop.Presentation") + "ResourceText.Key")!;
+            element.SetAttributeValue(XNamespace.Get("clr-namespace:SnuWatcher.Desktop.Presentation;assembly=SnuWatcher.Windows.Tests")
+                + "ResourceText.Key", key.Value);
+            key.Remove();
+        }
+        var panel = (StackPanel)XamlReader.Parse(new XElement(Presentation + "StackPanel",
+            new XAttribute(XNamespace.Xmlns + "x", Xaml),
+            new XElement(Presentation + "StackPanel", new XAttribute(Xaml + "Name", "CompactNavigation")), status).ToString());
+        panel.Resources.MergedDictionaries.Add(Dictionary("Strings.en"));
+        panel.DataContext = model;
+        var navigation = (StackPanel)panel.FindName("CompactNavigation");
+        await panel.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+        Assert.DoesNotContain(panel.Children.OfType<TextBlock>(), text => text.Visibility == Visibility.Visible);
+
+        await model.RemoveCommand.ExecuteAsync();
+        panel.Measure(new(640, 352));
+        panel.Arrange(new(0, 0, 640, 352));
+        await panel.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+        panel.UpdateLayout();
+
+        var message = Assert.Single(panel.Children.OfType<TextBlock>());
+        Assert.Equal(Visibility.Visible, message.Visibility);
+        Assert.True(message.ActualHeight > 0);
+        Assert.Equal((string)panel.FindResource(expectedKey), message.Text);
+        panel.Resources.MergedDictionaries[0] = Dictionary("Strings.ko");
+        Assert.Equal((string)panel.FindResource(expectedKey), message.Text);
+        navigation.Visibility = Visibility.Collapsed;
+        Assert.Equal(Visibility.Collapsed, message.Visibility);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task GroupedGridKeepsSelectionAcrossHealthRefresh(bool group) => OnStaWithDispatcherAsync(async () =>
+    {
+        await using var fixture = new WatchPresentationFixture();
+        await using var model = new WatchListViewModel(fixture, fixture, fixture,
+            new WpfUiDispatcher(Dispatcher.CurrentDispatcher), fixture.Clock, () => fixture.AppliedTarget, _ => "2학기");
+        fixture.Add(1);
+        var key = WatchPresentationFixture.Key("002");
+        var other = fixture.Current(WatchPresentationFixture.Key("003"));
+        var watch = fixture.Add(2, sections: group ? [fixture.Current(key), other] : [fixture.Current(key)]);
+
+        var view = ReadView("MyWatchesView");
+        var data = view.Descendants(Presentation + "CollectionViewSource").Single();
+        var selector = view.Descendants(Presentation + "DataGrid").Single(element => (string?)element.Attribute(Xaml + "Name") == "WatchRows");
+        var gridMarkup = new XElement(Presentation + "DataGrid", selector.Attributes().Where(attribute =>
+            attribute.Name == Xaml + "Name" || attribute.Name.LocalName is "ItemsSource" or "SelectedItem" or "IsSynchronizedWithCurrentItem"));
+        var host = (Grid)XamlReader.Parse(new XElement(Presentation + "Grid", new XAttribute(XNamespace.Xmlns + "x", Xaml),
+            new XElement(Presentation + "Grid.Resources", new XElement(data)), gridMarkup).ToString());
+        host.DataContext = model;
+        var grid = (DataGrid)host.FindName("WatchRows");
+        await model.ReloadCommand.ExecuteAsync();
+        host.Measure(new(480, 350));
+        host.Arrange(new(0, 0, 480, 350));
+        await host.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+        var original = model.State.Rows.Single(row => row.Id == watch.Subscription.Id);
+        Assert.Contains(original, grid.Items.Cast<object>());
+        Assert.NotEmpty(grid.Items.Groups!);
+
+        var detailsOpened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(model.State) && model.State is { SelectionPending: false, Details: not null })
+                detailsOpened.TrySetResult();
+        };
+        grid.SetCurrentValue(DataGrid.SelectedItemProperty, original);
+        await detailsOpened.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var updated = fixture.Current(key, enrolled: 40);
+        fixture.Put(new(watch.Stamp, watch.Subscription, group ? [updated, other] : [updated]));
+
+        await model.ReloadCommand.ExecuteAsync();
+        await host.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+        host.UpdateLayout();
+
+        var refreshed = model.State.Rows.Single(row => row.Id == watch.Subscription.Id);
+        Assert.NotSame(original, refreshed);
+        if (group) Assert.Equal(original, refreshed);
+        else Assert.NotEqual(original.Health, refreshed.Health);
+        Assert.Equal("40/40", model.State.Details!.Members.First(member => member.Key == key).CountsText);
+        Assert.Equal(refreshed, Assert.IsType<WatchRow>(grid.SelectedItem));
+    });
+
+    private static Task OnStaWithDispatcherAsync(Func<Task> action) => OnStaAsync(() =>
+    {
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        var frame = new DispatcherFrame();
+        var task = dispatcher.InvokeAsync(action).Task.Unwrap();
+        _ = task.ContinueWith(_ => dispatcher.BeginInvoke(() => frame.Continue = false), TaskScheduler.Default);
+        Dispatcher.PushFrame(frame);
+        task.GetAwaiter().GetResult();
+    });
+
+    private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+    private static readonly XNamespace Presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+    private static XDocument ReadWatchView() => ReadView("MyWatchesView");
+    private static XDocument ReadView(string name) => XDocument.Load(Path.Combine(AppContext.BaseDirectory, name + ".xaml"));
 
     private static void AddTheme(ResourceDictionary resources, bool highContrast)
     {

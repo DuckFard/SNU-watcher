@@ -169,6 +169,31 @@
     <Border x:Name="DetailsPanel" Grid.Row="1" Grid.Column="1" Style="{StaticResource Student.Card}" Padding="10" Margin="0">
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
+          <!-- The wide layout already displays removal feedback in the list beside this pane. -->
+          <TextBlock x:Name="CompactRemovalMessage" present:ResourceText.Key="{Binding State.MessageKey}"
+                     Margin="0,0,0,6" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Setter Property="Visibility" Value="Collapsed"/>
+                <Style.Triggers>
+                  <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                      <Condition Binding="{Binding ElementName=CompactNavigation, Path=Visibility}" Value="Visible"/>
+                      <Condition Binding="{Binding State.MessageKey}" Value="Ui.WatchRemoved"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible"/>
+                  </MultiDataTrigger>
+                  <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                      <Condition Binding="{Binding ElementName=CompactNavigation, Path=Visibility}" Value="Visible"/>
+                      <Condition Binding="{Binding State.MessageKey}" Value="Ui.WatchRemovedReloadFailed"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible"/>
+                  </MultiDataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
           <TextBlock Text="{DynamicResource Ui.SelectWatch}">
             <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Student.Label}"><Setter Property="Visibility" Value="Collapsed"/>
               <Style.Triggers><DataTrigger Binding="{Binding State.Details}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
