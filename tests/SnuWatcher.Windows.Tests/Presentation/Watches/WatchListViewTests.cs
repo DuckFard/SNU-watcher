@@ -9,6 +9,9 @@ using SnuWatcher.Windows.Presentation.Shell;
 using SnuWatcher.Windows.Tests.Presentation.Shell;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Input;
 using Xunit;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -328,6 +331,174 @@ public sealed class WatchListViewTests
         Assert.True(row.IsSelected);
     });
 
+    [Fact]
+    public Task RemovingSelectionKeepsTheModelsRowHighlighted() => WithViewAsync(async (view, fixture, model) =>
+    {
+        var first = fixture.Add(1);
+        fixture.Add(2);
+        await model.ReloadCommand.ExecuteAsync();
+        await model.SelectWatchAsync(first.Subscription.Id);
+        var grid = await LayoutAsync(view);
+
+        RowAt(grid, 0).IsSelected = false;
+        await LayoutAsync(view);
+
+        Assert.Equal(first.Subscription.Id, model.State.SelectedId);
+        Assert.True(RowAt(grid, 0).IsSelected, "Removing selection cleared the model's selected row highlight.");
+        Assert.False(RowAt(grid, 1).IsSelected);
+    });
+
+    [Fact]
+    public Task RejectedSelectionKeepsTheModelsRowHighlighted() => WithViewAsync(async (view, fixture, model) =>
+    {
+        var first = fixture.Add(1);
+        fixture.Add(2);
+        await model.ReloadCommand.ExecuteAsync();
+        await model.SelectWatchAsync(first.Subscription.Id);
+        var grid = await LayoutAsync(view);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Change = async (change, token) =>
+        {
+            await release.Task.WaitAsync(token);
+            return fixture.Apply(change);
+        };
+
+        var mutation = model.PauseCommand.ExecuteAsync();
+        try
+        {
+            await ShellFixture.EventuallyAsync(() => model.State.IsMutating);
+            grid.SetCurrentValue(DataGrid.SelectedItemProperty, grid.Items[1]);
+            await LayoutAsync(view);
+
+            Assert.Equal(first.Subscription.Id, model.State.SelectedId);
+            Assert.True(RowAt(grid, 0).IsSelected, "A rejected selection cleared the model's selected row highlight.");
+            Assert.False(RowAt(grid, 1).IsSelected);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await mutation;
+        }
+    });
+
+    [Fact]
+    public Task SelectionAfterDisposalIsIgnored() => WithViewAsync(async (view, fixture, model) =>
+    {
+        var first = fixture.Add(1);
+        fixture.Add(2);
+        await model.ReloadCommand.ExecuteAsync();
+        await model.SelectWatchAsync(first.Subscription.Id);
+        var grid = await LayoutAsync(view);
+        await model.DisposeAsync();
+
+        Assert.Null(Record.Exception(() => grid.SetCurrentValue(DataGrid.SelectedItemProperty, grid.Items[1])));
+        await LayoutAsync(view);
+        Assert.Equal(first.Subscription.Id, model.State.SelectedId);
+        Assert.True(RowAt(grid, 0).IsSelected);
+        Assert.False(RowAt(grid, 1).IsSelected);
+    });
+
+    [Fact]
+    public Task CompactArrowKeyKeepsTheListOpen() => WithCompactSelectionAsync(async (view, grid, model) =>
+    {
+        var cell = CellIn(RowAt(grid, 0));
+        SendKey(view, cell, Key.Down, Keyboard.PreviewKeyDownEvent);
+        // WPF cannot move keyboard focus offscreen. Commit the selection Down makes between its routed events.
+        grid.CurrentCell = new(grid.Items[1], grid.Columns[0]);
+        RowAt(grid, 1).IsSelected = true;
+        SendKey(view, cell, Key.Down, Keyboard.KeyDownEvent);
+        await LayoutAsync(view, width: 720);
+
+        Assert.Equal(WatchPresentationFixture.Id(2), model.State.SelectedId);
+        Assert.True(RowAt(grid, 1).IsSelected);
+        AssertCompactDetails(view, shown: false);
+    });
+
+    [Fact]
+    public Task CompactAutomationSelectionOpensDetails() => WithCompactSelectionAsync(async (view, grid, model) =>
+    {
+        FocusManager.SetFocusedElement(view, CellIn(RowAt(grid, 0)));
+        var peer = new DataGridItemAutomationPeer(grid.Items[1], new DataGridAutomationPeer(grid));
+        ((ISelectionItemProvider)peer.GetPattern(PatternInterface.SelectionItem)).Select();
+        Assert.True(RowAt(grid, 1).IsSelected);
+        await LayoutAsync(view, width: 720);
+        Assert.Equal(WatchPresentationFixture.Id(2), model.State.SelectedId);
+        AssertCompactDetails(view, shown: true);
+    });
+
+    [Fact]
+    public Task CompactClickOnSelectedRowOpensDetails() => WithCompactSelectionAsync((view, grid, _) =>
+    {
+        var row = RowAt(grid, 0);
+        SendMouse(CellIn(row), Mouse.MouseUpEvent);
+        Assert.True(row.IsSelected);
+        AssertCompactDetails(view, shown: true);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task CompactEnterOnSelectedRowOpensDetails() => WithCompactSelectionAsync((view, grid, _) =>
+    {
+        var row = RowAt(grid, 0);
+        SendKey(view, CellIn(row), Key.Enter, Keyboard.PreviewKeyDownEvent);
+        Assert.True(row.IsSelected);
+        AssertCompactDetails(view, shown: true);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task CompactMarkClickKeepsTheListAndSelection() => WithCompactSelectionAsync(async (view, grid, model) =>
+    {
+        var row = RowAt(grid, 1);
+        var mark = Children<WatchMarkCheckBox>(row).Single();
+        SendMouse(mark, Mouse.PreviewMouseDownEvent);
+        SendMouse(mark, Mouse.MouseUpEvent);
+        await LayoutAsync(view, width: 720);
+
+        Assert.Equal(WatchPresentationFixture.Id(2), Assert.Single(model.State.MarkedIds));
+        Assert.True(RowAt(grid, 0).IsSelected);
+        Assert.False(RowAt(grid, 1).IsSelected);
+        AssertCompactDetails(view, shown: false);
+    });
+
+    private static Task WithCompactSelectionAsync(Func<MyWatchesView, DataGrid, WatchListViewModel, Task> exercise) =>
+        WithViewAsync(async (view, fixture, model) =>
+        {
+            var first = fixture.Add(1);
+            fixture.Add(2);
+            await model.ReloadCommand.ExecuteAsync();
+            await LayoutAsync(view, width: 720);
+            await model.SelectWatchAsync(first.Subscription.Id);
+            AssertCompactDetails(view, shown: true);
+            view.ShowList();
+            var grid = await LayoutAsync(view, width: 720);
+            Assert.True(RowAt(grid, 0).IsSelected);
+            await exercise(view, grid, model);
+        });
+
+    private static void AssertCompactDetails(MyWatchesView view, bool shown)
+    {
+        var list = (Border)view.FindName("ListPanel");
+        var details = (Border)view.FindName("DetailsPanel");
+        Assert.Equal(shown ? Visibility.Collapsed : Visibility.Visible, list.Visibility);
+        Assert.Equal(shown ? Visibility.Visible : Visibility.Collapsed, details.Visibility);
+    }
+
+    private static void SendMouse(UIElement target, RoutedEvent routedEvent) =>
+        target.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+        { RoutedEvent = routedEvent });
+
+    private static void SendKey(MyWatchesView view, UIElement target, Key key, RoutedEvent routedEvent) =>
+        target.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, new OffscreenInputSource(view), Environment.TickCount, key)
+        { RoutedEvent = routedEvent });
+
+    private sealed class OffscreenInputSource(Visual root) : PresentationSource
+    {
+        public override Visual RootVisual { get; set; } = root;
+        public override bool IsDisposed => false;
+        protected override CompositionTarget GetCompositionTargetCore() => null!;
+    }
+
     private static async Task WithViewAsync(Func<MyWatchesView, WatchPresentationFixture, WatchListViewModel, Task> exercise)
     {
         var ui = await Ui.Value.WaitAsync(TimeSpan.FromSeconds(15));
@@ -364,10 +535,10 @@ public sealed class WatchListViewTests
         return ready.Task;
     }
 
-    private static async Task<DataGrid> LayoutAsync(MyWatchesView view)
+    private static async Task<DataGrid> LayoutAsync(MyWatchesView view, double width = 1200)
     {
-        view.Measure(new(1200, 520));
-        view.Arrange(new(0, 0, 1200, 520));
+        view.Measure(new(width, 520));
+        view.Arrange(new(0, 0, width, 520));
         await view.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
         view.UpdateLayout();
         return (DataGrid)view.FindName("WatchRows");
