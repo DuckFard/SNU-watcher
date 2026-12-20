@@ -133,6 +133,14 @@ internal static partial class StudentUiValidation
             Press(Key.Enter);
             await PumpAsync();
             Require(details.IsVisible && !grid.IsVisible && row is { IsSelected: true }, step);
+            step = "ui_watch_keyboard_enter_details_focus_failed";
+            Require(details.IsKeyboardFocusWithin, step);
+
+            var list = Named<Border>(window, "ListPanel");
+            step = "ui_watch_keyboard_tab_returned_to_hidden_list";
+            Press(Key.Tab);
+            await PumpAsync();
+            Require(Keyboard.FocusedElement is UIElement { IsVisible: true } && !list.IsKeyboardFocusWithin, step);
         }
 
         async Task TabToAsync(UIElement target)

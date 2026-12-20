@@ -461,6 +461,20 @@ public sealed class WatchListViewTests
         AssertCompactDetails(view, shown: false);
     });
 
+    [Fact]
+    public Task CompactAppSelectionKeepsLogicalFocusOutsideTheList() => WithCompactSelectionAsync(async (view, _, model) =>
+    {
+        FocusManager.SetIsFocusScope(view, true);
+        var navigation = (Button)view.FindName("ListNavigation");
+        FocusManager.SetFocusedElement(view, navigation);
+
+        await model.SelectWatchAsync(WatchPresentationFixture.Id(2));
+        await LayoutAsync(view, width: 720);
+
+        AssertCompactDetails(view, shown: true);
+        Assert.Same(navigation, FocusManager.GetFocusedElement(view));
+    });
+
     private static Task WithCompactSelectionAsync(Func<MyWatchesView, DataGrid, WatchListViewModel, Task> exercise) =>
         WithViewAsync(async (view, fixture, model) =>
         {
