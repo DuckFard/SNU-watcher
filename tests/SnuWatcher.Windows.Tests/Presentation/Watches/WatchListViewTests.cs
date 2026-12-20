@@ -504,6 +504,45 @@ public sealed class WatchListViewTests
         Assert.Same(navigation, FocusManager.GetFocusedElement(view));
     });
 
+    [Theory]
+    [InlineData(false, "Ui.WatchRemoved")]
+    [InlineData(true, "Ui.WatchRemovedReloadFailed")]
+    public Task CompactDetailsDisplaysConfirmedRemoval(bool failReload, string expectedKey) =>
+        WithViewAsync(async (view, fixture, model) =>
+        {
+            var watch = fixture.Add(1);
+            await LayoutAsync(view, width: 720);
+            await model.SelectWatchAsync(watch.Subscription.Id);
+            await LayoutAsync(view, width: 720);
+            var message = (TextBlock)view.FindName("CompactRemovalMessage");
+            Assert.Equal(Visibility.Collapsed, message.Visibility);
+            fixture.Change = (change, _) =>
+            {
+                var receipt = fixture.Apply(change);
+                fixture.FailReads = failReload;
+                return Task.FromResult(receipt);
+            };
+
+            await model.RemoveCommand.ExecuteAsync();
+            await LayoutAsync(view, width: 720);
+
+            AssertCompactDetails(view, shown: true);
+            Assert.Equal(expectedKey, model.State.MessageKey);
+            Assert.Equal(Visibility.Visible, message.Visibility);
+            Assert.True(message.ActualHeight > 0);
+            Assert.Equal((string)view.FindResource(expectedKey), message.Text);
+
+            view.Resources.MergedDictionaries.Add(new()
+            {
+                Source = new("/SnuWatcher.Windows.Tests;component/Resources/Strings.ko.xaml", UriKind.Relative)
+            });
+            await LayoutAsync(view, width: 720);
+            Assert.Equal((string)view.FindResource(expectedKey), message.Text);
+
+            await LayoutAsync(view);
+            Assert.Equal(Visibility.Collapsed, message.Visibility);
+        });
+
     private static Task WithCompactSelectionAsync(Func<MyWatchesView, DataGrid, WatchListViewModel, Task> exercise) =>
         WithViewAsync(async (view, fixture, model) =>
         {
