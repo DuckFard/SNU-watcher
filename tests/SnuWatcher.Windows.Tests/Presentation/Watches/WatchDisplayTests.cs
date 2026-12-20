@@ -13,6 +13,7 @@ using Xunit;
 
 namespace SnuWatcher.Windows.Tests.Presentation.Watches;
 
+[Collection(WpfResourceCollection.Name)]
 public sealed class WatchDisplayTests
 {
     [Theory]

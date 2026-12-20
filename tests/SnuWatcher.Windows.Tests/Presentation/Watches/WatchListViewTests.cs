@@ -21,6 +21,7 @@ using SnuWatcher.Windows.Presentation.Watches;
 
 namespace SnuWatcher.Windows.Tests.Presentation.Watches;
 
+[Collection(WpfResourceCollection.Name)]
 public sealed class WatchListViewTests
 {
     private static readonly Lazy<Task<Dispatcher>> Ui = new(StartDispatcher);
