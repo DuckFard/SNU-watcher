@@ -151,7 +151,7 @@ internal static partial class StudentUiValidation
             var panes = Visuals<TabControl>(window).FirstOrDefault(control => control.IsVisible && control.Name == "CompactPaneSelector");
             if (panes is not null) { panes.SelectedIndex = 0; await PumpUiAsync(window); }
             RequireVisibleRow(Named<DataGrid>(window, "ResultsGrid"), window,
-                item => item is CourseSearchItem course && course.Row.Key == StudentUiValidationSource.Key012,
+                item => item is CourseResultRow course && course.Key == StudentUiValidationSource.Key012,
                 "ui_search_rows_not_visible", requireIdentifier: true);
         }
         if (leaf.StartsWith("ui-watches-", StringComparison.Ordinal))

@@ -107,7 +107,7 @@ internal static partial class StudentUiValidation
         results.ScrollIntoView(item); results.UpdateLayout();
         var row = results.ItemContainerGenerator.ContainerFromItem(item) as DataGridRow
             ?? throw new InvalidOperationException("ui_result_row_not_realized");
-        var check = Visuals<CheckBox>(row).FirstOrDefault(box => box.DataContext is CourseSearchItem)
+        var check = Visuals<CheckBox>(row).FirstOrDefault(box => box.DataContext is CourseResultRow)
             ?? throw new InvalidOperationException("ui_result_selection_missing");
         if (check.IsChecked == ticked) return;
         check.SetCurrentValue(ToggleButton.IsCheckedProperty, ticked);

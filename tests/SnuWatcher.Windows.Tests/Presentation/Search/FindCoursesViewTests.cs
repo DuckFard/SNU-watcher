@@ -2,6 +2,7 @@ using SnuWatcher.Application.Sources;
 using SnuWatcher.Desktop.Presentation;
 using SnuWatcher.Desktop.Views;
 using SnuWatcher.Windows.Presentation.Search;
+using SnuWatcher.Windows.Tests.Presentation.Shell;
 using SnuWatcher.Windows.Tests.Presentation.Watches;
 using System.Windows;
 using System.Windows.Controls;
@@ -18,22 +19,237 @@ namespace SnuWatcher.Windows.Tests.Presentation.Search;
 public sealed class FindCoursesViewTests(ITestOutputHelper output)
 {
     [Fact]
-    public async Task TickingASectionWithSpaceKeepsTheSelectedRowAndKeyboardFocus()
+    public Task TickingASectionWithSpaceKeepsTheSelectedRowAndKeyboardFocus() => WithViewAsync(1200, async (view, model) =>
     {
-        var dispatcher = await WatchListViewTests.GetDispatcherAsync();
-        await dispatcher.InvokeAsync(ExerciseAsync).Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(15));
+        var grid = Assert.IsType<DataGrid>(view.FindName("ResultsGrid"));
+        Assert.Equal(2, grid.Items.Count);
+        var item = model.Model.State.Rows[0];
+        var row = Assert.IsType<DataGridRow>(grid.ItemContainerGenerator.ContainerFromIndex(0));
+        row.IsSelected = true;
+        await ShellFixture.EventuallyAsync(() => model.Details.Model.State.Key is not null);
+        await LayoutAsync(view);
+        var check = Assert.Single(WatchListViewTests.Children<CheckBox>(row));
+        Assert.False(item.IsSelected);
+        Assert.Empty(model.WatchSelection.Model.State.Rows);
+        Keyboard.Focus(check);
+        Assert.True(check.IsKeyboardFocused,
+            $"Initial keyboard focus expected on the section checkbox. Actual: {DescribeFocus()}.");
+        output.WriteLine($"Initial keyboard focus: {DescribeFocus()}, IsKeyboardFocused={check.IsKeyboardFocused}.");
+
+        var source = Assert.IsType<HwndSource>(PresentationSource.FromVisual(check));
+        var clicked = false;
+        check.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, _) => clicked = true), true);
+        SendSpace(check, source, Keyboard.PreviewKeyDownEvent);
+        var leftButtonAtKeyUp = Mouse.LeftButton;
+        SendSpace(check, source, Keyboard.PreviewKeyUpEvent);
+        await LayoutAsync(view);
+
+        var updatedItem = model.Model.State.Rows.Single(result => result.Row.Key == item.Row.Key);
+        var watchContainsSection = model.WatchSelection.Model.State.Rows.Any(section => section.Key == item.Row.Key);
+        var tick = $"Model tick: Click={clicked}, IsSelected={updatedItem.IsSelected}, WatchSelection={watchContainsSection}, Mouse.LeftButton before KeyUp={leftButtonAtKeyUp}.";
+        output.WriteLine(tick);
+        Assert.True(clicked && updatedItem.IsSelected && watchContainsSection, tick);
+
+        var updatedIndex = model.Model.State.Rows.IndexOf(updatedItem);
+        var updatedRow = grid.ItemContainerGenerator.ContainerFromIndex(updatedIndex) as DataGridRow;
+        var sameRow = ReferenceEquals(row, updatedRow);
+        var rowResult = $"Row: exists={updatedRow is not null}, IsSelected={updatedRow?.IsSelected}, same instance={sameRow}.";
+        var focusResult = $"Focus: {DescribeFocus()}, inside result row={updatedRow?.IsKeyboardFocusWithin == true}.";
+        output.WriteLine(rowResult);
+        output.WriteLine(focusResult);
+        Assert.Multiple(
+            () => Assert.True(updatedRow is { IsSelected: true } && sameRow, rowResult),
+            () => Assert.True(updatedRow?.IsKeyboardFocusWithin == true, focusResult));
+    });
+
+    [Theory]
+    [InlineData(1200)]
+    [InlineData(760)]
+    public Task CheckboxClicksKeepDetailsAndUpdateTheWatchPanel(int width) => WithViewAsync(width, async (view, model) =>
+    {
+        var grid = GridIn(view);
+        var row = RowAt(grid, 0);
+        var key = model.Model.State.Rows[0].Row.Key;
+        row.IsSelected = true;
+        await ShellFixture.EventuallyAsync(() => model.Details.Model.State.Key is not null);
+        await LayoutAsync(view);
+        Assert.Equal(key, model.Details.Model.State.Key);
+        var check = Assert.Single(WatchListViewTests.Children<CheckBox>(row));
+        var side = Assert.IsType<TabControl>(view.FindName("SidePanel"));
+        var compactPane = Assert.IsType<TabControl>(view.FindName("CompactPaneSelector"));
+        Assert.Equal(0, side.SelectedIndex);
+
+        ClickCheckBox(check, true);
+        await LayoutAsync(view);
+        Assert.True(RowAt(grid, 0).IsSelected);
+        Assert.Equal(key, model.Details.Model.State.Key);
+        Assert.Equal(key, Assert.Single(model.WatchSelection.Model.State.Rows).Key);
+
+        if (width < 900)
+        {
+            Assert.Equal(0, compactPane.SelectedIndex);
+            Assert.Equal(0, side.SelectedIndex);
+            Assert.True(grid.IsVisible);
+            Click(Assert.IsType<Button>(view.FindName("CompactWatchButton")));
+            await LayoutAsync(view);
+            Assert.Equal(1, compactPane.SelectedIndex);
+            Assert.False(grid.IsVisible);
+        }
+        Assert.Equal(1, side.SelectedIndex);
+        Assert.Contains(WatchListViewTests.Children<ListBox>(side),
+            list => list.IsVisible && list.Items.OfType<CourseSearchRow>().Any(section => section.Key == key));
+
+        if (width < 900)
+        {
+            compactPane.SelectedIndex = 0;
+            await LayoutAsync(view);
+        }
+        ClickCheckBox(Assert.Single(WatchListViewTests.Children<CheckBox>(RowAt(grid, 0))), false);
+        await LayoutAsync(view);
+        Assert.False(model.Model.State.Rows[0].IsSelected);
+        Assert.Empty(model.WatchSelection.Model.State.Rows);
+        Assert.False(Assert.Single(WatchListViewTests.Children<CheckBox>(RowAt(grid, 0))).IsChecked);
+        Assert.True(RowAt(grid, 0).IsSelected);
+        Assert.Equal(key, model.Details.Model.State.Key);
+    });
+
+    [Fact]
+    public Task SameKeysUpdateAllCellsAndKeepFocusThroughALanguageSwitch() => WithViewAsync(1200, async (view, model) =>
+    {
+        var grid = GridIn(view);
+        var key = model.Model.State.Rows[0].Row.Key;
+        ClickCheckBox(Assert.Single(WatchListViewTests.Children<CheckBox>(RowAt(grid, 0))), true);
+        await LayoutAsync(view);
+        var row = RowAt(grid, 0);
+        var check = Assert.Single(WatchListViewTests.Children<CheckBox>(row));
+        Keyboard.Focus(check);
+        Assert.True(check.IsKeyboardFocused, DescribeFocus());
+
+        var state = model.Model.State;
+        var latest = new CourseSearchRow(key, "Updated name", "Updated instructor", "Updated department",
+            "Updated schedule", 17, 120, 27, "수강신청인원/정원(재학생)", SearchQueries.Now)
+            { Classification = "[학사] [전선]", Credits = 3 };
+        model.Model.Replace(state with { Rows = state.Rows.SetItem(0, state.Rows[0] with { Row = latest }) });
+        await LayoutAsync(view);
+
+        var updatedRow = RowAt(grid, 0);
+        Assert.Contains((string)view.FindResource("Ui.Enrollment"), RowText(updatedRow));
+        foreach (var expected in new[] { "[학사] [전선]", "Updated name", "Updated instructor", "Updated department",
+            key.CourseCode, $"({key.Section})", $"({latest.QuotaLabel})", "17 / 120", "27", "3", "103", "Updated schedule" })
+            Assert.Contains(expected, RowText(updatedRow));
+
+        var english = (string)view.FindResource("Ui.Enrollment");
+        view.Resources.MergedDictionaries.Add(new()
+        {
+            Source = new("/SnuWatcher.Windows.Tests;component/Resources/Strings.ko.xaml", UriKind.Relative)
+        });
+        await LayoutAsync(view);
+        var korean = (string)view.FindResource("Ui.Enrollment");
+        Assert.NotEqual(english, korean);
+        Assert.Contains(korean, RowText(RowAt(grid, 0)));
+        Assert.DoesNotContain(english, RowText(RowAt(grid, 0)));
+        Assert.True(Assert.Single(WatchListViewTests.Children<CheckBox>(RowAt(grid, 0))).IsChecked);
+        Assert.Equal(key, Assert.Single(model.WatchSelection.Model.State.Rows).Key);
+        Assert.Multiple(
+            () => Assert.Same(row, RowAt(grid, 0)),
+            () => Assert.True(check.IsKeyboardFocused, DescribeFocus()));
+    });
+
+    [Fact]
+    public Task PagingAndSearchingReplaceTheRowsAndClearThePreviousSelection() => WithViewAsync(1200, async (view, model) =>
+    {
+        var grid = GridIn(view);
+        var firstItem = grid.Items[0];
+        var first = RowAt(grid, 0);
+        first.IsSelected = true;
+        await LayoutAsync(view);
+        ClickCheckBox(Assert.Single(WatchListViewTests.Children<CheckBox>(first)), true);
+        await LayoutAsync(view);
+        Assert.Single(model.WatchSelection.Model.State.Rows);
+
+        Click(Assert.IsType<Button>(view.FindName("NextPageButton")));
+        await model.PageCommand.LatestExecution;
+        await LayoutAsync(view);
+        Assert.Equal(2, model.Model.State.CurrentPage);
+        Assert.Equal(-1, grid.SelectedIndex);
+        Assert.Null(model.Details.Model.State.Key);
+        Assert.Empty(model.WatchSelection.Model.State.Rows);
+        Assert.NotSame(firstItem, grid.Items[0]);
+        var pageTwoItem = grid.Items[0];
+        var pageTwoRow = RowAt(grid, 0);
+        Assert.False(Assert.Single(WatchListViewTests.Children<CheckBox>(pageTwoRow)).IsChecked);
+        pageTwoRow.IsSelected = true;
+        await ShellFixture.EventuallyAsync(() => model.Details.Model.State.Key is not null);
+        await LayoutAsync(view);
+        Assert.True(pageTwoRow.IsSelected);
+        Assert.Equal(model.Model.State.Rows[0].Row.Key, model.Details.Model.State.Key);
+
+        ClickCheckBox(Assert.Single(WatchListViewTests.Children<CheckBox>(pageTwoRow)), true);
+        await model.SearchCommand.ExecuteAsync();
+        await LayoutAsync(view);
+        Assert.Equal(1, model.Model.State.CurrentPage);
+        Assert.NotSame(pageTwoItem, grid.Items[0]);
+        Assert.Equal(-1, grid.SelectedIndex);
+        Assert.Null(model.Details.Model.State.Key);
+        Assert.Empty(model.WatchSelection.Model.State.Rows);
+        Assert.False(Assert.Single(WatchListViewTests.Children<CheckBox>(RowAt(grid, 0))).IsChecked);
+    });
+
+    [Fact]
+    public Task ReorderingTheSameKeysRebuildsItemsAndReselectsByKey() => WithViewAsync(1200, async (view, model) =>
+    {
+        var grid = GridIn(view);
+        var state = model.Model.State;
+        var key = state.Rows[0].Row.Key;
+        var firstItem = grid.Items[0];
+        RowAt(grid, 0).IsSelected = true;
+        await ShellFixture.EventuallyAsync(() => model.Details.Model.State.Key == key);
+
+        model.Model.Replace(state with { Rows = [state.Rows[1], state.Rows[0]] });
+        await LayoutAsync(view);
+
+        Assert.NotSame(firstItem, grid.Items[1]);
+        Assert.Equal(1, grid.SelectedIndex);
+        Assert.True(RowAt(grid, 1).IsSelected);
+        Assert.Equal(key, model.Details.Model.State.Key);
+    });
+
+    private static DataGrid GridIn(FindCoursesView view) => Assert.IsType<DataGrid>(view.FindName("ResultsGrid"));
+
+    private static DataGridRow RowAt(DataGrid grid, int index) =>
+        Assert.IsType<DataGridRow>(grid.ItemContainerGenerator.ContainerFromIndex(index));
+
+    private static string[] RowText(DataGridRow row) =>
+        WatchListViewTests.Children<TextBlock>(row).Where(text => text.IsVisible).Select(text => text.Text).ToArray();
+
+    private static void Click(ButtonBase button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+    private static void ClickCheckBox(CheckBox check, bool ticked)
+    {
+        // ToggleButton sets IsChecked before raising Click for a mouse action.
+        check.SetCurrentValue(CheckBox.IsCheckedProperty, ticked);
+        Click(check);
     }
 
-    private async Task ExerciseAsync()
+    private static async Task WithViewAsync(int width, Func<FindCoursesView, CourseSearchViewModel, Task> exercise)
+    {
+        var dispatcher = await WatchListViewTests.GetDispatcherAsync();
+        await dispatcher.InvokeAsync(() => ExerciseAsync(width, exercise)).Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(15));
+    }
+
+    private static async Task ExerciseAsync(int width, Func<FindCoursesView, CourseSearchViewModel, Task> exercise)
     {
         var queries = new SearchQueries
         {
             SearchHandler = (query, _) =>
             {
                 var first = SearchQueries.Result(query).Data!.Rows.Single();
+                if (query.Page == 2)
+                    first = SearchQueries.Row(new(query.Year, first.Key.SemesterCode, first.Key.DetailSemesterCode,
+                        first.Key.CourseCode, "014", first.Key.SubsubjectCode));
                 return Task.FromResult(new SourceRead<CourseSearchData>(SourceReadStatus.Complete,
                     new(query, [first, SearchQueries.Row(new(query.Year, first.Key.SemesterCode,
-                        first.Key.DetailSemesterCode, first.Key.CourseCode, "013", first.Key.SubsubjectCode))], pagesFetched: 1, totalCount: 2),
+                        first.Key.DetailSemesterCode, first.Key.CourseCode, "013", first.Key.SubsubjectCode))], pagesFetched: 1, totalCount: 4, lastPage: 2),
                     [], SearchQueries.Now));
             }
         };
@@ -45,7 +261,7 @@ public sealed class FindCoursesViewTests(ITestOutputHelper output)
             WindowStartupLocation = WindowStartupLocation.Manual,
             Left = SystemParameters.VirtualScreenLeft - 1400,
             Top = SystemParameters.VirtualScreenTop - 900,
-            Width = 1200,
+            Width = width,
             Height = 720,
             ShowInTaskbar = false,
             ShowActivated = false,
@@ -63,43 +279,7 @@ public sealed class FindCoursesViewTests(ITestOutputHelper output)
             await model.SearchCommand.ExecuteAsync();
             await LayoutAsync(view);
 
-            var grid = Assert.IsType<DataGrid>(view.FindName("ResultsGrid"));
-            Assert.Equal(2, grid.Items.Count);
-            var item = Assert.IsType<CourseSearchItem>(grid.Items[0]);
-            var row = Assert.IsType<DataGridRow>(grid.ItemContainerGenerator.ContainerFromItem(item));
-            row.IsSelected = true;
-            await LayoutAsync(view);
-            var check = Assert.Single(WatchListViewTests.Children<CheckBox>(row));
-            Assert.False(item.IsSelected);
-            Assert.Empty(model.WatchSelection.Model.State.Rows);
-            Keyboard.Focus(check);
-            Assert.True(check.IsKeyboardFocused,
-                $"Initial keyboard focus expected on the section checkbox. Actual: {DescribeFocus()}.");
-            output.WriteLine($"Initial keyboard focus: {DescribeFocus()}, IsKeyboardFocused={check.IsKeyboardFocused}.");
-
-            var source = Assert.IsType<HwndSource>(PresentationSource.FromVisual(check));
-            var clicked = false;
-            check.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, _) => clicked = true), true);
-            SendSpace(check, source, Keyboard.PreviewKeyDownEvent);
-            var leftButtonAtKeyUp = Mouse.LeftButton;
-            SendSpace(check, source, Keyboard.PreviewKeyUpEvent);
-            await LayoutAsync(view);
-
-            var updatedItem = model.Model.State.Rows.Single(result => result.Row.Key == item.Row.Key);
-            var watchContainsSection = model.WatchSelection.Model.State.Rows.Any(section => section.Key == item.Row.Key);
-            var tick = $"Model tick: Click={clicked}, IsSelected={updatedItem.IsSelected}, WatchSelection={watchContainsSection}, Mouse.LeftButton before KeyUp={leftButtonAtKeyUp}.";
-            output.WriteLine(tick);
-            Assert.True(clicked && updatedItem.IsSelected && watchContainsSection, tick);
-
-            var updatedRow = grid.ItemContainerGenerator.ContainerFromItem(updatedItem) as DataGridRow;
-            var sameRow = ReferenceEquals(row, updatedRow);
-            var rowResult = $"Row: exists={updatedRow is not null}, IsSelected={updatedRow?.IsSelected}, same instance={sameRow}.";
-            var focusResult = $"Focus: {DescribeFocus()}, inside result row={updatedRow?.IsKeyboardFocusWithin == true}.";
-            output.WriteLine(rowResult);
-            output.WriteLine(focusResult);
-            Assert.Multiple(
-                () => Assert.True(updatedRow is { IsSelected: true } && sameRow, rowResult),
-                () => Assert.True(updatedRow?.IsKeyboardFocusWithin == true, focusResult));
+            await exercise(view, model);
         }
         finally
         {

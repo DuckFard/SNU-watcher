@@ -89,7 +89,7 @@ internal static partial class StudentUiValidation
         await InvokeCommandAsync(window, graph.Search.SearchCommand, ct);
         await ShowSearchPaneAsync(window, details: false);
         RequireVisibleRow(Named<DataGrid>(window, "ResultsGrid"), window,
-            item => item is CourseSearchItem row && row.Row.Key == StudentUiValidationSource.Key012,
+            item => item is CourseResultRow row && row.Key == StudentUiValidationSource.Key012,
             "ui_actual_search_row_unreachable", requireIdentifier: true);
         result = result with { SearchRowReachable = true, SearchControlsReachable = true }; progress(result);
         captures.Add(await CaptureActualAsync(profile, window, "ui-actual-search.png", ct));
@@ -146,7 +146,7 @@ internal static partial class StudentUiValidation
         await NavigateAsync(window, graph, StudentPage.FindCourses);
         await ShowSearchPaneAsync(window, details: false);
         RequireVisibleRow(Named<DataGrid>(window, "ResultsGrid"), window,
-            item => item is CourseSearchItem row && row.Row.Key == StudentUiValidationSource.Key012,
+            item => item is CourseResultRow row && row.Key == StudentUiValidationSource.Key012,
             "ui_small_search_row_unreachable", requireIdentifier: true);
         // Even at 640x352 the course page names the term every search uses, and it can be scrolled into view.
         var korean = (window.TryFindResource("Ui.Settings") as string) == "설정";
