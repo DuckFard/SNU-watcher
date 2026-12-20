@@ -47,7 +47,7 @@ public sealed class WatchListEdgeTests
         await fixture.ViewModel.SelectWatchAsync(WatchPresentationFixture.Id(1));
         var member = fixture.ViewModel.State.Details!.Members[0];
         Assert.Equal("Ui.NotChecked", member.OutcomeKey);
-        Assert.Equal("—", member.AgeText);
+        Assert.Equal("Ui.AgeUnknown", member.AgeMessage.Key);
         Assert.Equal("F32.102 012", member.Identifier);
         // Grid rows are named after ToString(): the watch's name and section, never a record dump.
         Assert.Equal(uncheckedRow.Label + ", F32.102 012", uncheckedRow.ToString());
@@ -56,7 +56,7 @@ public sealed class WatchListEdgeTests
         var future = fixture.ViewModel.State.Details!.Members[0];
         Assert.Equal("Ui.ClockChanged", future.DataStateKey);
         Assert.Equal("Ui.Unknown", future.AvailabilityKey);
-        Assert.Equal("—", future.AgeText);
+        Assert.Equal("Ui.AgeUnknown", future.AgeMessage.Key);
         Assert.Equal("Ui.CheckSuccess", future.OutcomeKey);
     }
 

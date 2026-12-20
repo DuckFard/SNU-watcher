@@ -55,6 +55,7 @@ internal static partial class StudentUiValidation
         await ShowCompactPaneAsync(window, "DetailsNavigation", required: false);
         await InvokeCommandAsync(window, graph.Watches.RemoveCommand, ct);
         await EventuallyAsync(() => graph.Watches.State.Rows.Length == 1 && !graph.Watches.State.IsMutating, ct);
+        Require(graph.Watches.State.MessageKey == "Ui.WatchRemoved", "ui_second_watch_remove_message_failed");
         await SelectWatchRowAsync(window, graph, firstId, ct);
         Require(!HasFailed(graph), "ui_second_watch_open_failed");
 

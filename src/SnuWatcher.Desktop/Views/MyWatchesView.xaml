@@ -258,7 +258,7 @@
               </TextBox>
             </DockPanel>
             <CheckBox Content="{DynamicResource Ui.NoExpiry}" IsChecked="{Binding NoExpiry}" Margin="0,2,0,8">
-              <CheckBox.Style><Style TargetType="CheckBox"><Style.Triggers>
+              <CheckBox.Style><Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}"><Style.Triggers>
                 <DataTrigger Binding="{Binding State.IsMutating}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
               </Style.Triggers></Style></CheckBox.Style>
             </CheckBox>
@@ -266,7 +266,7 @@
             <WrapPanel Margin="0,4,0,10">
               <DatePicker x:Name="ExpiryField" SelectedDate="{Binding ExpiryDate}" MinHeight="34" MinWidth="150" Margin="0,0,8,8"
                           AutomationProperties.Name="{DynamicResource Ui.ThroughDate}" present:DatePickerPlaceholder.Text="{DynamicResource Ui.SelectDate}">
-                <DatePicker.Style><Style TargetType="DatePicker"><Style.Triggers>
+                <DatePicker.Style><Style TargetType="DatePicker" BasedOn="{StaticResource Student.DateField}"><Style.Triggers>
                   <DataTrigger Binding="{Binding NoExpiry}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
                   <DataTrigger Binding="{Binding State.IsMutating}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
                 </Style.Triggers></Style></DatePicker.Style>
@@ -306,7 +306,7 @@
               <TextBlock Grid.Row="2" Text="{DynamicResource Ui.LatestOutcome}" Style="{StaticResource Watch.Fact}" Margin="0,2,12,6"/>
               <TextBlock Grid.Row="2" Grid.Column="1" present:ResourceText.Key="{Binding SelectedMember.OutcomeKey}" Style="{StaticResource Watch.Fact}"/>
               <TextBlock Grid.Row="3" Text="{DynamicResource Ui.Age}" Style="{StaticResource Watch.Fact}" Margin="0,2,12,6"/>
-              <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SelectedMember.AgeText}" Style="{StaticResource Watch.Fact}"/>
+              <TextBlock Grid.Row="3" Grid.Column="1" present:CountText.Message="{Binding SelectedMember.AgeMessage}" Style="{StaticResource Watch.Fact}"/>
               <TextBlock Grid.Row="4" Text="{DynamicResource Ui.Seats}" Style="{StaticResource Watch.Fact}" Margin="0,2,12,6"/>
               <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding SelectedMember.CurrentSeatsText}" Style="{StaticResource Watch.Fact}"/>
             </Grid>
