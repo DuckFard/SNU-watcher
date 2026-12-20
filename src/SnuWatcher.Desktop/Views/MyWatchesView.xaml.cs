@@ -214,12 +214,21 @@ public partial class MyWatchesView : UserControl
     private void ApplyPanelVisibility()
     {
         if (CompactNavigation is null) return;
+        var hideList = compact == true && showingDetails;
+        var moveFocus = hideList && ListPanel.Visibility == Visibility.Visible && ListPanel.IsKeyboardFocusWithin;
         CompactNavigation.Visibility = compact == true ? Visibility.Visible : Visibility.Collapsed;
-        ListPanel.Visibility = compact == true && showingDetails ? Visibility.Collapsed : Visibility.Visible;
+        ListPanel.Visibility = hideList ? Visibility.Collapsed : Visibility.Visible;
         DetailsPanel.Visibility = compact == true && !showingDetails ? Visibility.Collapsed : Visibility.Visible;
         ListNavigation.FontWeight = showingDetails ? FontWeights.Normal : FontWeights.SemiBold;
         DetailsNavigation.FontWeight = showingDetails ? FontWeights.SemiBold : FontWeights.Normal;
         ListNavigation.BorderThickness = new(showingDetails ? 1 : 2);
         DetailsNavigation.BorderThickness = new(showingDetails ? 2 : 1);
+
+        if (moveFocus)
+        {
+            DetailsPanel.UpdateLayout();
+            if (!DetailsPanel.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)) || !DetailsPanel.IsKeyboardFocusWithin)
+                DetailsNavigation.Focus();
+        }
     }
 }
