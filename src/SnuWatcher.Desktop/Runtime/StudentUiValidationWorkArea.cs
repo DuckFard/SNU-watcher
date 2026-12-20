@@ -9,7 +9,6 @@ using SnuWatcher.Desktop.Presentation;
 using SnuWatcher.Windows.Hosting;
 using SnuWatcher.Windows.Presentation.Search;
 using SnuWatcher.Windows.Presentation.Shell;
-using SnuWatcher.Windows.Presentation.Watches;
 using Forms = System.Windows.Forms;
 
 namespace SnuWatcher.Desktop.Runtime;
@@ -101,9 +100,9 @@ internal static partial class StudentUiValidation
             && !graph.Watches.State.IsLoading && !graph.Watches.State.SelectionPending, ct);
         var listNavigation = Visuals<Button>(window).FirstOrDefault(button => button.IsVisible && button.Name == "ListNavigation");
         if (listNavigation is not null) { InvokeButton(listNavigation); await PumpUiAsync(window); }
-        var grid = Visuals<DataGrid>(window).FirstOrDefault(candidate => candidate.IsVisible && candidate.Items.OfType<WatchRow>().Any())
+        var grid = Visuals<DataGrid>(window).FirstOrDefault(candidate => candidate.IsVisible && candidate.Items.OfType<WatchGridRow>().Any())
             ?? throw new InvalidOperationException("ui_actual_watch_list_missing");
-        RequireVisibleRow(grid, window, item => item is WatchRow row && row.Id == proof.WatchId,
+        RequireVisibleRow(grid, window, item => item is WatchGridRow row && row.Id == proof.WatchId,
             "ui_actual_watch_row_unreachable", requireIdentifier: false);
         await RequireReachableAsync(BoundButton(window, graph.Watches.ReloadCommand), window, "ui_actual_watch_reload_unreachable");
         captures.Add(await CaptureActualAsync(profile, window, "ui-actual-watches-list.png", ct));
@@ -158,7 +157,7 @@ internal static partial class StudentUiValidation
         await NavigateAsync(window, graph, StudentPage.MyWatches);
         await EventuallyAsync(() => !graph.Watches.State.IsLoading && !graph.Watches.State.SelectionPending, ct);
         await ShowCompactPaneAsync(window, "ListNavigation", required: true);
-        RequireVisibleRow(Named<DataGrid>(window, "WatchRows"), window, item => item is WatchRow row && row.Id == proof.WatchId,
+        RequireVisibleRow(Named<DataGrid>(window, "WatchRows"), window, item => item is WatchGridRow row && row.Id == proof.WatchId,
             "ui_small_watch_row_unreachable", requireIdentifier: false);
         await NavigateAsync(window, graph, StudentPage.Alerts);
         await EventuallyAsync(() => graph.Alerts.State.IsLoaded && !graph.Alerts.State.IsLoading, ct);

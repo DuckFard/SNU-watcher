@@ -239,59 +239,6 @@ public sealed class WatchDisplayTests
         Assert.Equal(Visibility.Collapsed, message.Visibility);
     });
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task GroupedGridKeepsSelectionAcrossHealthRefresh(bool group) => OnStaWithDispatcherAsync(async () =>
-    {
-        await using var fixture = new WatchPresentationFixture();
-        await using var model = new WatchListViewModel(fixture, fixture, fixture,
-            new WpfUiDispatcher(Dispatcher.CurrentDispatcher), fixture.Clock, () => fixture.AppliedTarget, _ => "2학기");
-        fixture.Add(1);
-        var key = WatchPresentationFixture.Key("002");
-        var other = fixture.Current(WatchPresentationFixture.Key("003"));
-        var watch = fixture.Add(2, sections: group ? [fixture.Current(key), other] : [fixture.Current(key)]);
-
-        var view = ReadView("MyWatchesView");
-        var data = view.Descendants(Presentation + "CollectionViewSource").Single();
-        var selector = view.Descendants(Presentation + "DataGrid").Single(element => (string?)element.Attribute(Xaml + "Name") == "WatchRows");
-        var gridMarkup = new XElement(Presentation + "DataGrid", selector.Attributes().Where(attribute =>
-            attribute.Name == Xaml + "Name" || attribute.Name.LocalName is "ItemsSource" or "SelectedItem" or "IsSynchronizedWithCurrentItem"));
-        var host = (Grid)XamlReader.Parse(new XElement(Presentation + "Grid", new XAttribute(XNamespace.Xmlns + "x", Xaml),
-            new XElement(Presentation + "Grid.Resources", new XElement(data)), gridMarkup).ToString());
-        host.DataContext = model;
-        var grid = (DataGrid)host.FindName("WatchRows");
-        await model.ReloadCommand.ExecuteAsync();
-        host.Measure(new(480, 350));
-        host.Arrange(new(0, 0, 480, 350));
-        await host.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
-        var original = model.State.Rows.Single(row => row.Id == watch.Subscription.Id);
-        Assert.Contains(original, grid.Items.Cast<object>());
-        Assert.NotEmpty(grid.Items.Groups!);
-
-        var detailsOpened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        model.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(model.State) && model.State is { SelectionPending: false, Details: not null })
-                detailsOpened.TrySetResult();
-        };
-        grid.SetCurrentValue(DataGrid.SelectedItemProperty, original);
-        await detailsOpened.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        var updated = fixture.Current(key, enrolled: 40);
-        fixture.Put(new(watch.Stamp, watch.Subscription, group ? [updated, other] : [updated]));
-
-        await model.ReloadCommand.ExecuteAsync();
-        await host.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
-        host.UpdateLayout();
-
-        var refreshed = model.State.Rows.Single(row => row.Id == watch.Subscription.Id);
-        Assert.NotSame(original, refreshed);
-        if (group) Assert.Equal(original, refreshed);
-        else Assert.NotEqual(original.Health, refreshed.Health);
-        Assert.Equal("40/40", model.State.Details!.Members.First(member => member.Key == key).CountsText);
-        Assert.Equal(refreshed, Assert.IsType<WatchRow>(grid.SelectedItem));
-    });
-
     private static Task OnStaWithDispatcherAsync(Func<Task> action) => OnStaAsync(() =>
     {
         var dispatcher = Dispatcher.CurrentDispatcher;

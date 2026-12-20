@@ -1,10 +1,12 @@
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Threading;
 using SnuWatcher.Application.Sources;
+using SnuWatcher.Desktop.Presentation;
 using SnuWatcher.Windows.Presentation.Watches;
 
 namespace SnuWatcher.Desktop.Views;
@@ -20,9 +22,19 @@ public partial class MyWatchesView : UserControl
     private bool showingDetails;
     private bool refitPending;
     private Guid? lastSelectedId;
+    private WatchGridRow[] rows = [];
+    private bool applyingState;
+
+    private static readonly DependencyProperty WatchStateProperty = DependencyProperty.Register(
+        "WatchState", typeof(WatchListState), typeof(MyWatchesView),
+        new PropertyMetadata(null, (target, change) => ((MyWatchesView)target).ApplyState((WatchListState?)change.NewValue)));
 
     /// <summary>Creates the responsive watch list/detail surface.</summary>
-    public MyWatchesView() => InitializeComponent();
+    public MyWatchesView()
+    {
+        InitializeComponent();
+        SetBinding(WatchStateProperty, new Binding(nameof(WatchListViewModel.State)));
+    }
 
     /// <summary>Shows the bounded list and paging controls in the compact layout.</summary>
     public void ShowList() { showingDetails = false; ApplyPanelVisibility(); }
@@ -42,16 +54,53 @@ public partial class MyWatchesView : UserControl
         }
     }
 
+    private void ApplyState(WatchListState? state)
+    {
+        var snapshots = state?.Rows ?? [];
+        applyingState = true;
+        try
+        {
+            // A grouped source reset disconnects the focused cell. Only change the items when the page structure changes.
+            if (rows.Length != snapshots.Length
+                || !rows.Select(row => (row.Id, row.Term)).SequenceEqual(snapshots.Select(row => (row.Id, row.Term))))
+            {
+                rows = snapshots.Select(row => new WatchGridRow(row)).ToArray();
+                ((CollectionViewSource)Resources["WatchGroups"]).Source = rows;
+            }
+            else
+            {
+                for (var index = 0; index < rows.Length; index++)
+                    rows[index].Update(snapshots[index]);
+            }
+
+            var selectedId = state?.SelectedId;
+            var selected = rows.FirstOrDefault(row => row.Id == selectedId);
+            if (!ReferenceEquals(WatchRows.SelectedItem, selected))
+                WatchRows.SelectedItem = selected;
+
+            if (lastSelectedId != selectedId)
+            {
+                lastSelectedId = selectedId;
+                // Arrowing through rows must leave the compact list visible for the next key.
+                if (compact == true && selectedId is not null &&
+                    (!WatchRows.IsKeyboardFocusWithin || Mouse.LeftButton == MouseButtonState.Pressed))
+                    ShowDetails();
+            }
+        }
+        finally { applyingState = false; }
+    }
+
     private void OnWatchSelectionChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (args.AddedItems.Count == 0 || args.AddedItems[0] is not WatchRow row || row.Id == lastSelectedId) return;
-        lastSelectedId = row.Id;
-        if (compact == true) ShowDetails();
+        if (!applyingState && args.AddedItems.Count > 0 && args.AddedItems[0] is WatchGridRow row
+            && DataContext is WatchListViewModel model)
+            model.SelectedRow = row.Snapshot;
     }
+
 
     private void OnMarkToggled(object? sender, EventArgs args)
     {
-        if (sender is CheckBox { IsEnabled: true, DataContext: WatchRow row } && DataContext is WatchListViewModel model)
+        if (sender is CheckBox { IsEnabled: true, DataContext: WatchGridRow row } && DataContext is WatchListViewModel model)
             model.SetMarked(row.Id, !model.State.MarkedIds.Contains(row.Id));
     }
 

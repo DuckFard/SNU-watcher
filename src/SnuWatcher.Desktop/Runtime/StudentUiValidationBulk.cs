@@ -14,7 +14,6 @@ using SnuWatcher.Core;
 using SnuWatcher.Desktop.Presentation;
 using SnuWatcher.Windows.Presentation.Search;
 using SnuWatcher.Windows.Presentation.Shell;
-using SnuWatcher.Windows.Presentation.Watches;
 
 namespace SnuWatcher.Desktop.Runtime;
 
@@ -146,19 +145,21 @@ internal static partial class StudentUiValidation
         bool marked, CancellationToken ct)
     {
         var grid = Named<DataGrid>(window, "WatchRows");
-        grid.ScrollIntoView(graph.Watches.State.Rows.Single(candidate => candidate.Id == id));
+        grid.ScrollIntoView(FindItem());
         await PumpUiAsync(window);
         await RequireReachableAsync(FindMark(), window, "ui_bulk_row_mark_unreachable");
         // Scrolling and age updates can recycle a row. Activate its current control without scrolling it again.
         var mark = FindMark();
-        Require(mark.DataContext is WatchRow row && row.Id == id && !VisibleBounds(mark, window).IsEmpty,
+        Require(mark.DataContext is WatchGridRow row && row.Id == id && !VisibleBounds(mark, window).IsEmpty,
             "ui_bulk_row_mark_control_stale");
         Toggle(mark, bringIntoView: false);
         await EventuallyAsync(() => graph.Watches.State.MarkedIds.Contains(id) == marked, ct);
 
+        WatchGridRow FindItem() => grid.Items.OfType<WatchGridRow>().Single(candidate => candidate.Id == id);
+
         CheckBox FindMark()
         {
-            var item = graph.Watches.State.Rows.Single(candidate => candidate.Id == id);
+            var item = FindItem();
             var container = grid.ItemContainerGenerator.ContainerFromItem(item) as DataGridRow
                 ?? throw new InvalidOperationException("ui_watch_row_not_realized");
             return Visuals<CheckBox>(container).Single(box => box.Name == "MarkField");

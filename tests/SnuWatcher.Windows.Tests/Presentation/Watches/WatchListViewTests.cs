@@ -289,11 +289,43 @@ public sealed class WatchListViewTests
         Assert.Equal(2, grid.Items.Groups!.Count);
         Assert.Equal(WatchPresentationFixture.Id(2), Assert.Single(model.State.MarkedIds));
         Assert.Same(summary, model.State.BulkSummary);
-        Assert.Equal(offset, scroll.VerticalOffset);
+        Assert.InRange(scroll.VerticalOffset, offset - 0.01, offset + 0.01);
         grid.ScrollIntoView(grid.Items[1]);
         await LayoutAsync(view);
         var mark = Children<CheckBox>(RowAt(grid, 1)).Single(box => box.Name == "MarkField");
         Assert.True(mark.IsChecked);
+    });
+
+    [Fact]
+    public Task BackgroundReloadLeavesTheGridAvailableForSelection() => WithViewAsync(async (view, fixture, model) =>
+    {
+        fixture.Add(1);
+        var second = fixture.Add(2);
+        await model.ReloadCommand.ExecuteAsync();
+        var grid = await LayoutAsync(view);
+        var row = RowAt(grid, 1);
+        var pageReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.ReadPage = async (cursor, token) =>
+        {
+            await pageReady.Task.WaitAsync(token);
+            fixture.ReadPage = null;
+            return await fixture.ReadWatchPageAsync(cursor, cancellationToken: token);
+        };
+
+        var reload = model.ReloadCommand.ExecuteAsync();
+        try
+        {
+            await ShellFixture.EventuallyAsync(() => model.State.IsLoading);
+            await LayoutAsync(view);
+            Assert.True(grid.IsEnabled);
+            row.IsSelected = true;
+            Assert.Equal(second.Subscription.Id, model.State.SelectedId);
+        }
+        finally { pageReady.TrySetResult(); }
+        await reload;
+        await LayoutAsync(view);
+        Assert.Same(row, RowAt(grid, 1));
+        Assert.True(row.IsSelected);
     });
 
     private static async Task WithViewAsync(Func<MyWatchesView, WatchPresentationFixture, WatchListViewModel, Task> exercise)

@@ -90,7 +90,7 @@ public sealed partial class WatchListViewModel : INotifyPropertyChanged, IAsyncD
         get => State.Rows.FirstOrDefault(row => row.Id == State.SelectedId);
         set
         {
-            if (value is null || State.SelectedId == value.Id || State.IsLoading || State.IsMutating
+            if (value is null || State.SelectedId == value.Id || State.IsMutating
                 || !State.Rows.Any(row => row.Id == value.Id)) return;
             RequestSelection(value.Id, allowDuringMutation: false);
         }

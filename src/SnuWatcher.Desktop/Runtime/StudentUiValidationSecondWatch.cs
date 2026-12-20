@@ -11,7 +11,6 @@ using SnuWatcher.Core;
 using SnuWatcher.Desktop.Presentation;
 using SnuWatcher.Windows.Presentation.Search;
 using SnuWatcher.Windows.Presentation.Shell;
-using SnuWatcher.Windows.Presentation.Watches;
 
 namespace SnuWatcher.Desktop.Runtime;
 
@@ -22,7 +21,7 @@ internal static partial class StudentUiValidation
     /// selectable from the list. A new watch's first check can finish while the app is opening it; that once stopped
     /// monitoring with a saved-data error. The watch is removed again so later stages see the original single watch.
     /// </summary>
-    private static async Task RequireSecondWatchOpensAsync(StudentWindow window, StudentDesktopSession graph, Guid firstId,
+    private static async Task<long> RequireSecondWatchOpensAsync(StudentWindow window, StudentDesktopSession graph, StudentUiValidationClock clock, Guid firstId,
         CancellationToken ct)
     {
         await NavigateAsync(window, graph, StudentPage.FindCourses);
@@ -48,6 +47,8 @@ internal static partial class StudentUiValidation
             || graph.Watches.State.Details?.Members.All(member => member.Health.DataState == SectionDataState.Current) == true, ct);
         await PumpUiAsync(window);
         Require(!HasFailed(graph), "ui_second_watch_open_failed");
+
+        var watchListKeyboardMilliseconds = await RequireWatchListKeyboardAsync(window, graph, clock, ct);
 
         await SelectWatchRowAsync(window, graph, firstId, ct);
         await SelectWatchRowAsync(window, graph, second.Id, ct);
@@ -75,6 +76,7 @@ internal static partial class StudentUiValidation
         await EventuallyAsync(() => graph.Watches.State.SelectedId == firstId && graph.Watches.State.Details is not null
             && !graph.Watches.State.SelectionPending && !graph.Watches.ReloadCommand.IsExecuting, ct);
         await PumpUiAsync(window);
+        return watchListKeyboardMilliseconds;
     }
 
     private static bool HasFailed(StudentDesktopSession graph) => graph.FailureTask.IsCompleted || graph.Shell.State.IssueKey is not null;
@@ -85,7 +87,7 @@ internal static partial class StudentUiValidation
         // The compact layout (for example a laptop at 200%) shows one pane; opening a watch shows its details.
         await ShowCompactPaneAsync(window, "ListNavigation", required: false);
         var grid = Named<DataGrid>(window, "WatchRows");
-        var row = graph.Watches.State.Rows.SingleOrDefault(candidate => candidate.Id == id)
+        var row = grid.Items.OfType<WatchGridRow>().SingleOrDefault(candidate => candidate.Id == id)
             ?? throw new InvalidOperationException("ui_watch_row_missing");
         grid.ScrollIntoView(row); grid.UpdateLayout();
         var container = grid.ItemContainerGenerator.ContainerFromItem(row) as DataGridRow
@@ -94,7 +96,7 @@ internal static partial class StudentUiValidation
         await EventuallyAsync(() => HasFailed(graph) || graph.Watches.State.SelectedId == id
             && graph.Watches.State.Details?.Source.Subscription.Id == id && !graph.Watches.State.SelectionPending, ct);
         await PumpUiAsync(window);
-        Require(!HasFailed(graph) && (grid.SelectedItem as WatchRow)?.Id == id, "ui_watch_row_selection_failed");
+        Require(!HasFailed(graph) && container.IsSelected, "ui_watch_row_selection_failed");
     }
 
     private static async Task SetResultTickAsync(StudentWindow window, StudentDesktopSession graph, SectionKey key, bool ticked)
