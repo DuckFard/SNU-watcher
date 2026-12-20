@@ -48,6 +48,9 @@ internal static partial class StudentUiValidation
 
         internal int Count => events.Count;
 
+        internal bool UsedEmptyFallback(int enterStart) =>
+            events.Skip(enterStart).Any(entry => entry.Event == "empty-details-fallback-focused");
+
         internal WatchFocusFailure Capture(int enterStart) => new(Describe(Keyboard.FocusedElement),
             Describe(FocusManager.GetFocusedElement(window)), Describe(MyWatchesView.FirstDetailsTabStop(details)),
             events.Count - enterStart, events.Skip(enterStart).TakeLast(48).ToArray());

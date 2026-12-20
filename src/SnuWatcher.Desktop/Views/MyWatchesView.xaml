@@ -213,9 +213,9 @@
               <TextBlock Text="{Binding State.Details.CoverageText}"/>
             </WrapPanel>
             <WrapPanel>
-              <Button Content="{DynamicResource Ui.Pause}" Command="{Binding PauseCommand}" Style="{StaticResource Student.SecondaryButton}"/>
-              <Button Content="{DynamicResource Ui.Resume}" Command="{Binding ResumeCommand}" Style="{StaticResource Student.SecondaryButton}"/>
-              <Button Content="{DynamicResource Ui.Remove}" Command="{Binding RemoveCommand}" Style="{StaticResource Student.SecondaryButton}"/>
+              <Button x:Name="PauseWatchButton" Content="{DynamicResource Ui.Pause}" Command="{Binding PauseCommand}" Style="{StaticResource Student.SecondaryButton}"/>
+              <Button x:Name="ResumeWatchButton" Content="{DynamicResource Ui.Resume}" Command="{Binding ResumeCommand}" Style="{StaticResource Student.SecondaryButton}"/>
+              <Button x:Name="RemoveWatchButton" Content="{DynamicResource Ui.Remove}" Command="{Binding RemoveCommand}" Style="{StaticResource Student.SecondaryButton}"/>
               <Button x:Name="AddSectionsButton" Content="{DynamicResource Ui.AddSections}" Command="{Binding Additions.SearchCommand}">
                 <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Student.SecondaryButton}">
                   <Setter Property="Visibility" Value="Collapsed"/>

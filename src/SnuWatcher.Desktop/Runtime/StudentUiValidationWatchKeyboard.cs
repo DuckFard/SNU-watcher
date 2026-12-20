@@ -140,7 +140,7 @@ internal static partial class StudentUiValidation
             await PumpAsync();
             Require(details.IsVisible && !grid.IsVisible && row is { IsSelected: true }, step);
             step = "ui_watch_keyboard_enter_details_focus_failed";
-            var emptyDetailsNavigationFallback = MyWatchesView.FirstDetailsTabStop(details) is null &&
+            var emptyDetailsNavigationFallback = trace.UsedEmptyFallback(enterStart) &&
                 Named<Button>(window, "DetailsNavigation").IsKeyboardFocused;
             if (!details.IsKeyboardFocusWithin && !emptyDetailsNavigationFallback)
                 throw new WatchFocusException(trace.Capture(enterStart));
