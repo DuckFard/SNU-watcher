@@ -82,6 +82,7 @@ public sealed class WatchListViewTests
         await model.ReloadCommand.ExecuteAsync();
         var grid = await LayoutAsync(view);
         grid.SetCurrentValue(DataGrid.SelectedItemProperty, grid.Items[0]);
+        await ShellFixture.EventuallyAsync(() => !model.State.SelectionPending && model.State.Details is not null);
         await LayoutAsync(view);
 
         fixture.Clock.Advance(TimeSpan.FromSeconds(2));

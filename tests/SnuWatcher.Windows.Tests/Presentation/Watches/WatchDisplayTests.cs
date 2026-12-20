@@ -9,6 +9,7 @@ using SnuWatcher.Application.Persistence;
 using SnuWatcher.Core;
 using SnuWatcher.Desktop.Presentation;
 using SnuWatcher.Windows.Presentation.Watches;
+using SnuWatcher.Windows.Tests.Presentation.Shell;
 using Xunit;
 
 namespace SnuWatcher.Windows.Tests.Presentation.Watches;
@@ -224,16 +225,19 @@ public sealed class WatchDisplayTests
         await panel.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
         Assert.DoesNotContain(panel.Children.OfType<TextBlock>(), text => text.Visibility == Visibility.Visible);
 
+        var message = Assert.Single(panel.Children.OfType<TextBlock>());
+        var expectedMessage = (string)panel.FindResource(expectedKey);
         await model.RemoveCommand.ExecuteAsync();
+        // The model publishes on its own dispatcher. Let WPF transfer the attached key and resolve the resource.
+        await ShellFixture.EventuallyAsync(() => message.Text == expectedMessage);
         panel.Measure(new(640, 352));
         panel.Arrange(new(0, 0, 640, 352));
         await panel.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
         panel.UpdateLayout();
 
-        var message = Assert.Single(panel.Children.OfType<TextBlock>());
         Assert.Equal(Visibility.Visible, message.Visibility);
         Assert.True(message.ActualHeight > 0);
-        Assert.Equal((string)panel.FindResource(expectedKey), message.Text);
+        Assert.Equal(expectedMessage, message.Text);
         panel.Resources.MergedDictionaries[0] = Dictionary("Strings.ko");
         Assert.Equal((string)panel.FindResource(expectedKey), message.Text);
         navigation.Visibility = Visibility.Collapsed;
