@@ -36,6 +36,8 @@ public sealed class FindCoursesViewTests(ITestOutputHelper output)
             $"Initial keyboard focus expected on the section checkbox. Actual: {DescribeFocus()}.");
         output.WriteLine($"Initial keyboard focus: {DescribeFocus()}, IsKeyboardFocused={check.IsKeyboardFocused}.");
 
+        var gridItem = grid.Items[0];
+        var itemsSource = grid.ItemsSource;
         var source = Assert.IsType<HwndSource>(PresentationSource.FromVisual(check));
         var clicked = false;
         check.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, _) => clicked = true), true);
@@ -54,12 +56,14 @@ public sealed class FindCoursesViewTests(ITestOutputHelper output)
         var updatedRow = grid.ItemContainerGenerator.ContainerFromIndex(updatedIndex) as DataGridRow;
         var sameRow = ReferenceEquals(row, updatedRow);
         var rowResult = $"Row: exists={updatedRow is not null}, IsSelected={updatedRow?.IsSelected}, same instance={sameRow}.";
-        var focusResult = $"Focus: {DescribeFocus()}, inside result row={updatedRow?.IsKeyboardFocusWithin == true}.";
+        var focusResult = $"Focus: {DescribeFocus()}, original checkbox focused={check.IsKeyboardFocused}.";
         output.WriteLine(rowResult);
         output.WriteLine(focusResult);
         Assert.Multiple(
             () => Assert.True(updatedRow is { IsSelected: true } && sameRow, rowResult),
-            () => Assert.True(updatedRow?.IsKeyboardFocusWithin == true, focusResult));
+            () => Assert.Same(itemsSource, grid.ItemsSource),
+            () => Assert.Same(gridItem, grid.Items[updatedIndex]),
+            () => Assert.True(check.IsKeyboardFocused, focusResult));
     });
 
     [Theory]
