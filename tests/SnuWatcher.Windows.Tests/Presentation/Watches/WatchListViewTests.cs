@@ -26,6 +26,8 @@ public sealed class WatchListViewTests
 {
     private static readonly Lazy<Task<Dispatcher>> Ui = new(StartDispatcher);
 
+    internal static Task<Dispatcher> GetDispatcherAsync() => Ui.Value.WaitAsync(TimeSpan.FromSeconds(15));
+
     [Fact]
     public Task AgeTicksKeepTheRowAndCellConnected() => WithViewAsync(async (view, fixture, model) =>
     {
@@ -712,7 +714,7 @@ public sealed class WatchListViewTests
 
     private static async Task WithViewAsync(Func<MyWatchesView, WatchPresentationFixture, WatchListViewModel, Task> exercise)
     {
-        var ui = await Ui.Value.WaitAsync(TimeSpan.FromSeconds(15));
+        var ui = await GetDispatcherAsync();
         await ui.InvokeAsync(async () =>
         {
             await using var fixture = new WatchPresentationFixture();
@@ -730,7 +732,7 @@ public sealed class WatchListViewTests
         {
             try
             {
-                var application = new System.Windows.Application();
+                var application = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 foreach (var name in new[] { "StudentPalette", "StudentTheme", "Strings.en" })
                     application.Resources.MergedDictionaries.Add(new()
                     {
@@ -760,7 +762,7 @@ public sealed class WatchListViewTests
 
     private static DataGridCell CellIn(DataGridRow row) => Children<DataGridCell>(row).First();
 
-    private static IEnumerable<T> Children<T>(DependencyObject root) where T : DependencyObject
+    internal static IEnumerable<T> Children<T>(DependencyObject root) where T : DependencyObject
     {
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
         {
