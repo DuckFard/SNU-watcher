@@ -60,7 +60,8 @@ internal static partial class StudentUiValidation
     private static async Task<StudentUiJourney> RunJourneyAsync(RuntimeProfile profile, StudentWindow window,
         StudentDesktopSession graph, WindowsMonitoringHost host, StudentUiValidationSource source,
         StudentUiValidationClock clock, StudentUiValidationActions actions, StudentUiBindingProbe bindings,
-        StudentUiSimulatedNativeControls simulatedNative, List<StudentUiCapture> captures, CancellationToken ct)
+        StudentUiSimulatedNativeControls simulatedNative, List<StudentUiCapture> captures,
+        WatchKeyboardEvidence watchKeyboard, CancellationToken ct)
     {
         var proof = new StudentUiJourney();
         await VerifyTermAfterReconnectAsync(window, graph, host, source, ct);
@@ -209,7 +210,7 @@ internal static partial class StudentUiValidation
         _stage = "second_watch";
         proof = proof with
         {
-            WatchListKeyboardMilliseconds = await RequireSecondWatchOpensAsync(window, graph, clock, created.Id, ct)
+            WatchListKeyboardMilliseconds = await RequireSecondWatchOpensAsync(window, graph, clock, created.Id, watchKeyboard, ct)
         };
         // A compact reference capture selects the list; lifecycle actions belong to the details pane.
         await ShowCompactPaneAsync(window, "DetailsNavigation", required: false);

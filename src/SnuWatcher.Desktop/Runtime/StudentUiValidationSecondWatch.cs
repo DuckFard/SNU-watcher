@@ -22,7 +22,7 @@ internal static partial class StudentUiValidation
     /// monitoring with a saved-data error. The watch is removed again so later stages see the original single watch.
     /// </summary>
     private static async Task<long> RequireSecondWatchOpensAsync(StudentWindow window, StudentDesktopSession graph, StudentUiValidationClock clock, Guid firstId,
-        CancellationToken ct)
+        WatchKeyboardEvidence watchKeyboard, CancellationToken ct)
     {
         await NavigateAsync(window, graph, StudentPage.FindCourses);
         await SetResultTickAsync(window, graph, StudentUiValidationSource.Key012, false);
@@ -48,7 +48,7 @@ internal static partial class StudentUiValidation
         await PumpUiAsync(window);
         Require(!HasFailed(graph), "ui_second_watch_open_failed");
 
-        var watchListKeyboardMilliseconds = await RequireWatchListKeyboardAsync(window, graph, clock, ct);
+        var watchListKeyboardMilliseconds = await RequireWatchListKeyboardAsync(window, graph, clock, watchKeyboard, ct);
 
         await SelectWatchRowAsync(window, graph, firstId, ct);
         await SelectWatchRowAsync(window, graph, second.Id, ct);

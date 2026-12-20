@@ -32,13 +32,21 @@ internal static partial class StudentUiValidation
         Keyboard.Focus(check);
         Require(ReferenceEquals(Keyboard.FocusedElement, check), "ui_addition_checkbox_focus_unavailable");
         var source = PresentationSource.FromVisual(window) ?? throw new InvalidOperationException("ui_input_source_missing");
-        check.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Space)
-            { RoutedEvent = Keyboard.KeyDownEvent });
-        check.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Space)
-            { RoutedEvent = Keyboard.KeyUpEvent });
-        await PumpUiAsync(window);
-        Require(check.IsChecked == true && additions.Model.State.SelectedKeys.Contains(StudentUiValidationSource.Key014),
-            "ui_addition_space_did_not_select");
+        using (var trace = new GroupAdditionSpaceTrace(window, rows, check, graph.Watches))
+        {
+            trace.Capture("before-space");
+            var down = new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Space)
+                { RoutedEvent = Keyboard.KeyDownEvent };
+            check.RaiseEvent(down);
+            trace.Capture("after-key-down", down.Handled);
+            var up = new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Space)
+                { RoutedEvent = Keyboard.KeyUpEvent };
+            check.RaiseEvent(up);
+            trace.Capture("after-key-up", up.Handled);
+            await PumpUiAsync(window);
+            if (check.IsChecked != true || !additions.Model.State.SelectedKeys.Contains(StudentUiValidationSource.Key014))
+                throw new GroupAdditionSpaceException(trace.Complete());
+        }
         Require(ReferenceEquals(Keyboard.FocusedElement, check), "ui_addition_checkbox_lost_focus");
         await EventuallyAsync(() => confirm.IsEnabled, ct);
         await ObserveCommandAsync(additions.SaveCommand, () => InvokeButton(confirm), ct);

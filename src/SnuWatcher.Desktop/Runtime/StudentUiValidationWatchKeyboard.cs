@@ -14,7 +14,7 @@ namespace SnuWatcher.Desktop.Runtime;
 internal static partial class StudentUiValidation
 {
     private static async Task<long> RequireWatchListKeyboardAsync(StudentWindow window, StudentDesktopSession graph,
-        StudentUiValidationClock clock, CancellationToken ct)
+        StudentUiValidationClock clock, WatchKeyboardEvidence evidence, CancellationToken ct)
     {
         var elapsed = Stopwatch.StartNew();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -95,11 +95,19 @@ internal static partial class StudentUiValidation
                 }
             }
 
-            return elapsed.ElapsedMilliseconds;
+            step = "ui_watch_keyboard_layout_restore_failed";
+            await PumpAsync();
+            evidence.Exit = trace.CaptureExit();
+            return evidence.WatchListKeyboardMilliseconds = elapsed.ElapsedMilliseconds;
         }
         catch (OperationCanceledException error) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
         {
             throw new InvalidOperationException(step, error);
+        }
+        finally
+        {
+            if (evidence.Exit is null)
+                evidence.WatchListKeyboardMilliseconds = elapsed.ElapsedMilliseconds;
         }
 
         Task PumpAsync() => PumpUiAsync(window).WaitAsync(token);
@@ -136,14 +144,21 @@ internal static partial class StudentUiValidation
             var row = grid.ItemContainerGenerator.ContainerFromItem(grid.CurrentCell.Item) as DataGridRow;
             step = "ui_watch_keyboard_enter_details_failed";
             var enterStart = trace.Count;
-            Press(Key.Enter);
-            await PumpAsync();
+            try
+            {
+                Press(Key.Enter);
+                await PumpAsync();
+            }
+            finally
+            {
+                evidence.Enter = trace.Capture(enterStart);
+                evidence.WatchListKeyboardMilliseconds = elapsed.ElapsedMilliseconds;
+            }
             Require(details.IsVisible && !grid.IsVisible && row is { IsSelected: true }, step);
             step = "ui_watch_keyboard_enter_details_focus_failed";
             var emptyDetailsNavigationFallback = trace.UsedEmptyFallback(enterStart) &&
                 Named<Button>(window, "DetailsNavigation").IsKeyboardFocused;
-            if (!details.IsKeyboardFocusWithin && !emptyDetailsNavigationFallback)
-                throw new WatchFocusException(trace.Capture(enterStart));
+            Require(details.IsKeyboardFocusWithin || emptyDetailsNavigationFallback, step);
 
             step = "ui_watch_keyboard_tab_returned_to_hidden_list";
             Press(Key.Tab);

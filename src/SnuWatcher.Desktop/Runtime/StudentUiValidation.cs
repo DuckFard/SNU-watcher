@@ -57,6 +57,7 @@ internal static partial class StudentUiValidation
         var simulatedNative = new StudentUiSimulatedNativeControls(clock);
         var updates = new StudentUiValidationUpdates(clock);
         var captures = new List<StudentUiCapture>();
+        var watchKeyboard = new WatchKeyboardEvidence();
         using var bindings = new StudentUiBindingProbe();
         var elapsed = Stopwatch.StartNew();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(StudentUiValidationFailureDiagnostics.BudgetSeconds));
@@ -104,7 +105,7 @@ internal static partial class StudentUiValidation
             await ProbeGlyphGuardsAsync(window);
             _stage = "journey";
             var journey = await RunJourneyAsync(profile, window, graph, host, source, clock, actions, bindings,
-                simulatedNative, captures, deadline.Token);
+                simulatedNative, captures, watchKeyboard, deadline.Token);
             await VerifyUpdateNoticeUiAsync(window, graph, updates, source, deadline.Token);
             workArea = await VerifyActualWorkAreaAsync(profile, captures, window, graph, source, journey, workArea,
                 progress => workArea = progress, deadline.Token);
@@ -141,7 +142,7 @@ internal static partial class StudentUiValidation
                 bindingErrors = bindings.ErrorCount, bindingEvidence = bindings.Errors,
                 glyphGuardsVerified = true,
                 actualWorkAreaVerified = true, workArea,
-                keyboardScope = "in-process WPF focus and routed events", journey, captures,
+                keyboardScope = "in-process WPF focus and routed events", journey, watchKeyboard, captures,
                 source = new { source.CatalogCalls, source.InteractiveSearchCalls, source.WatchSearchCalls, source.DetailsCalls },
                 recordedActions = new { actions.RegistrationIntents, actions.GenieIntents, actions.CopyIntents },
             });
@@ -173,7 +174,14 @@ internal static partial class StudentUiValidation
                     WriteUiResult(profile, new
                     {
                         schemaVersion = 2, codePath = "ui-validation", testStatus = "FAILED", code, stage = _stage,
-                        failureKind = failureKind.ToString(), failureDetail = (error as WatchFocusException)?.Detail,
+                        failureKind = failureKind.ToString(),
+                        failureDetail = error switch
+                        {
+                            GroupAdditionSpaceException space => (object)space.Detail,
+                            InvalidOperationException { Message: "ui_watch_keyboard_enter_details_focus_failed" } => watchKeyboard.Enter,
+                            _ => null
+                        },
+                        journey = new { watchKeyboard.WatchListKeyboardMilliseconds }, watchKeyboard,
                         deadlineCancelled, elapsedMilliseconds = failureElapsedMilliseconds,
                         budgetSeconds = StudentUiValidationFailureDiagnostics.BudgetSeconds,
                         runId = runId.ToString("N"), processId = Environment.ProcessId, profileGuarded = true,

@@ -421,10 +421,13 @@ if ($valid.ExitCode -ne 0) {
     if (Test-Path -LiteralPath $failedResultPath -PathType Leaf) {
         try {
             $failed = Read-UiJson $failedResultPath
-            if ($failed.code -ceq 'ui_watch_keyboard_enter_details_focus_failed' -and $null -ne $failed.failureDetail) {
-                $failed.failureDetail | ConvertTo-Json -Depth 8 -Compress
+            if ($null -ne $failed.failureDetail) {
+                [ordered]@{ code = $failed.code; failureDetail = $failed.failureDetail } | ConvertTo-Json -Depth 10 -Compress
             }
-        } catch { Write-Warning 'The private UI focus failure detail could not be read.' }
+            if ($null -ne $failed.watchKeyboard) {
+                [ordered]@{ watchKeyboard = $failed.watchKeyboard } | ConvertTo-Json -Depth 10 -Compress
+            }
+        } catch { Write-Warning 'The private UI journey diagnostics could not be read.' }
     }
     throw ('The private UI child failed; inspect preserved evidence in ' + $runRoot)
 }
