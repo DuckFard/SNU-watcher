@@ -25,6 +25,8 @@
     <Page Include="../../src/SnuWatcher.Desktop/Views/MyWatchesView.xaml" Link="Views/MyWatchesView.xaml" />
     <Compile Include="../../src/SnuWatcher.Desktop/Views/MyWatchesView.xaml.cs" Link="Views/MyWatchesView.xaml.cs" />
     <Compile Include="../../src/SnuWatcher.Desktop/Presentation/SectionSelectionConverter.cs;../../src/SnuWatcher.Desktop/Presentation/WatchMarkCheckBox.cs;../../src/SnuWatcher.Desktop/Presentation/WatchGridRow.cs;../../src/SnuWatcher.Desktop/Presentation/DatePickerPlaceholder.cs" Link="Presentation/%(Filename)%(Extension)" />
+    <Page Include="../../src/SnuWatcher.Desktop/Views/AlertsView.xaml" Link="Views/AlertsView.xaml" />
+    <Compile Include="../../src/SnuWatcher.Desktop/Views/AlertsView.xaml.cs" Link="Views/AlertsView.xaml.cs" />
     <None Include="../../src/SnuWatcher.Desktop/Views/MyWatchesView.xaml;../../src/SnuWatcher.Desktop/Views/FindCoursesView.xaml" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
