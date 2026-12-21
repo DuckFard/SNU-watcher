@@ -717,9 +717,11 @@ public sealed class WatchListViewTests
     [InlineData(1100, nameof(WatchListViewModel.RemoveCommand))]
     [InlineData(1100, nameof(WatchListViewModel.RenameCommand))]
     [InlineData(1100, nameof(WatchListViewModel.PauseCommand))]
-    [InlineData(800, nameof(WatchListViewModel.RemoveCommand), true)]
-    [InlineData(1100, nameof(WatchListViewModel.RemoveCommand), true)]
-    public Task DetailsButtonKeepsFocusThroughAWatchReload(double width, string commandName, bool scrollDuringReload = false) => WithViewAsync(async (view, fixture, model) =>
+    [InlineData(800, nameof(WatchListViewModel.RemoveCommand), Key.PageDown)]
+    [InlineData(1100, nameof(WatchListViewModel.RemoveCommand), Key.PageDown)]
+    [InlineData(800, nameof(WatchListViewModel.RemoveCommand), Key.Left)]
+    [InlineData(1100, nameof(WatchListViewModel.RemoveCommand), Key.Right)]
+    public Task DetailsButtonKeepsFocusThroughAWatchReload(double width, string commandName, Key keyDuringReload = Key.None) => WithViewAsync(async (view, fixture, model) =>
     {
         var watch = fixture.Add(1);
         await model.ReloadCommand.ExecuteAsync();
@@ -757,16 +759,18 @@ public sealed class WatchListViewTests
             Assert.Same(scroller, Keyboard.FocusedElement);
 
             var scrollOffset = scroller.VerticalOffset;
-            if (scrollDuringReload)
+            var expectScroll = keyDuringReload == Key.PageDown;
+            if (keyDuringReload != Key.None)
             {
                 var source = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(scroller));
-                InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.PageDown)
+                InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, keyDuringReload)
                 {
                     RoutedEvent = Keyboard.PreviewKeyDownEvent,
                     Source = scroller
                 });
                 await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
-                Assert.True(scroller.VerticalOffset > scrollOffset);
+                if (expectScroll) Assert.True(scroller.VerticalOffset > scrollOffset);
+                else Assert.Equal(scrollOffset, scroller.VerticalOffset);
                 scrollOffset = scroller.VerticalOffset;
             }
 
@@ -774,9 +778,9 @@ public sealed class WatchListViewTests
             await reload;
             await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
             Assert.True(button.IsEnabled);
-            Assert.Same(scrollDuringReload ? (UIElement)scroller : button, Keyboard.FocusedElement);
+            Assert.Same(expectScroll ? (UIElement)scroller : button, Keyboard.FocusedElement);
             // The loading row disappears at the end of the read, so the scrollable extent can shrink.
-            if (scrollDuringReload) Assert.Equal(Math.Min(scrollOffset, scroller.ScrollableHeight), scroller.VerticalOffset);
+            if (expectScroll) Assert.Equal(Math.Min(scrollOffset, scroller.ScrollableHeight), scroller.VerticalOffset);
         }
         finally
         {
