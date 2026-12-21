@@ -29,6 +29,11 @@ public partial class MyWatchesView : UserControl
     private bool navigatingRows;
     private WatchGridRow? pressedWatch;
     private DispatcherOperation? detailsFocusHandoff;
+    private UIElement? detailsEntryTarget;
+    private UIElement? detailsFocusDuringReload;
+
+    private bool DetailsReloading => DataContext is WatchListViewModel
+        { State: { IsLoading: true } or { SelectionPending: true } };
 
     internal event Action<string, UIElement?>? DetailsFocusAttempt;
 
@@ -95,6 +100,12 @@ public partial class MyWatchesView : UserControl
             }
         }
         finally { applyingState = false; }
+
+        if (!DetailsReloading && detailsFocusDuringReload is { } interim)
+        {
+            detailsFocusDuringReload = null;
+            detailsFocusHandoff = Dispatcher.BeginInvoke(DispatcherPriority.Input, () => FocusCompactDetails(interim));
+        }
     }
 
     private void MatchSelection(Guid? selectedId)
@@ -248,13 +259,15 @@ public partial class MyWatchesView : UserControl
         {
             detailsFocusHandoff?.Abort();
             detailsFocusHandoff = null;
+            detailsEntryTarget = null;
+            detailsFocusDuringReload = null;
         }
         if (keyboardWasInList)
         {
             DetailsFocusAttempt?.Invoke("handoff-queued", null);
             // WPF queues a focus recheck when the old owner becomes invisible. Queue after the collapse,
             // below layout and binding, so that recheck cannot undo the handoff.
-            detailsFocusHandoff = Dispatcher.BeginInvoke(DispatcherPriority.Input, FocusCompactDetails);
+            detailsFocusHandoff = Dispatcher.BeginInvoke(DispatcherPriority.Input, () => FocusCompactDetails());
         }
         else if (listIsClosing)
         {
@@ -262,7 +275,15 @@ public partial class MyWatchesView : UserControl
         }
     }
 
-    private void FocusCompactDetails()
+    private void OnDetailsScrollGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs args)
+    {
+        // A reload temporarily disables the handoff target. WPF can then move focus to its scrolling ancestor.
+        if (ReferenceEquals(args.NewFocus, DetailsScroll) && ReferenceEquals(args.OldFocus, detailsEntryTarget)
+            && detailsEntryTarget is { IsEnabled: false } && DetailsReloading)
+            detailsFocusDuringReload = DetailsScroll;
+    }
+
+    private void FocusCompactDetails(UIElement? interim = null)
     {
         detailsFocusHandoff = null;
         if (!DetailsPanel.IsVisible)
@@ -273,8 +294,10 @@ public partial class MyWatchesView : UserControl
 
         var focused = Keyboard.FocusedElement;
         // WPF can move focus to a list ancestor, such as PageContent, while it collapses the focused row.
-        if (focused is not null && !(focused is Visual visual &&
-            (ReferenceEquals(visual, ListPanel) || ListPanel.IsAncestorOf(visual) || visual.IsAncestorOf(ListPanel))))
+        var ownsFocus = interim is not null ? ReferenceEquals(focused, interim) :
+            focused is null || focused is Visual visual &&
+            (ReferenceEquals(visual, ListPanel) || ListPanel.IsAncestorOf(visual) || visual.IsAncestorOf(ListPanel));
+        if (!ownsFocus)
         {
             DetailsFocusAttempt?.Invoke("handoff-focus-moved", focused as UIElement);
             return;
@@ -285,13 +308,24 @@ public partial class MyWatchesView : UserControl
         {
             var tookFocus = target.Focus() && DetailsPanel.IsKeyboardFocusWithin;
             DetailsFocusAttempt?.Invoke(tookFocus ? "target-focused" : "target-focus-rejected", target);
-            if (tookFocus) return;
+            if (tookFocus)
+            {
+                RememberDetailsEntry(target);
+                return;
+            }
         }
 
         var fallbackFocused = DetailsNavigation.Focus() && DetailsNavigation.IsKeyboardFocused;
+        if (fallbackFocused) RememberDetailsEntry(DetailsNavigation);
         var emptyDetails = ReferenceEquals(target, DetailsNavigation);
         DetailsFocusAttempt?.Invoke(!fallbackFocused ? "fallback-focus-rejected" :
             emptyDetails ? "empty-details-fallback-focused" : "rejected-target-fallback-focused", DetailsNavigation);
+    }
+
+    private void RememberDetailsEntry(UIElement target)
+    {
+        detailsEntryTarget = target;
+        if (DetailsReloading) detailsFocusDuringReload = target;
     }
 
     internal UIElement DetailsFocusTarget(Func<UIElement, bool> available) =>

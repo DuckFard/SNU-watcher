@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using SnuWatcher.Desktop.Presentation;
 using SnuWatcher.Desktop.Views;
+using SnuWatcher.Windows.Presentation.Common;
 
 namespace SnuWatcher.Desktop.Runtime;
 
@@ -152,17 +153,27 @@ internal static partial class StudentUiValidation
             {
                 Press(Key.Enter);
                 await PumpAsync();
+                Require(details.IsVisible && !grid.IsVisible && row is { IsSelected: true }, step);
+                step = "ui_watch_keyboard_enter_details_focus_failed";
+                RequireDetailsFocus();
+
+                step = "ui_watch_keyboard_details_focus_lost_on_reload";
+                Require(await graph.Watches.ReloadCommand.ExecuteAsync(token).WaitAsync(token) == UiCommandOutcome.Completed, step);
+                await PumpAsync();
+                RequireDetailsFocus();
             }
             finally
             {
                 evidence.Enter = trace.Capture(enterStart);
                 evidence.WatchListKeyboardMilliseconds = elapsed.ElapsedMilliseconds;
             }
-            Require(details.IsVisible && !grid.IsVisible && row is { IsSelected: true }, step);
-            step = "ui_watch_keyboard_enter_details_focus_failed";
-            var emptyDetailsNavigationFallback = trace.UsedEmptyFallback(enterStart) &&
-                Named<Button>(window, "DetailsNavigation").IsKeyboardFocused;
-            Require(details.IsKeyboardFocusWithin || emptyDetailsNavigationFallback, step);
+
+            void RequireDetailsFocus()
+            {
+                var target = MyWatchesView.FirstDetailsTabStop(details);
+                Require(target?.IsKeyboardFocused ?? (trace.UsedEmptyFallback(enterStart) &&
+                    Named<Button>(window, "DetailsNavigation").IsKeyboardFocused), step);
+            }
 
             step = "ui_watch_keyboard_tab_returned_to_hidden_list";
             Press(Key.Tab);

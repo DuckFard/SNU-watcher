@@ -595,9 +595,10 @@ public sealed class WatchListViewTests
     });
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task CompactEnterKeepsFocusOnPauseThroughAWatchReload(bool reloadBeforeEnter) => WithViewAsync(async (view, fixture, model) =>
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public Task CompactEnterKeepsFocusOnPauseThroughAWatchReload(bool reloadBeforeEnter, bool moveFocus) => WithViewAsync(async (view, fixture, model) =>
     {
         var first = fixture.Add(1);
         fixture.Add(2);
@@ -636,11 +637,7 @@ public sealed class WatchListViewTests
             if (reloadBeforeEnter)
                 await Shell.ShellFixture.EventuallyAsync(() => model.State.SelectionPending);
             var source = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(cell));
-            InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Enter)
-            {
-                RoutedEvent = Keyboard.PreviewKeyDownEvent,
-                Source = cell
-            });
+            Press(cell, Key.Enter);
             await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
 
             AssertCompactDetails(view, shown: true);
@@ -648,17 +645,36 @@ public sealed class WatchListViewTests
             var scroller = Assert.IsType<ScrollViewer>(details.Child);
             Assert.True(scroller.ScrollableHeight > 0);
             var pause = (Button)view.FindName("PauseWatchButton");
+            var expected = moveFocus ? (Button)view.FindName("DetailsNavigation") : pause;
             if (!reloadBeforeEnter)
                 Assert.True(pause.IsKeyboardFocused, $"Initial focus: {Keyboard.FocusedElement}; attempts={string.Join(", ", attempts)}.");
             reload ??= model.ReloadCommand.ExecuteAsync();
             await Shell.ShellFixture.EventuallyAsync(() => model.State.SelectionPending);
             await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            if (moveFocus) Assert.True(expected.Focus());
             reread.SetResult(first);
             await reload;
             await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
-            Assert.True(pause.IsKeyboardFocused,
+            Assert.True(expected.IsKeyboardFocused,
                 $"Focus={Keyboard.FocusedElement}; first={MyWatchesView.FirstDetailsTabStop(details)}; " +
                 $"scroller Focusable={scroller.Focusable}, IsTabStop={scroller.IsTabStop}; attempts={string.Join(", ", attempts)}.");
+
+            if (moveFocus) return;
+            Press(pause, Key.Tab);
+            Assert.True(((Button)view.FindName("RemoveWatchButton")).IsKeyboardFocused);
+            Assert.True(((Button)view.FindName("RemoveWatchButton")).MoveFocus(new TraversalRequest(FocusNavigationDirection.Previous)));
+            Assert.True(pause.IsKeyboardFocused);
+            Assert.True(scroller.Focus());
+            Press(scroller, Key.PageDown);
+            await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            Assert.True(scroller.VerticalOffset > 0);
+
+            void Press(UIElement target, Key key) =>
+                InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
+                {
+                    RoutedEvent = Keyboard.PreviewKeyDownEvent,
+                    Source = target
+                });
         }
         finally
         {
