@@ -709,6 +709,64 @@ public sealed class WatchListViewTests
         }
     });
 
+
+    [Theory]
+    [InlineData(800, nameof(WatchListViewModel.RemoveCommand))]
+    [InlineData(800, nameof(WatchListViewModel.RenameCommand))]
+    [InlineData(800, nameof(WatchListViewModel.PauseCommand))]
+    [InlineData(1100, nameof(WatchListViewModel.RemoveCommand))]
+    [InlineData(1100, nameof(WatchListViewModel.RenameCommand))]
+    [InlineData(1100, nameof(WatchListViewModel.PauseCommand))]
+    public Task DetailsButtonKeepsFocusThroughAWatchReload(double width, string commandName) => WithViewAsync(async (view, fixture, model) =>
+    {
+        var watch = fixture.Add(1);
+        await model.ReloadCommand.ExecuteAsync();
+        await model.SelectWatchAsync(watch.Subscription.Id);
+        view.ShowDetails();
+        var window = new Window
+        {
+            Left = SystemParameters.VirtualScreenLeft - 1400,
+            Top = SystemParameters.VirtualScreenTop - 900,
+            Width = width,
+            Height = 430,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            WindowStyle = WindowStyle.ToolWindow,
+            Content = view
+        };
+
+        var reread = new TaskCompletionSource<WatchDetailsSnapshot?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.ReadDetails = (_, token) => reread.Task.WaitAsync(token);
+        try
+        {
+            window.Show();
+            await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            Assert.Equal(width < MyWatchesView.CompactWidth, ((Button)view.FindName("DetailsNavigation")).IsVisible);
+            var command = typeof(WatchListViewModel).GetProperty(commandName)!.GetValue(model);
+            var details = (Border)view.FindName("DetailsPanel");
+            var button = Children<Button>(details).Single(candidate => ReferenceEquals(candidate.Command, command));
+            Assert.True(button.Focus());
+
+            var reload = model.ReloadCommand.ExecuteAsync();
+            await ShellFixture.EventuallyAsync(() => model.State.SelectionPending);
+            await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            Assert.False(button.IsEnabled);
+            Assert.Same(view.FindName("DetailsScroll"), Keyboard.FocusedElement);
+
+            reread.SetResult(watch);
+            await reload;
+            await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            Assert.True(button.IsEnabled);
+            Assert.Same(button, Keyboard.FocusedElement);
+        }
+        finally
+        {
+            reread.TrySetResult(watch);
+            window.Close();
+        }
+    });
+
+
     [Fact]
     public Task CompactEnterFindsTheFirstDetailsTabStop() => WithCompactSelectionAsync(async (view, grid, model) =>
     {
