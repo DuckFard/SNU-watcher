@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using SnuWatcher.Application.Persistence;
 using SnuWatcher.Application.Sources;
 using SnuWatcher.Desktop.Presentation;
 using SnuWatcher.Desktop.Views;
@@ -111,6 +113,32 @@ public sealed class FindCoursesViewTests(ITestOutputHelper output)
         Assert.False(check.IsChecked);
         Assert.False(model.Model.State.Rows[0].IsSelected);
         Assert.Empty(selection.State.Rows);
+    });
+
+    [Fact]
+    public Task AutomationToggleKeepsTheBoxUntickedWhenTheSectionLimitRefusesIt() => WithViewAsync(1200, async (view, model) =>
+    {
+        var state = model.Model.State;
+        var key = state.Rows[0].Row.Key;
+        var selected = Enumerable.Range(1, PersistenceLimits.MaxSections)
+            .Select(index => SearchQueries.Row(new(key.Year, key.SemesterCode, key.DetailSemesterCode,
+                $"TEST{index}", key.Section, key.SubsubjectCode)))
+            .ToImmutableArray();
+        model.WatchSelection.ReplaceSelection(selected);
+        model.Model.Replace(state with
+        {
+            Rows = state.Rows.AddRange(selected.Select(section => state.Rows[0] with { Row = section, IsSelected = true }))
+        });
+        await LayoutAsync(view);
+        var check = Assert.Single(WatchListViewTests.Children<CheckBox>(RowAt(GridIn(view), 0)));
+
+        AutomationToggleFor(check).Toggle();
+        await LayoutAsync(view);
+
+        Assert.False(check.IsChecked);
+        Assert.False(model.Model.State.Rows[0].IsSelected);
+        Assert.Equal("Ui.SelectionLimit", model.Model.State.IssueKey);
+        Assert.Equal(PersistenceLimits.MaxSections, model.WatchSelection.Model.State.Rows.Length);
     });
 
     private static IToggleProvider AutomationToggleFor(CheckBox check) =>
