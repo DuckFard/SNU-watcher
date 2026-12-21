@@ -672,6 +672,20 @@ public sealed class WatchListViewTests
                 $"scroller Focusable={scroller.Focusable}, IsTabStop={scroller.IsTabStop}; attempts={string.Join(", ", attempts)}.");
 
             if (moveFocus) return;
+            for (var reloadNumber = 2; reloadNumber <= 3; reloadNumber++)
+            {
+                reread = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                var nextReload = model.ReloadCommand.ExecuteAsync();
+                await Shell.ShellFixture.EventuallyAsync(() => model.State.SelectionPending);
+                await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+                Assert.Same(scroller, Keyboard.FocusedElement);
+
+                reread.SetResult(first);
+                await nextReload;
+                await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+                Assert.True(pause.IsKeyboardFocused, $"After reload {reloadNumber}: {Keyboard.FocusedElement}.");
+            }
+
             Press(pause, Key.Tab);
             Assert.True(((Button)view.FindName("RemoveWatchButton")).IsKeyboardFocused);
             Assert.True(((Button)view.FindName("RemoveWatchButton")).MoveFocus(new TraversalRequest(FocusNavigationDirection.Previous)));
