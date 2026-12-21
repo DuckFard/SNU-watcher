@@ -102,12 +102,11 @@ public partial class FindCoursesView : UserControl
         catch (ObjectDisposedException) { /* Closing the shell closes selection admission. */ }
     }
 
-    private void OnSectionSelectionClicked(object sender, RoutedEventArgs args)
+    private void OnSectionSelectionToggled(object? sender, EventArgs args)
     {
-        if (sender is not CheckBox { DataContext: CourseResultRow row } check
+        if (sender is not WatchSelectionCheckBox { DataContext: CourseResultRow row }
             || DataContext is not CourseSearchViewModel model) return;
-        model.ToggleSection(row.Key, check.IsChecked == true);
-        check.GetBindingExpression(CheckBox.IsCheckedProperty)?.UpdateTarget();
+        model.ToggleSection(row.Key, !row.Snapshot.IsSelected);
         // Ticking a section opens the watch tab beside the list, where the selection is confirmed.
         if (!compactLayout && !model.WatchSelection.Model.State.Rows.IsEmpty) SidePanel.SelectedIndex = 1;
     }

@@ -65,7 +65,7 @@
             <WrapPanel.Style><Style TargetType="WrapPanel"><Style.Triggers>
               <DataTrigger Binding="{Binding State.IsRemovalPending}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
             </Style.Triggers></Style></WrapPanel.Style>
-            <present:WatchMarkCheckBox x:Name="MarkAllField" Style="{StaticResource {x:Type CheckBox}}"
+            <present:WatchSelectionCheckBox x:Name="MarkAllField" Style="{StaticResource {x:Type CheckBox}}"
                       Content="{DynamicResource Ui.MarkAll}" IsChecked="{Binding State.AllMarked, Mode=OneWay}"
                       IsEnabled="{Binding State.CanMark}" ToggleRequested="OnMarkAllToggled" VerticalAlignment="Center" Margin="0,0,10,4"/>
             <Button x:Name="PauseMarkedButton" Content="{DynamicResource Ui.PauseMarked}" Command="{Binding PauseMarkedCommand}"
@@ -118,7 +118,7 @@
               <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource Ui.WatchLabel}"/></DataGridTemplateColumn.Header>
               <DataGridTemplateColumn.CellTemplate><DataTemplate><Grid Margin="4">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                <present:WatchMarkCheckBox x:Name="MarkField" Style="{StaticResource {x:Type CheckBox}}" VerticalAlignment="Center" Margin="0,0,8,0"
+                <present:WatchSelectionCheckBox x:Name="MarkField" Style="{StaticResource {x:Type CheckBox}}" VerticalAlignment="Center" Margin="0,0,8,0"
                           IsChecked="{Binding Snapshot.IsMarked, Mode=OneWay}" ToggleRequested="OnMarkToggled" PreviewMouseLeftButtonDown="OnMarkPressed"
                           IsEnabled="{Binding DataContext.State.CanMark, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                           AutomationProperties.Name="{Binding Snapshot.Label}" AutomationProperties.HelpText="{DynamicResource Ui.MarkWatchHelp}"/>
@@ -164,7 +164,8 @@
       </Grid>
     </Border>
     <Border x:Name="DetailsPanel" Grid.Row="1" Grid.Column="1" Style="{StaticResource Student.Card}" Padding="10" Margin="0">
-      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer x:Name="DetailsScroll"
+                    VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
           <!-- The wide layout already displays removal feedback in the list beside this pane. -->
           <TextBlock x:Name="CompactRemovalMessage" present:ResourceText.Key="{Binding State.MessageKey}"
