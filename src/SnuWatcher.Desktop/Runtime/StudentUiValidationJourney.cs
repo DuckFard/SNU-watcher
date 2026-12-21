@@ -134,7 +134,7 @@ internal static partial class StudentUiValidation
 
         _stage = "details_fixed_actions";
         var results = Named<DataGrid>(window, "ResultsGrid");
-        results.SetCurrentValue(Selector.SelectedItemProperty, graph.Search.Model.State.Rows[0]);
+        results.SetCurrentValue(Selector.SelectedItemProperty, RequireResultItem(results, StudentUiValidationSource.Key012));
         await EventuallyAsync(() => graph.Search.Details.Model.State.Status == CourseUiLoadState.Complete
             && graph.Search.Details.Model.State.Key == StudentUiValidationSource.Key012, ct);
         Require(graph.Search.Details.Model.State.Read?.Data?.Capacity == 45
@@ -169,7 +169,7 @@ internal static partial class StudentUiValidation
         foreach (var key in new[] { StudentUiValidationSource.Key012, StudentUiValidationSource.Key013 })
         {
             results = Named<DataGrid>(window, "ResultsGrid");
-            var item = graph.Search.Model.State.Rows.Single(row => row.Row.Key == key);
+            var item = RequireResultItem(results, key);
             results.ScrollIntoView(item); results.UpdateLayout();
             var row = results.ItemContainerGenerator.ContainerFromItem(item) as DataGridRow
                 ?? throw new InvalidOperationException("ui_result_row_not_realized");
@@ -392,6 +392,10 @@ internal static partial class StudentUiValidation
         await PumpUiAsync(window);
         Require(fullyVisible >= 3, "ui_laptop_result_rows_" + fullyVisible);
     }
+
+    private static CourseResultRow RequireResultItem(DataGrid results, SectionKey key) =>
+        results.Items.OfType<CourseResultRow>().FirstOrDefault(row => row.Key == key)
+        ?? throw new InvalidOperationException("ui_result_item_missing");
 
     private static async Task ShowSearchPaneAsync(StudentWindow window, bool details)
     {

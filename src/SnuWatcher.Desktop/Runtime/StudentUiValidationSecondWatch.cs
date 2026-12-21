@@ -25,8 +25,8 @@ internal static partial class StudentUiValidation
         WatchKeyboardEvidence watchKeyboard, CancellationToken ct)
     {
         await NavigateAsync(window, graph, StudentPage.FindCourses);
-        await SetResultTickAsync(window, graph, StudentUiValidationSource.Key012, false);
-        await SetResultTickAsync(window, graph, StudentUiValidationSource.Key013, true);
+        await SetResultTickAsync(window, StudentUiValidationSource.Key012, false);
+        await SetResultTickAsync(window, StudentUiValidationSource.Key013, true);
         await ShowSearchPaneAsync(window, details: true);
         Named<TabControl>(window, "SidePanel").SelectedIndex = 1;
         await PumpUiAsync(window);
@@ -70,7 +70,7 @@ internal static partial class StudentUiValidation
 
         // Restore the course page's original two-section selection.
         await NavigateAsync(window, graph, StudentPage.FindCourses);
-        await SetResultTickAsync(window, graph, StudentUiValidationSource.Key012, true);
+        await SetResultTickAsync(window, StudentUiValidationSource.Key012, true);
         Require(graph.Search.WatchSelection.Model.State.Rows.Length == 2, "ui_second_watch_selection_failed");
         await NavigateAsync(window, graph, StudentPage.MyWatches);
         await EventuallyAsync(() => graph.Watches.State.SelectedId == firstId && graph.Watches.State.Details is not null
@@ -99,11 +99,11 @@ internal static partial class StudentUiValidation
         Require(!HasFailed(graph) && container.IsSelected, "ui_watch_row_selection_failed");
     }
 
-    private static async Task SetResultTickAsync(StudentWindow window, StudentDesktopSession graph, SectionKey key, bool ticked)
+    private static async Task SetResultTickAsync(StudentWindow window, SectionKey key, bool ticked)
     {
         await ShowSearchPaneAsync(window, details: false);
         var results = Named<DataGrid>(window, "ResultsGrid");
-        var item = graph.Search.Model.State.Rows.Single(row => row.Row.Key == key);
+        var item = RequireResultItem(results, key);
         results.ScrollIntoView(item); results.UpdateLayout();
         var row = results.ItemContainerGenerator.ContainerFromItem(item) as DataGridRow
             ?? throw new InvalidOperationException("ui_result_row_not_realized");
