@@ -717,7 +717,9 @@ public sealed class WatchListViewTests
     [InlineData(1100, nameof(WatchListViewModel.RemoveCommand))]
     [InlineData(1100, nameof(WatchListViewModel.RenameCommand))]
     [InlineData(1100, nameof(WatchListViewModel.PauseCommand))]
-    public Task DetailsButtonKeepsFocusThroughAWatchReload(double width, string commandName) => WithViewAsync(async (view, fixture, model) =>
+    [InlineData(800, nameof(WatchListViewModel.RemoveCommand), true)]
+    [InlineData(1100, nameof(WatchListViewModel.RemoveCommand), true)]
+    public Task DetailsButtonKeepsFocusThroughAWatchReload(double width, string commandName, bool scrollDuringReload = false) => WithViewAsync(async (view, fixture, model) =>
     {
         var watch = fixture.Add(1);
         await model.ReloadCommand.ExecuteAsync();
@@ -751,13 +753,29 @@ public sealed class WatchListViewTests
             await ShellFixture.EventuallyAsync(() => model.State.SelectionPending);
             await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
             Assert.False(button.IsEnabled);
-            Assert.Same(view.FindName("DetailsScroll"), Keyboard.FocusedElement);
+            var scroller = (ScrollViewer)view.FindName("DetailsScroll");
+            Assert.Same(scroller, Keyboard.FocusedElement);
+
+            var scrollOffset = scroller.VerticalOffset;
+            if (scrollDuringReload)
+            {
+                var source = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(scroller));
+                InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.PageDown)
+                {
+                    RoutedEvent = Keyboard.PreviewKeyDownEvent,
+                    Source = scroller
+                });
+                await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+                Assert.True(scroller.VerticalOffset > scrollOffset);
+                scrollOffset = scroller.VerticalOffset;
+            }
 
             reread.SetResult(watch);
             await reload;
             await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
             Assert.True(button.IsEnabled);
-            Assert.Same(button, Keyboard.FocusedElement);
+            Assert.Same(scrollDuringReload ? (UIElement)scroller : button, Keyboard.FocusedElement);
+            if (scrollDuringReload) Assert.Equal(scrollOffset, scroller.VerticalOffset);
         }
         finally
         {
