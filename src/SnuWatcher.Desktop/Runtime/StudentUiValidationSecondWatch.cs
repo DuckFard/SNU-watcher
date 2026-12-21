@@ -75,8 +75,7 @@ internal static partial class StudentUiValidation
             // Keep the original layout for opening and selecting watches, then exercise removal in compact details.
             if (!await ShowCompactPaneAsync(window, "DetailsNavigation", required: false))
             {
-                window.Width = CompactWatchWidth;
-                await PumpUiAsync(window);
+                await NarrowForWatchRemovalAsync(window, graph.Watches.RemoveCommand);
                 await ShowCompactPaneAsync(window, "DetailsNavigation", required: true);
             }
             await InvokeCommandAsync(window, graph.Watches.RemoveCommand, ct);

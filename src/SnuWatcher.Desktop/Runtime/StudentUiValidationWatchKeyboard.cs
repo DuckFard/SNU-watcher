@@ -14,8 +14,6 @@ namespace SnuWatcher.Desktop.Runtime;
 
 internal static partial class StudentUiValidation
 {
-    private const double CompactWatchWidth = 800;
-
     private static async Task<long> RequireWatchListKeyboardAsync(StudentWindow window, StudentDesktopSession graph,
         StudentUiValidationClock clock, WatchKeyboardEvidence evidence, CancellationToken ct)
     {
