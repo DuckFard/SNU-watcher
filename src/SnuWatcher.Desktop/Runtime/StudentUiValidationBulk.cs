@@ -81,7 +81,7 @@ internal static partial class StudentUiValidation
         }
         await SaveLanguageAsync(window, graph, UiLanguage.English, ct);
         await NavigateAsync(window, graph, StudentPage.FindCourses, ct);
-        await SetResultTickAsync(window, graph, StudentUiValidationSource.Key012, true);
+        await SetResultTickAsync(window, StudentUiValidationSource.Key012, true);
         await NavigateAsync(window, graph, StudentPage.MyWatches, ct);
         await SelectWatchRowAsync(window, graph, firstId, ct);
     }
@@ -123,8 +123,8 @@ internal static partial class StudentUiValidation
         SectionKey other, string label, CancellationToken ct)
     {
         await NavigateAsync(window, graph, StudentPage.FindCourses);
-        await SetResultTickAsync(window, graph, other, false);
-        await SetResultTickAsync(window, graph, key, true);
+        await SetResultTickAsync(window, other, false);
+        await SetResultTickAsync(window, key, true);
         await ShowSearchPaneAsync(window, details: true);
         Named<TabControl>(window, "SidePanel").SelectedIndex = 1;
         await PumpUiAsync(window);
