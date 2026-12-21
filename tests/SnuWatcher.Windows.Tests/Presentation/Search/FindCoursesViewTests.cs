@@ -5,6 +5,8 @@ using SnuWatcher.Windows.Presentation.Search;
 using SnuWatcher.Windows.Tests.Presentation.Shell;
 using SnuWatcher.Windows.Tests.Presentation.Watches;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -65,6 +67,54 @@ public sealed class FindCoursesViewTests(ITestOutputHelper output)
             () => Assert.Same(gridItem, grid.Items[updatedIndex]),
             () => Assert.True(check.IsKeyboardFocused, focusResult));
     });
+
+    [Fact]
+    public Task AutomationToggleUpdatesTheBoxAndWatchSelectionInBothDirections() => WithViewAsync(1200, async (view, model) =>
+    {
+        var grid = GridIn(view);
+        var item = grid.Items[0];
+        var row = RowAt(grid, 0);
+        var check = Assert.Single(WatchListViewTests.Children<CheckBox>(row));
+        var key = model.Model.State.Rows[0].Row.Key;
+        var side = Assert.IsType<TabControl>(view.FindName("SidePanel"));
+        var toggle = AutomationToggleFor(check);
+        Keyboard.Focus(check);
+        Assert.True(check.IsKeyboardFocused, DescribeFocus());
+
+        Assert.False(check.IsChecked);
+        Assert.Empty(model.WatchSelection.Model.State.Rows);
+        foreach (var selected in new[] { true, false })
+        {
+            toggle.Toggle();
+            await LayoutAsync(view);
+            Assert.Equal(selected, check.IsChecked);
+            Assert.Equal(selected, model.Model.State.Rows[0].IsSelected);
+            Assert.Equal(selected, model.WatchSelection.Model.State.Rows.Any(section => section.Key == key));
+            Assert.Equal(1, side.SelectedIndex);
+            Assert.Same(item, grid.Items[0]);
+            Assert.Same(row, RowAt(grid, 0));
+            Assert.True(check.IsKeyboardFocused, DescribeFocus());
+        }
+    });
+
+    [Fact]
+    public Task AutomationToggleKeepsTheBoxUntickedWhenSelectionCannotBeEdited() => WithViewAsync(1200, async (view, model) =>
+    {
+        var check = Assert.Single(WatchListViewTests.Children<CheckBox>(RowAt(GridIn(view), 0)));
+        var selection = model.WatchSelection.Model;
+        selection.Replace(selection.State with { CanEdit = false });
+        await LayoutAsync(view);
+
+        Assert.Throws<System.Windows.Automation.ElementNotEnabledException>(AutomationToggleFor(check).Toggle);
+        await LayoutAsync(view);
+
+        Assert.False(check.IsChecked);
+        Assert.False(model.Model.State.Rows[0].IsSelected);
+        Assert.Empty(selection.State.Rows);
+    });
+
+    private static IToggleProvider AutomationToggleFor(CheckBox check) =>
+        Assert.IsAssignableFrom<IToggleProvider>(UIElementAutomationPeer.CreatePeerForElement(check).GetPattern(PatternInterface.Toggle));
 
     [Theory]
     [InlineData(1200)]
