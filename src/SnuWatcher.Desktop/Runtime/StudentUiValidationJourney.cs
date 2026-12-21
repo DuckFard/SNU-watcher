@@ -28,6 +28,7 @@ internal sealed record StudentUiJourney
     public bool GroupWatch { get; init; }
     public bool GroupAddition { get; init; }
     public bool AutoRoutedWatch { get; init; }
+    public bool CompactRemovalMessage { get; init; }
     public bool PauseResume { get; init; }
     public bool BulkActions { get; init; }
     public bool Rename { get; init; }
@@ -201,7 +202,8 @@ internal static partial class StudentUiValidation
         _stage = "second_watch";
         proof = proof with
         {
-            WatchListKeyboardMilliseconds = await RequireSecondWatchOpensAsync(window, graph, clock, created.Id, watchKeyboard, ct)
+            WatchListKeyboardMilliseconds = await RequireSecondWatchOpensAsync(window, graph, clock, created.Id, watchKeyboard, ct),
+            CompactRemovalMessage = true
         };
         // A compact reference capture selects the list; lifecycle actions belong to the details pane.
         await ShowCompactPaneAsync(window, "DetailsNavigation", required: false);

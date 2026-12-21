@@ -19,7 +19,6 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 using SnuWatcher.Windows.Hosting;
 using SnuWatcher.Windows.Presentation.Common;
 using SnuWatcher.Windows.Presentation.Search;
@@ -36,30 +35,14 @@ internal sealed record StudentUiCapture(string FileName, int Width, int Height, 
 
 internal static partial class StudentUiValidation
 {
-    private static IEnumerable<T> Visuals<T>(DependencyObject parent) where T : DependencyObject
-    {
-        if (parent is T item) yield return item;
-        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
-            foreach (var child in Visuals<T>(VisualTreeHelper.GetChild(parent, index))) yield return child;
-    }
-
     private static T Named<T>(Window window, string name) where T : FrameworkElement =>
         Visuals<T>(window).SingleOrDefault(element => element.Name == name && element.IsVisible)
         ?? throw new InvalidOperationException("ui_missing_" + name);
-
-    private static Button BoundButton(Window window, UiAsyncCommand command) =>
-        Visuals<Button>(window).FirstOrDefault(button => button.IsVisible && ReferenceEquals(button.Command, command))
-        ?? throw new InvalidOperationException("ui_bound_button_missing");
-
-    private static Task PumpUiAsync(Window window) => window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle).Task;
 
     private static async Task EventuallyAsync(Func<bool> completed, CancellationToken ct)
     {
         while (!completed()) { ct.ThrowIfCancellationRequested(); await Task.Delay(20, ct); }
     }
-
-    private static void Require(bool condition, string code)
-    { if (!condition) throw new InvalidOperationException(code); }
 
     private static void SetText(Window window, string name, string value)
     {
@@ -246,40 +229,6 @@ internal static partial class StudentUiValidation
             && rendered.Contains("012", StringComparison.Ordinal), code + "_identifier");
     }
 
-    private static Rect VisibleBounds(FrameworkElement element, Window window)
-    {
-        var visible = element.TransformToAncestor(window).TransformBounds(new Rect(element.RenderSize));
-        for (DependencyObject? ancestor = element; ancestor is not null; ancestor = VisualTreeHelper.GetParent(ancestor))
-        {
-            if (ancestor is UIElement clip && (clip.ClipToBounds || clip is ScrollContentPresenter or ScrollViewer or DataGrid || clip.Clip is not null))
-            {
-                var local = clip.Clip?.Bounds ?? new Rect(clip.RenderSize);
-                visible.Intersect(clip.TransformToAncestor(window).TransformBounds(local));
-            }
-            if (ReferenceEquals(ancestor, window)) break;
-        }
-        visible.Intersect(ClientBounds(window));
-        return visible;
-    }
-
-    private static bool IsRenderedTextVisible(TextBlock block, Window window, bool allowWrap = false)
-    {
-        if (!block.IsVisible || string.IsNullOrEmpty(block.Text)) return false;
-        var visible = VisibleBounds(block, window);
-        if (visible.IsEmpty || visible.Height < 12) return false;
-        var text = new FormattedText(block.Text, CultureInfo.CurrentUICulture, block.FlowDirection,
-            new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch), block.FontSize,
-            Brushes.Black, VisualTreeHelper.GetDpi(block).PixelsPerDip);
-        var available = block.ActualWidth - block.Padding.Left - block.Padding.Right;
-        if (available <= 0 || !allowWrap && available < text.WidthIncludingTrailingWhitespace) return false;
-        text.MaxTextWidth = available;
-        text.TextAlignment = block.TextAlignment;
-        var glyphs = text.BuildGeometry(new Point(block.Padding.Left, block.Padding.Top)).Bounds;
-        if (glyphs.IsEmpty) return false;
-        var required = block.TransformToAncestor(window).TransformBounds(glyphs);
-        return visible.Contains(required);
-    }
-
     private static async Task ProbeGlyphGuardsAsync(StudentWindow primary)
     {
         var viewport = new Canvas { Width = 220, Height = 80, ClipToBounds = true, Background = Brushes.White };
@@ -300,17 +249,18 @@ internal static partial class StudentUiValidation
             Require(!IsRenderedTextVisible(text, probe), "ui_glyph_guard_accepted_right_clipping");
             text.Width = 200; text.FlowDirection = FlowDirection.RightToLeft; await PumpUiAsync(probe);
             Require(IsRenderedTextVisible(text, probe), "ui_glyph_guard_rejected_visible_rtl");
+
+            text.ClipToBounds = false;
+            text.TextAlignment = TextAlignment.Left;
+            text.FlowDirection = FlowDirection.LeftToRight;
+            text.FontFamily = (FontFamily)primary.FindResource("Student.Font");
+            text.Text = (string)primary.FindResource("Ui.WatchRemoved");
+            Canvas.SetLeft(text, 0); await PumpUiAsync(probe);
+            Require(IsRenderedTextVisible(text, probe), "ui_glyph_guard_rejected_removal_overhang");
+            Canvas.SetLeft(text, -1); await PumpUiAsync(probe);
+            Require(!IsRenderedTextVisible(text, probe), "ui_glyph_guard_accepted_removal_clipping");
         }
         finally { probe.Close(); primary.Activate(); }
-    }
-
-    private static Rect ClientBounds(Window window)
-    {
-        var painted = VisualTreeHelper.GetContentBounds(window);
-        if (!painted.IsEmpty && painted.Width > 0 && painted.Height > 0) return painted;
-        if (VisualTreeHelper.GetChildrenCount(window) > 0 && VisualTreeHelper.GetChild(window, 0) is FrameworkElement client)
-            return client.TransformToAncestor(window).TransformBounds(new Rect(client.RenderSize));
-        return new Rect(window.RenderSize);
     }
 }
 

@@ -176,15 +176,4 @@ internal static partial class StudentUiValidation
         if (filters is not null) filters.IsExpanded = true;
         await PumpUiAsync(window);
     }
-
-    private static async Task RequireReachableAsync(FrameworkElement control, Window window, string code)
-    {
-        Require(control.IsVisible && control.IsEnabled, code);
-        control.BringIntoView(); await PumpUiAsync(window);
-        var actual = control.TransformToAncestor(window).TransformBounds(new Rect(control.RenderSize));
-        var visible = VisibleBounds(control, window);
-        var tolerant = visible; tolerant.Inflate(1, 1);
-        Require(!actual.IsEmpty && actual.Width > 0 && actual.Height >= 20 && tolerant.Contains(actual), code);
-        Require(control.Focus(), code + "_focus");
-    }
 }

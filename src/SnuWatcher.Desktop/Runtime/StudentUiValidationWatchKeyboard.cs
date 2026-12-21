@@ -86,7 +86,7 @@ internal static partial class StudentUiValidation
                 {
                     step = "ui_watch_keyboard_compact_layout_missing";
                     window.MinWidth = 640;
-                    window.Width = 800;
+                    window.Width = CompactWatchWidth;
                     await PumpAsync();
                     await ShowCompactPaneAsync(window, "ListNavigation", required: true).WaitAsync(token);
                     await TabThroughCompactListAsync(grid, first, second);
