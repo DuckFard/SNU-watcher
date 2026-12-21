@@ -314,13 +314,13 @@ public partial class MyWatchesView : UserControl
             DetailsFocusAttempt?.Invoke(tookFocus ? "target-focused" : "target-focus-rejected", target);
             if (tookFocus)
             {
-                if (interim is null) RememberDetailsEntry(target);
+                RememberDetailsEntry(target);
                 return;
             }
         }
 
         var fallbackFocused = DetailsNavigation.Focus() && DetailsNavigation.IsKeyboardFocused;
-        if (fallbackFocused && interim is null) RememberDetailsEntry(DetailsNavigation);
+        if (fallbackFocused) RememberDetailsEntry(DetailsNavigation);
         var emptyDetails = ReferenceEquals(target, DetailsNavigation);
         DetailsFocusAttempt?.Invoke(!fallbackFocused ? "fallback-focus-rejected" :
             emptyDetails ? "empty-details-fallback-focused" : "rejected-target-fallback-focused", DetailsNavigation);
