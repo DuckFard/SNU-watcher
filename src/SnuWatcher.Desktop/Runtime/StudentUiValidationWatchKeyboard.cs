@@ -146,26 +146,48 @@ internal static partial class StudentUiValidation
         {
             step = "ui_watch_keyboard_tab_reentry_failed";
             await TabToAsync(grid);
-            var row = grid.ItemContainerGenerator.ContainerFromItem(grid.CurrentCell.Item) as DataGridRow;
             step = "ui_watch_keyboard_enter_details_failed";
+            var item = grid.CurrentCell.Item as WatchGridRow ?? throw new InvalidOperationException(step);
+            var row = grid.ItemContainerGenerator.ContainerFromItem(item) as DataGridRow;
+            var watches = graph.Watches;
             var enterStart = trace.Count;
             try
             {
+                await WaitForSettledDetailsAsync();
+                var reloadVersion = watches.SuccessfulReloadVersion;
+                var previousDetails = watches.State.Details?.Source;
                 Press(Key.Enter);
-                await PumpAsync();
-                Require(details.IsVisible && !grid.IsVisible && row is { IsSelected: true }, step);
-                step = "ui_watch_keyboard_enter_details_focus_failed";
-                RequireDetailsFocus();
 
                 step = "ui_watch_keyboard_details_focus_lost_on_reload";
-                Require(await graph.Watches.ReloadCommand.ExecuteAsync(token).WaitAsync(token) == UiCommandOutcome.Completed, step);
-                await PumpAsync();
+                var outcome = await watches.ReloadCommand.ExecuteAsync(token).WaitAsync(token);
+                Require(outcome is UiCommandOutcome.Completed or UiCommandOutcome.Busy, step);
+                // A clock update reprojects the existing source. A fresh store read supplies a new source snapshot.
+                await WaitForSettledDetailsAsync(() => watches.SuccessfulReloadVersion > reloadVersion
+                    && watches.State.SelectedId == item.Id
+                    && watches.State.Details?.Source is { } current && current.Subscription.Id == item.Id
+                    && !ReferenceEquals(current, previousDetails));
+                step = "ui_watch_keyboard_enter_details_failed";
+                Require(details.IsVisible && !grid.IsVisible && row is { IsSelected: true }, step);
+                step = "ui_watch_keyboard_enter_details_focus_failed";
                 RequireDetailsFocus();
             }
             finally
             {
                 evidence.Enter = trace.Capture(enterStart);
                 evidence.WatchListKeyboardMilliseconds = elapsed.ElapsedMilliseconds;
+            }
+
+            async Task WaitForSettledDetailsAsync(Func<bool>? freshRead = null)
+            {
+                do
+                {
+                    await EventuallyAsync(Ready, token);
+                    await PumpAsync();
+                }
+                while (!Ready());
+
+                bool Ready() => !watches.ReloadCommand.IsExecuting && !watches.State.IsLoading
+                    && !watches.State.SelectionPending && (freshRead?.Invoke() ?? true);
             }
 
             void RequireDetailsFocus()

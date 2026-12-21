@@ -168,16 +168,7 @@ internal static partial class StudentUiValidation
         Require(graph.Search.Model.State.Rows.Length == 2, "ui_group_search_missing_rows");
         foreach (var key in new[] { StudentUiValidationSource.Key012, StudentUiValidationSource.Key013 })
         {
-            results = Named<DataGrid>(window, "ResultsGrid");
-            var item = RequireResultItem(results, key);
-            results.ScrollIntoView(item); results.UpdateLayout();
-            var row = results.ItemContainerGenerator.ContainerFromItem(item) as DataGridRow
-                ?? throw new InvalidOperationException("ui_result_row_not_realized");
-            var check = Visuals<CheckBox>(row).FirstOrDefault(box => box.DataContext is CourseResultRow)
-                ?? throw new InvalidOperationException("ui_result_selection_missing");
-            check.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
-            check.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, check));
-            await PumpUiAsync(window);
+            await SetResultTickAsync(window, graph, key, true);
         }
         await ShowSearchPaneAsync(window, details: true);
         Named<TabControl>(window, "SidePanel").SelectedIndex = 1;
