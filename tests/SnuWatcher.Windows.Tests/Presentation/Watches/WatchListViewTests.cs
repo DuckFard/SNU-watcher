@@ -595,10 +595,12 @@ public sealed class WatchListViewTests
     });
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public Task CompactEnterKeepsFocusOnPauseThroughAWatchReload(bool reloadBeforeEnter, bool moveFocus) => WithViewAsync(async (view, fixture, model) =>
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public Task CompactEnterKeepsFocusOnPauseThroughAWatchReload(bool reloadBeforeEnter, bool moveFocus, bool returnFocus) => WithViewAsync(async (view, fixture, model) =>
     {
         var first = fixture.Add(1);
         fixture.Add(2);
@@ -645,13 +647,23 @@ public sealed class WatchListViewTests
             var scroller = Assert.IsType<ScrollViewer>(details.Child);
             Assert.True(scroller.ScrollableHeight > 0);
             var pause = (Button)view.FindName("PauseWatchButton");
-            var expected = moveFocus ? (Button)view.FindName("DetailsNavigation") : pause;
+            UIElement expected = moveFocus ? (Button)view.FindName("DetailsNavigation") : pause;
             if (!reloadBeforeEnter)
                 Assert.True(pause.IsKeyboardFocused, $"Initial focus: {Keyboard.FocusedElement}; attempts={string.Join(", ", attempts)}.");
             reload ??= model.ReloadCommand.ExecuteAsync();
             await Shell.ShellFixture.EventuallyAsync(() => model.State.SelectionPending);
             await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
-            if (moveFocus) Assert.True(expected.Focus());
+            if (moveFocus)
+            {
+                var interim = Assert.IsAssignableFrom<UIElement>(Keyboard.FocusedElement);
+                Assert.Same(reloadBeforeEnter ? view.FindName("RenameField") : scroller, interim);
+                Assert.True(expected.Focus());
+                if (returnFocus)
+                {
+                    Assert.True(interim.Focus());
+                    expected = interim;
+                }
+            }
             reread.SetResult(first);
             await reload;
             await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
