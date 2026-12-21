@@ -219,7 +219,7 @@ function Assert-UiResult($Result, [string]$RunId, [int]$OwnedProcessId) {
     $null = Assert-UiInteger $Result 'pendingAlertsPreserved' 1 100
     if ((Get-UiField $Result 'keyboardScope') -cne 'in-process WPF focus and routed events') { throw 'The keyboard proof scope is missing.' }
     $journey = Get-UiField $Result 'journey'
-    foreach ($name in @('languageLinks','englishKorean','leadingZeroLookup','detailsQuotaSeparated','groupWatch','autoRoutedWatch',
+    foreach ($name in @('languageLinks','englishKorean','leadingZeroLookup','detailsQuotaSeparated','groupWatch','autoRoutedWatch','compactRemovalMessage',
             'pauseResume','bulkActions','rename','expiry','profileApplied','fullVsUnknown','interactiveUnavailable','termAfterReconnect','browseAllPaged',
             'tabTraversal','enterSearch','fixedActionIntents','watchBackup','terminalStoppingVisible','savedSoundMute','simulatedNativeStatus',
             'simulatedNativeTest','simulatedFeedbackScoped','savedAlertHistory','originalAlertIdentitySeats','boundedAlertDetails','groupAddition')) { Assert-UiTrue $journey $name }

@@ -267,9 +267,10 @@ internal static partial class StudentUiValidation
         if (!block.IsVisible || string.IsNullOrEmpty(block.Text)) return false;
         var visible = VisibleBounds(block, window);
         if (visible.IsEmpty || visible.Height < 12) return false;
+        var dpi = VisualTreeHelper.GetDpi(block);
         var text = new FormattedText(block.Text, CultureInfo.CurrentUICulture, block.FlowDirection,
             new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch), block.FontSize,
-            Brushes.Black, VisualTreeHelper.GetDpi(block).PixelsPerDip);
+            Brushes.Black, dpi.PixelsPerDip);
         var available = block.ActualWidth - block.Padding.Left - block.Padding.Right;
         if (available <= 0 || !allowWrap && available < text.WidthIncludingTrailingWhitespace) return false;
         text.MaxTextWidth = available;
@@ -277,6 +278,9 @@ internal static partial class StudentUiValidation
         var glyphs = text.BuildGeometry(new Point(block.Padding.Left, block.Padding.Top)).Bounds;
         if (glyphs.IsEmpty) return false;
         var required = block.TransformToAncestor(window).TransformBounds(glyphs);
+        // Font outlines can overhang their layout edge by a fraction of a device pixel.
+        const double subpixel = 1d / 16;
+        visible.Inflate(subpixel / dpi.DpiScaleX, subpixel / dpi.DpiScaleY);
         return visible.Contains(required);
     }
 
@@ -300,6 +304,16 @@ internal static partial class StudentUiValidation
             Require(!IsRenderedTextVisible(text, probe), "ui_glyph_guard_accepted_right_clipping");
             text.Width = 200; text.FlowDirection = FlowDirection.RightToLeft; await PumpUiAsync(probe);
             Require(IsRenderedTextVisible(text, probe), "ui_glyph_guard_rejected_visible_rtl");
+
+            text.ClipToBounds = false;
+            text.TextAlignment = TextAlignment.Left;
+            text.FlowDirection = FlowDirection.LeftToRight;
+            text.FontFamily = (FontFamily)primary.FindResource("Student.Font");
+            text.Text = (string)primary.FindResource("Ui.WatchRemoved");
+            Canvas.SetLeft(text, 0); await PumpUiAsync(probe);
+            Require(IsRenderedTextVisible(text, probe), "ui_glyph_guard_rejected_removal_overhang");
+            Canvas.SetLeft(text, -1); await PumpUiAsync(probe);
+            Require(!IsRenderedTextVisible(text, probe), "ui_glyph_guard_accepted_removal_clipping");
         }
         finally { probe.Close(); primary.Activate(); }
     }

@@ -14,6 +14,8 @@ namespace SnuWatcher.Desktop.Runtime;
 
 internal static partial class StudentUiValidation
 {
+    private const double CompactWatchWidth = 800;
+
     private static async Task<long> RequireWatchListKeyboardAsync(StudentWindow window, StudentDesktopSession graph,
         StudentUiValidationClock clock, WatchKeyboardEvidence evidence, CancellationToken ct)
     {
@@ -86,7 +88,7 @@ internal static partial class StudentUiValidation
                 {
                     step = "ui_watch_keyboard_compact_layout_missing";
                     window.MinWidth = 640;
-                    window.Width = 800;
+                    window.Width = CompactWatchWidth;
                     await PumpAsync();
                     await ShowCompactPaneAsync(window, "ListNavigation", required: true).WaitAsync(token);
                     await TabThroughCompactListAsync(grid, first, second);

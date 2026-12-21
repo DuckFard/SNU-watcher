@@ -52,19 +52,7 @@ internal static partial class StudentUiValidation
 
         await SelectWatchRowAsync(window, graph, firstId, ct);
         await SelectWatchRowAsync(window, graph, second.Id, ct);
-        // In the compact layout, Remove is on the details pane.
-        var compact = await ShowCompactPaneAsync(window, "DetailsNavigation", required: false);
-        await InvokeCommandAsync(window, graph.Watches.RemoveCommand, ct);
-        await EventuallyAsync(() => graph.Watches.State.Rows.Length == 1 && !graph.Watches.State.IsMutating, ct);
-        Require(graph.Watches.State.MessageKey == "Ui.WatchRemoved", "ui_second_watch_remove_message_failed");
-        if (compact)
-        {
-            await PumpUiAsync(window);
-            var message = Named<TextBlock>(window, "CompactRemovalMessage");
-            Require(IsRenderedTextVisible(message, window, allowWrap: true)
-                && message.Text == (string)window.FindResource("Ui.WatchRemoved"),
-                "ui_second_watch_compact_remove_message_failed");
-        }
+        await RequireCompactRemovalAsync(window, graph, ct);
         await SelectWatchRowAsync(window, graph, firstId, ct);
         Require(!HasFailed(graph), "ui_second_watch_open_failed");
 
@@ -77,6 +65,37 @@ internal static partial class StudentUiValidation
             && !graph.Watches.State.SelectionPending && !graph.Watches.ReloadCommand.IsExecuting, ct);
         await PumpUiAsync(window);
         return watchListKeyboardMilliseconds;
+    }
+
+    private static async Task RequireCompactRemovalAsync(StudentWindow window, StudentDesktopSession graph, CancellationToken ct)
+    {
+        var width = window.Width;
+        try
+        {
+            // Keep the original layout for opening and selecting watches, then exercise removal in compact details.
+            if (!await ShowCompactPaneAsync(window, "DetailsNavigation", required: false))
+            {
+                window.Width = CompactWatchWidth;
+                await PumpUiAsync(window);
+                await ShowCompactPaneAsync(window, "DetailsNavigation", required: true);
+            }
+            await InvokeCommandAsync(window, graph.Watches.RemoveCommand, ct);
+            await EventuallyAsync(() => graph.Watches.State.Rows.Length == 1 && !graph.Watches.State.IsMutating, ct);
+            Require(graph.Watches.State.MessageKey == "Ui.WatchRemoved", "ui_second_watch_remove_message_failed");
+            await PumpUiAsync(window);
+            var message = Named<TextBlock>(window, "CompactRemovalMessage");
+            Require(IsRenderedTextVisible(message, window, allowWrap: true)
+                && message.Text == (string)window.FindResource("Ui.WatchRemoved"),
+                "ui_second_watch_compact_remove_message_failed");
+        }
+        finally
+        {
+            if (window.Width != width)
+            {
+                window.Width = width;
+                await PumpUiAsync(window);
+            }
+        }
     }
 
     private static bool HasFailed(StudentDesktopSession graph) => graph.FailureTask.IsCompleted || graph.Shell.State.IssueKey is not null;
