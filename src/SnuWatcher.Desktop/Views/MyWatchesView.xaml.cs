@@ -52,6 +52,13 @@ public partial class MyWatchesView : UserControl
         WatchRows.AddHandler(Mouse.MouseUpEvent, new MouseButtonEventHandler(OnWatchRowsMouseUp), handledEventsToo: true);
         WatchRows.MouseLeave += (_, _) => pressedWatch = null;
         DetailsScroll.AddHandler(LostKeyboardFocusEvent, new KeyboardFocusChangedEventHandler(OnDetailsButtonLostKeyboardFocus), handledEventsToo: true);
+        DetailsScroll.PreviewKeyDown += (_, args) =>
+        {
+            if (ReferenceEquals(args.OriginalSource, DetailsScroll)
+                && args.Key is Key.PageUp or Key.PageDown or Key.Up or Key.Down or Key.Left or Key.Right or Key.Home or Key.End)
+                CancelDetailsScrollRecovery();
+        };
+        DetailsScroll.PreviewMouseWheel += (_, _) => CancelDetailsScrollRecovery();
         SetBinding(WatchStateProperty, new Binding(nameof(WatchListViewModel.State)));
     }
 
@@ -283,6 +290,11 @@ public partial class MyWatchesView : UserControl
             RememberDetailsEntry(DetailsScroll);
             detailsButtonDuringReload = button;
         }
+    }
+
+    private void CancelDetailsScrollRecovery()
+    {
+        if (ReferenceEquals(detailsFocusDuringReload, DetailsScroll)) CancelDetailsFocus();
     }
 
     private void CancelDetailsFocus()

@@ -775,7 +775,8 @@ public sealed class WatchListViewTests
             await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
             Assert.True(button.IsEnabled);
             Assert.Same(scrollDuringReload ? (UIElement)scroller : button, Keyboard.FocusedElement);
-            if (scrollDuringReload) Assert.Equal(scrollOffset, scroller.VerticalOffset);
+            // The loading row disappears at the end of the read, so the scrollable extent can shrink.
+            if (scrollDuringReload) Assert.Equal(Math.Min(scrollOffset, scroller.ScrollableHeight), scroller.VerticalOffset);
         }
         finally
         {
