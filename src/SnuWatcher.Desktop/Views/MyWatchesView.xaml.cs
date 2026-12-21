@@ -55,7 +55,7 @@ public partial class MyWatchesView : UserControl
         DetailsScroll.PreviewKeyDown += (_, args) =>
         {
             if (ReferenceEquals(args.OriginalSource, DetailsScroll)
-                && args.Key is Key.PageUp or Key.PageDown or Key.Up or Key.Down or Key.Left or Key.Right or Key.Home or Key.End)
+                && args.Key is Key.PageUp or Key.PageDown or Key.Up or Key.Down or Key.Home or Key.End)
                 CancelDetailsScrollRecovery();
         };
         DetailsScroll.PreviewMouseWheel += (_, _) => CancelDetailsScrollRecovery();
