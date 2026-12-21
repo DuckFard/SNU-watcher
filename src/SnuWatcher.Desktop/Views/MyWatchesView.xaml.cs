@@ -101,11 +101,8 @@ public partial class MyWatchesView : UserControl
         }
         finally { applyingState = false; }
 
-        if (!DetailsReloading && detailsFocusDuringReload is { } interim)
-        {
-            detailsFocusDuringReload = null;
+        if (!DetailsReloading && detailsFocusHandoff is null && detailsFocusDuringReload is { } interim)
             detailsFocusHandoff = Dispatcher.BeginInvoke(DispatcherPriority.Input, () => FocusCompactDetails(interim));
-        }
     }
 
     private void MatchSelection(Guid? selectedId)
@@ -255,13 +252,7 @@ public partial class MyWatchesView : UserControl
         ListNavigation.BorderThickness = new(showingDetails ? 1 : 2);
         DetailsNavigation.BorderThickness = new(showingDetails ? 2 : 1);
 
-        if (!hideList)
-        {
-            detailsFocusHandoff?.Abort();
-            detailsFocusHandoff = null;
-            detailsEntryTarget = null;
-            detailsFocusDuringReload = null;
-        }
+        if (!hideList) CancelDetailsFocus();
         if (keyboardWasInList)
         {
             DetailsFocusAttempt?.Invoke("handoff-queued", null);
@@ -275,17 +266,30 @@ public partial class MyWatchesView : UserControl
         }
     }
 
-    private void OnDetailsScrollGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs args)
+    private void OnDetailsEntryLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs args)
     {
-        // A reload temporarily disables the handoff target. WPF can then move focus to its scrolling ancestor.
-        if (ReferenceEquals(args.NewFocus, DetailsScroll) && ReferenceEquals(args.OldFocus, detailsEntryTarget)
-            && detailsEntryTarget is { IsEnabled: false } && DetailsReloading)
-            detailsFocusDuringReload = DetailsScroll;
+        if (!ReferenceEquals(args.OldFocus, detailsEntryTarget)) return;
+
+        // A reload can disable the entry control and send focus to its scrolling ancestor.
+        if (ReferenceEquals(args.NewFocus, DetailsScroll) && detailsEntryTarget is { IsEnabled: false } && DetailsReloading)
+            RememberDetailsEntry(DetailsScroll);
+        else
+            CancelDetailsFocus();
+    }
+
+    private void CancelDetailsFocus()
+    {
+        detailsFocusHandoff?.Abort();
+        detailsFocusHandoff = null;
+        if (detailsEntryTarget is { } target) target.LostKeyboardFocus -= OnDetailsEntryLostKeyboardFocus;
+        detailsEntryTarget = null;
+        detailsFocusDuringReload = null;
     }
 
     private void FocusCompactDetails(UIElement? interim = null)
     {
         detailsFocusHandoff = null;
+        if (interim is not null) CancelDetailsFocus();
         if (!DetailsPanel.IsVisible)
         {
             DetailsFocusAttempt?.Invoke("handoff-pane-not-visible", null);
@@ -310,13 +314,13 @@ public partial class MyWatchesView : UserControl
             DetailsFocusAttempt?.Invoke(tookFocus ? "target-focused" : "target-focus-rejected", target);
             if (tookFocus)
             {
-                RememberDetailsEntry(target);
+                if (interim is null) RememberDetailsEntry(target);
                 return;
             }
         }
 
         var fallbackFocused = DetailsNavigation.Focus() && DetailsNavigation.IsKeyboardFocused;
-        if (fallbackFocused) RememberDetailsEntry(DetailsNavigation);
+        if (fallbackFocused && interim is null) RememberDetailsEntry(DetailsNavigation);
         var emptyDetails = ReferenceEquals(target, DetailsNavigation);
         DetailsFocusAttempt?.Invoke(!fallbackFocused ? "fallback-focus-rejected" :
             emptyDetails ? "empty-details-fallback-focused" : "rejected-target-fallback-focused", DetailsNavigation);
@@ -324,7 +328,9 @@ public partial class MyWatchesView : UserControl
 
     private void RememberDetailsEntry(UIElement target)
     {
+        CancelDetailsFocus();
         detailsEntryTarget = target;
+        target.LostKeyboardFocus += OnDetailsEntryLostKeyboardFocus;
         if (DetailsReloading) detailsFocusDuringReload = target;
     }
 

@@ -164,7 +164,7 @@
       </Grid>
     </Border>
     <Border x:Name="DetailsPanel" Grid.Row="1" Grid.Column="1" Style="{StaticResource Student.Card}" Padding="10" Margin="0">
-      <ScrollViewer x:Name="DetailsScroll" GotKeyboardFocus="OnDetailsScrollGotKeyboardFocus"
+      <ScrollViewer x:Name="DetailsScroll"
                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
           <!-- The wide layout already displays removal feedback in the list beside this pane. -->
