@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using SnuWatcher.Desktop.Presentation;
 using SnuWatcher.Desktop.Runtime;
+using SnuWatcher.Desktop.Views;
 using SnuWatcher.Windows.Presentation.Common;
 using Xunit;
 
@@ -57,17 +58,21 @@ public sealed class StudentUiValidationLayoutTests
         window.Content = remove;
         window.UpdateLayout();
 
+        var wideWidth = window.ActualWidth;
+        Assert.True(wideWidth >= MyWatchesView.CompactWidth);
+
         if (code is null)
         {
             await StudentUiValidation.NarrowForWatchRemovalAsync(window, command);
             Assert.True(remove.IsKeyboardFocused);
-            Assert.Equal(800, window.Width);
+            Assert.True(window.ActualWidth < MyWatchesView.CompactWidth);
             return;
         }
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => StudentUiValidation.NarrowForWatchRemovalAsync(window, command));
         Assert.Equal(code, error.Message);
-        Assert.Equal(1100, window.Width);
+        window.UpdateLayout();
+        Assert.Equal(wideWidth, window.ActualWidth);
     });
 
     private static async Task WithWindowAsync(Func<Window, Task> exercise)
@@ -79,7 +84,7 @@ public sealed class StudentUiValidationLayoutTests
             {
                 Left = SystemParameters.VirtualScreenLeft - 1400,
                 Top = SystemParameters.VirtualScreenTop - 900,
-                Width = 1100,
+                Width = 960,
                 Height = 430,
                 ShowInTaskbar = false,
                 ShowActivated = false,
