@@ -422,7 +422,7 @@
                           </MultiBinding>
                         </ui:Motion.ExpandY>
                       </Border>
-                      <CheckBox Grid.Column="1" IsChecked="{Binding Snapshot.IsSelected, Mode=OneWay}" Click="OnSectionSelectionClicked" VerticalAlignment="Top"
+                      <ui:WatchSelectionCheckBox Grid.Column="1" IsChecked="{Binding Snapshot.IsSelected, Mode=OneWay}" ToggleRequested="OnSectionSelectionToggled" VerticalAlignment="Top"
                                 Margin="12,0,14,0" Style="{DynamicResource Student.CircleCheck}"
                                 IsEnabled="{Binding DataContext.WatchSelection.Model.State.CanEdit, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                 AutomationProperties.Name="{DynamicResource Ui.WatchSelected}" AutomationProperties.HelpText="{Binding Snapshot.Row.Key}"/>

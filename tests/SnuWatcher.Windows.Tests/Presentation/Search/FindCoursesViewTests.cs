@@ -43,6 +43,8 @@ public sealed class FindCoursesViewTests(ITestOutputHelper output)
         var gridItem = grid.Items[0];
         var itemsSource = grid.ItemsSource;
         var source = Assert.IsType<HwndSource>(PresentationSource.FromVisual(check));
+        var publications = 0;
+        model.WatchSelection.Model.PropertyChanged += (_, _) => publications++;
         var clicked = false;
         check.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, _) => clicked = true), true);
         SendSpace(check, source, Keyboard.PreviewKeyDownEvent);
@@ -55,6 +57,7 @@ public sealed class FindCoursesViewTests(ITestOutputHelper output)
         var tick = $"Model tick: Click={clicked}, IsSelected={updatedItem.IsSelected}, WatchSelection={watchContainsSection}, Mouse.LeftButton before KeyUp={leftButtonAtKeyUp}.";
         output.WriteLine(tick);
         Assert.True(clicked && updatedItem.IsSelected && watchContainsSection, tick);
+        Assert.Equal(1, publications);
 
         var updatedIndex = model.Model.State.Rows.IndexOf(updatedItem);
         var updatedRow = grid.ItemContainerGenerator.ContainerFromIndex(updatedIndex) as DataGridRow;
@@ -161,8 +164,11 @@ public sealed class FindCoursesViewTests(ITestOutputHelper output)
         var compactPane = Assert.IsType<TabControl>(view.FindName("CompactPaneSelector"));
         Assert.Equal(0, side.SelectedIndex);
 
-        ClickCheckBox(check, true);
+        var publications = 0;
+        model.WatchSelection.Model.PropertyChanged += (_, _) => publications++;
+        ClickCheckBox(check);
         await LayoutAsync(view);
+        Assert.Equal(1, publications);
         Assert.True(RowAt(grid, 0).IsSelected);
         Assert.Equal(key, model.Details.Model.State.Key);
         Assert.Equal(key, Assert.Single(model.WatchSelection.Model.State.Rows).Key);
@@ -186,7 +192,7 @@ public sealed class FindCoursesViewTests(ITestOutputHelper output)
             compactPane.SelectedIndex = 0;
             await LayoutAsync(view);
         }
-        ClickCheckBox(Assert.Single(WatchListViewTests.Children<CheckBox>(RowAt(grid, 0))), false);
+        ClickCheckBox(Assert.Single(WatchListViewTests.Children<CheckBox>(RowAt(grid, 0))));
         await LayoutAsync(view);
         Assert.False(model.Model.State.Rows[0].IsSelected);
         Assert.Empty(model.WatchSelection.Model.State.Rows);
@@ -200,7 +206,7 @@ public sealed class FindCoursesViewTests(ITestOutputHelper output)
     {
         var grid = GridIn(view);
         var key = model.Model.State.Rows[0].Row.Key;
-        ClickCheckBox(Assert.Single(WatchListViewTests.Children<CheckBox>(RowAt(grid, 0))), true);
+        ClickCheckBox(Assert.Single(WatchListViewTests.Children<CheckBox>(RowAt(grid, 0))));
         await LayoutAsync(view);
         var row = RowAt(grid, 0);
         var check = Assert.Single(WatchListViewTests.Children<CheckBox>(row));
@@ -245,7 +251,7 @@ public sealed class FindCoursesViewTests(ITestOutputHelper output)
         var first = RowAt(grid, 0);
         first.IsSelected = true;
         await LayoutAsync(view);
-        ClickCheckBox(Assert.Single(WatchListViewTests.Children<CheckBox>(first)), true);
+        ClickCheckBox(Assert.Single(WatchListViewTests.Children<CheckBox>(first)));
         await LayoutAsync(view);
         Assert.Single(model.WatchSelection.Model.State.Rows);
 
@@ -266,7 +272,7 @@ public sealed class FindCoursesViewTests(ITestOutputHelper output)
         Assert.True(pageTwoRow.IsSelected);
         Assert.Equal(model.Model.State.Rows[0].Row.Key, model.Details.Model.State.Key);
 
-        ClickCheckBox(Assert.Single(WatchListViewTests.Children<CheckBox>(pageTwoRow)), true);
+        ClickCheckBox(Assert.Single(WatchListViewTests.Children<CheckBox>(pageTwoRow)));
         await model.SearchCommand.ExecuteAsync();
         await LayoutAsync(view);
         Assert.Equal(1, model.Model.State.CurrentPage);
@@ -306,12 +312,9 @@ public sealed class FindCoursesViewTests(ITestOutputHelper output)
 
     private static void Click(ButtonBase button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
-    private static void ClickCheckBox(CheckBox check, bool ticked)
-    {
-        // ToggleButton sets IsChecked before raising Click for a mouse action.
-        check.SetCurrentValue(CheckBox.IsCheckedProperty, ticked);
-        Click(check);
-    }
+    private static void ClickCheckBox(CheckBox check) =>
+        typeof(ToggleButton).GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(check, null);
 
     private static async Task WithViewAsync(int width, Func<FindCoursesView, CourseSearchViewModel, Task> exercise)
     {

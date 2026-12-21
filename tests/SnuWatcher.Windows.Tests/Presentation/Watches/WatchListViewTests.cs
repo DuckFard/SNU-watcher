@@ -490,7 +490,7 @@ public sealed class WatchListViewTests
         WithCompactSelectionAsync(async (view, grid, _) =>
         {
             var first = RowAt(grid, 0);
-            UIElement press = startOnMark ? Children<WatchMarkCheckBox>(first).Single() : CellIn(first);
+            UIElement press = startOnMark ? Children<WatchSelectionCheckBox>(first).Single() : CellIn(first);
             SendMouse(press, Mouse.PreviewMouseDownEvent);
             SendMouse(CellIn(RowAt(grid, 1)), Mouse.MouseUpEvent);
             await LayoutAsync(view, width: 720);
@@ -583,7 +583,7 @@ public sealed class WatchListViewTests
     public Task CompactMarkClickKeepsTheListAndSelection() => WithCompactSelectionAsync(async (view, grid, model) =>
     {
         var row = RowAt(grid, 1);
-        var mark = Children<WatchMarkCheckBox>(row).Single();
+        var mark = Children<WatchSelectionCheckBox>(row).Single();
         SendMouse(mark, Mouse.PreviewMouseDownEvent);
         SendMouse(mark, Mouse.MouseUpEvent);
         await LayoutAsync(view, width: 720);
@@ -592,6 +592,79 @@ public sealed class WatchListViewTests
         Assert.True(RowAt(grid, 0).IsSelected);
         Assert.False(RowAt(grid, 1).IsSelected);
         AssertCompactDetails(view, shown: false);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task CompactEnterKeepsFocusOnPauseThroughAWatchReload(bool reloadBeforeEnter) => WithViewAsync(async (view, fixture, model) =>
+    {
+        var first = fixture.Add(1);
+        fixture.Add(2);
+        await model.ReloadCommand.ExecuteAsync();
+        var grid = await LayoutAsync(view, width: 720);
+        await model.SelectWatchAsync(first.Subscription.Id);
+        view.ShowList();
+        var window = new Window
+        {
+            Left = SystemParameters.VirtualScreenLeft - 1400,
+            Top = SystemParameters.VirtualScreenTop - 900,
+            Width = 800,
+            Height = 430,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            WindowStyle = WindowStyle.ToolWindow,
+            Content = new ContentControl { Name = "PageContent", Content = view }
+        };
+
+        var reread = new TaskCompletionSource<WatchDetailsSnapshot?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.ReadDetails = (_, token) => reread.Task.WaitAsync(token);
+        try
+        {
+            window.Show();
+            await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            var cell = Children<DataGridCell>(RowAt(grid, 0)).Last();
+            grid.CurrentCell = new DataGridCellInfo(cell);
+            Keyboard.Focus(cell);
+            Assert.True(cell.IsKeyboardFocused);
+
+            var attempts = new List<string>();
+            view.DetailsFocusAttempt += (status, target) => attempts.Add($"{status}: {target?.GetType().Name}");
+            window.AddHandler(Keyboard.PreviewGotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, args) =>
+                attempts.Add($"focus: {args.OldFocus?.GetType().Name} -> {args.NewFocus?.GetType().Name}")), true);
+            var reload = reloadBeforeEnter ? model.ReloadCommand.ExecuteAsync() : null;
+            if (reloadBeforeEnter)
+                await Shell.ShellFixture.EventuallyAsync(() => model.State.SelectionPending);
+            var source = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(cell));
+            InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Enter)
+            {
+                RoutedEvent = Keyboard.PreviewKeyDownEvent,
+                Source = cell
+            });
+            await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+
+            AssertCompactDetails(view, shown: true);
+            var details = (Border)view.FindName("DetailsPanel");
+            var scroller = Assert.IsType<ScrollViewer>(details.Child);
+            Assert.True(scroller.ScrollableHeight > 0);
+            var pause = (Button)view.FindName("PauseWatchButton");
+            if (!reloadBeforeEnter)
+                Assert.True(pause.IsKeyboardFocused, $"Initial focus: {Keyboard.FocusedElement}; attempts={string.Join(", ", attempts)}.");
+            reload ??= model.ReloadCommand.ExecuteAsync();
+            await Shell.ShellFixture.EventuallyAsync(() => model.State.SelectionPending);
+            await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            reread.SetResult(first);
+            await reload;
+            await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            Assert.True(pause.IsKeyboardFocused,
+                $"Focus={Keyboard.FocusedElement}; first={MyWatchesView.FirstDetailsTabStop(details)}; " +
+                $"scroller Focusable={scroller.Focusable}, IsTabStop={scroller.IsTabStop}; attempts={string.Join(", ", attempts)}.");
+        }
+        finally
+        {
+            reread.TrySetResult(first);
+            window.Close();
+        }
     });
 
     [Fact]

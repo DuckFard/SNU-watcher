@@ -162,7 +162,7 @@ public partial class MyWatchesView : UserControl
     {
         while (source is not null)
         {
-            if (source is WatchMarkCheckBox) return null;
+            if (source is WatchSelectionCheckBox) return null;
             if (source is DataGridRow { Item: WatchGridRow row }) return row;
             source = source is Visual ? VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source);
         }
