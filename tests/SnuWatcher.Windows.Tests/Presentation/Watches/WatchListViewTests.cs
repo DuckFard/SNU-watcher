@@ -709,6 +709,87 @@ public sealed class WatchListViewTests
         }
     });
 
+
+    [Theory]
+    [InlineData(800, nameof(WatchListViewModel.RemoveCommand))]
+    [InlineData(800, nameof(WatchListViewModel.RenameCommand))]
+    [InlineData(800, nameof(WatchListViewModel.PauseCommand))]
+    [InlineData(1100, nameof(WatchListViewModel.RemoveCommand))]
+    [InlineData(1100, nameof(WatchListViewModel.RenameCommand))]
+    [InlineData(1100, nameof(WatchListViewModel.PauseCommand))]
+    [InlineData(800, nameof(WatchListViewModel.RemoveCommand), Key.PageDown)]
+    [InlineData(1100, nameof(WatchListViewModel.RemoveCommand), Key.PageDown)]
+    [InlineData(800, nameof(WatchListViewModel.RemoveCommand), Key.Left)]
+    [InlineData(1100, nameof(WatchListViewModel.RemoveCommand), Key.Right)]
+    public Task DetailsButtonKeepsFocusThroughAWatchReload(double width, string commandName, Key keyDuringReload = Key.None) => WithViewAsync(async (view, fixture, model) =>
+    {
+        var watch = fixture.Add(1);
+        await model.ReloadCommand.ExecuteAsync();
+        await model.SelectWatchAsync(watch.Subscription.Id);
+        view.ShowDetails();
+        var window = new Window
+        {
+            Left = SystemParameters.VirtualScreenLeft - 1400,
+            Top = SystemParameters.VirtualScreenTop - 900,
+            Width = width,
+            Height = 430,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            WindowStyle = WindowStyle.ToolWindow,
+            Content = view
+        };
+
+        var reread = new TaskCompletionSource<WatchDetailsSnapshot?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.ReadDetails = (_, token) => reread.Task.WaitAsync(token);
+        try
+        {
+            window.Show();
+            await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            Assert.Equal(width < MyWatchesView.CompactWidth, ((Button)view.FindName("DetailsNavigation")).IsVisible);
+            var command = typeof(WatchListViewModel).GetProperty(commandName)!.GetValue(model);
+            var details = (Border)view.FindName("DetailsPanel");
+            var button = Children<Button>(details).Single(candidate => ReferenceEquals(candidate.Command, command));
+            Assert.True(button.Focus());
+
+            var reload = model.ReloadCommand.ExecuteAsync();
+            await ShellFixture.EventuallyAsync(() => model.State.SelectionPending);
+            await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            Assert.False(button.IsEnabled);
+            var scroller = (ScrollViewer)view.FindName("DetailsScroll");
+            Assert.Same(scroller, Keyboard.FocusedElement);
+
+            var scrollOffset = scroller.VerticalOffset;
+            var expectScroll = keyDuringReload == Key.PageDown;
+            if (keyDuringReload != Key.None)
+            {
+                var source = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(scroller));
+                InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, keyDuringReload)
+                {
+                    RoutedEvent = Keyboard.PreviewKeyDownEvent,
+                    Source = scroller
+                });
+                await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+                if (expectScroll) Assert.True(scroller.VerticalOffset > scrollOffset);
+                else Assert.Equal(scrollOffset, scroller.VerticalOffset);
+                scrollOffset = scroller.VerticalOffset;
+            }
+
+            reread.SetResult(watch);
+            await reload;
+            await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            Assert.True(button.IsEnabled);
+            Assert.Same(expectScroll ? (UIElement)scroller : button, Keyboard.FocusedElement);
+            // The loading row disappears at the end of the read, so the scrollable extent can shrink.
+            if (expectScroll) Assert.Equal(Math.Min(scrollOffset, scroller.ScrollableHeight), scroller.VerticalOffset);
+        }
+        finally
+        {
+            reread.TrySetResult(watch);
+            window.Close();
+        }
+    });
+
+
     [Fact]
     public Task CompactEnterFindsTheFirstDetailsTabStop() => WithCompactSelectionAsync(async (view, grid, model) =>
     {
