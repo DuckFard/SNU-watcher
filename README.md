@@ -120,7 +120,7 @@ SNU Watcher targets **Windows 11 x64**. The installer includes its runtimes, so 
 1. Download `SnuCourseWatcher-1.1.0-windows-x64-Setup.exe` from the [1.1.0 release](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.1.0).
 2. Run the installer and launch SNU Watcher.
 
-**Upgrading from 1.0.0?** Quit SNU Watcher and run the new installer. It installs to the same per-user folder and keeps your watches, settings and alert history. If you use a preview older than 0.1.0-preview.4, check the Releases page for updates.
+**Upgrading from 1.0.0?** Quit SNU Watcher, including any copy in the tray, then run the new installer. It installs to the same per-user folder and keeps your watches, settings and alert history. If you use a preview older than 0.1.0-preview.4, check the Releases page for updates.
 
 **Start with Windows** is off until you turn it on in Settings. When it is on, SNU Watcher starts in the tray after you sign in, so your watches keep running after a restart.
 
