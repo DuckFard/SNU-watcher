@@ -3,7 +3,7 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.png">
-  <img src="docs/assets/readme/hero-light.png" width="100%" alt="SNU Watcher: watch the courses you want, hear when a seat opens. The My watches window with five watches for the 2026 Winter Semester, and a real Windows notification for a live opening: Seat available: 722.451 (002), 1 available, 9/10.">
+  <img src="docs/assets/readme/hero-light.png" width="100%" alt="SNU Watcher: watch the courses you want, hear when a seat opens. My watches shows one watch for the 2026 Winter Semester. A Windows notification shows 24 seats available for 200.105 (001), with 76 of 100 seats filled at the KST check time.">
 </picture>
 </p>
 
@@ -84,14 +84,14 @@ Read cached notification/source status and storage sizes, and export a small pri
 
 <table>
 <tr>
-<td colspan="2"><img src="docs/assets/readme/screen-find-courses-ko.png" width="100%" alt="Find courses in Korean with live data. The term, 2026 겨울학기, is shown above the search box, Advanced search is open with grade, degree program, college, department, course code, section and instructor fields, and the course list comes from the registration site."></td>
+<td colspan="2"><img src="docs/assets/readme/screen-find-courses-ko.png" width="100%" alt="Find courses in Korean with live data. The term, 2026 겨울학기, is shown above the search box, Advanced search is open with grade, degree program, college, department, course code, section and instructor fields, and the results show 279 sections and the search completion time in KST."></td>
 </tr>
 <tr>
 <td colspan="2" align="center"><sub><b>Find courses</b>, here in Korean: the term is shown above the search box, and Advanced search adds the detailed filters.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/assets/readme/screen-alerts.png" width="100%" alt="Alerts in English: five real openings from live SNU data, each accepted by Windows, with the details of 722.451 001 and buttons to open official registration or copy the course and section."></td>
-<td width="50%"><img src="docs/assets/readme/screen-settings.png" width="100%" alt="Settings in English: language, target refresh interval, notification sound, what closing the window does, and Start with Windows turned on."></td>
+<td width="50%"><img src="docs/assets/readme/screen-alerts.png" width="100%" alt="Alerts in English shows one opening for 200.105 (001) with 24 seats available. Windows accepted the notification, timestamps are in KST, and buttons open official registration or copy the course and section."></td>
+<td width="50%"><img src="docs/assets/readme/screen-settings.png" width="100%" alt="Settings in English: language, target refresh interval, notification sound, what closing the window does, and Start with Windows turned off."></td>
 </tr>
 <tr>
 <td align="center" valign="top"><sub><b>Alerts</b> keep each opening and its delivery status.</sub></td>
