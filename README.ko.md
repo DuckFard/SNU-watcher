@@ -43,6 +43,8 @@ SNU Watcher는 정원이 찬 강좌에 자리가 나기를 기다리는 서울�
 1. [1.1.0 릴리스](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.1.0)에서 `SnuCourseWatcher-1.1.0-windows-x64-Setup.exe`를 내려받습니다. 이 저장소의 릴리스 파일만 사용하세요.
 2. 설치 프로그램을 실행한 뒤 SNU Watcher를 엽니다.
 
+**Edge 다운로드 경고.** 이 저장소의 [릴리스 파일](https://github.com/DuckFard/SNU-watcher/releases)만 사용하세요. Windows보다 Edge에서 먼저 경고가 표시될 수 있습니다. 다운로드 목록에서 파일에 **isn't commonly downloaded** 경고가 표시되면 해당 파일의 **추가 작업 (...)** 메뉴를 열어 **유지**를 선택하세요. 이어서 파일을 열기 전에 신뢰할 수 있는지 확인하라는 메시지와 알 수 없는 게시자 표시가 나오면 **Delete** 버튼의 작은 화살표를 눌러 **어쨌든 유지**를 선택하세요. **Delete** 버튼을 직접 누르면 내려받은 파일이 삭제됩니다.
+
 ### "Windows의 PC 보호" 창이 뜨는 경우
 
 설치 프로그램은 코드 서명이 되어 있지 않아서, Windows SmartScreen이 **"Windows의 PC 보호"** 창과 함께 "알 수 없는 게시자"라고 표시할 수 있습니다. 설치 파일은 이 저장소의 [공식 릴리스](https://github.com/DuckFard/SNU-watcher/releases)에서만 내려받으세요.

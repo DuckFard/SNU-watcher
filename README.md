@@ -124,6 +124,8 @@ SNU Watcher targets **Windows 11 x64**. The installer includes its runtimes, so 
 
 **Start with Windows** is off until you turn it on in Settings. When it is on, SNU Watcher starts in the tray after you sign in, so your watches keep running after a restart.
 
+**Edge download warnings.** Use only this repository's [release files](https://github.com/DuckFard/SNU-watcher/releases). Edge may warn before Windows does. If the download list says the file **isn't commonly downloaded**, open the file's **More actions (...)** menu and choose **Keep**. If Edge then asks you to make sure you trust the file before opening it and shows an unknown publisher, select the small arrow on the **Delete** button and choose **Keep anyway**. Pressing **Delete** itself removes the download.
+
 The installer is **not code-signed**, so Windows may show publisher or reputation warnings. Use only this repository's release assets. Dependency notices, a scoped SBOM and build metadata accompany the installer. See the [code signing policy](docs/code-signing-policy.md).
 
 **Smart App Control:** on a PC where it is turned on (Windows Security > App & browser control), Windows blocks unsigned apps and offers no "Run anyway", so SNU Watcher cannot start there.
