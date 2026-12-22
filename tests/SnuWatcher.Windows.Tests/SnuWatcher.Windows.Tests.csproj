@@ -5,14 +5,31 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <UseWPF>true</UseWPF>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
   </PropertyGroup>
   <ItemGroup>
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" PrivateAssets="all" />
     <PackageReference Include="coverlet.collector" Version="10.1.1" PrivateAssets="all" />
     <ProjectReference Include="../../src/SnuWatcher.Windows/SnuWatcher.Windows.csproj" />
     <Compile Include="../../src/SnuWatcher.Desktop/Runtime/StudentUiValidationFailureDiagnostics.cs" Link="StudentUiValidationFailureDiagnostics.cs" />
+    <Compile Include="../../src/SnuWatcher.Desktop/Runtime/StudentUiSpaceRelease.cs" Link="StudentUiSpaceRelease.cs" />
     <Compile Include="../../src/SnuWatcher.Desktop/Presentation/AboutVersion.cs" Link="AboutVersion.cs" />
+    <Compile Include="../../src/SnuWatcher.Desktop/Runtime/StudentUiValidationLayout.cs" Link="StudentUiValidationLayout.cs" />
+    <Resource Include="../../src/SnuWatcher.Desktop/Fonts/NotoSansKR-Regular.otf" Link="Fonts/NotoSansKR-Regular.otf" />
+    <!-- Compile the shipped WPF resources without loading the Windows App SDK executable in the test host. -->
+    <Page Include="../../src/SnuWatcher.Desktop/Resources/StudentTheme.xaml;../../src/SnuWatcher.Desktop/Resources/StudentPalette*.xaml;../../src/SnuWatcher.Desktop/Resources/Strings.*.xaml" Link="Resources/%(Filename)%(Extension)" />
+    <Compile Include="../../src/SnuWatcher.Desktop/Presentation/Motion.cs;../../src/SnuWatcher.Desktop/Presentation/Paint.cs;../../src/SnuWatcher.Desktop/Presentation/CountText.cs;../../src/SnuWatcher.Desktop/Presentation/ResourceText.cs;../../src/SnuWatcher.Desktop/Presentation/WpfUiDispatcher.cs" Link="Presentation/%(Filename)%(Extension)" />
+    <Page Include="../../src/SnuWatcher.Desktop/Views/MyWatchesView.xaml" Link="Views/MyWatchesView.xaml" />
+    <Compile Include="../../src/SnuWatcher.Desktop/Views/MyWatchesView.xaml.cs" Link="Views/MyWatchesView.xaml.cs" />
+    <Compile Include="../../src/SnuWatcher.Desktop/Presentation/SectionSelectionConverter.cs;../../src/SnuWatcher.Desktop/Presentation/WatchSelectionCheckBox.cs;../../src/SnuWatcher.Desktop/Presentation/WatchGridRow.cs;../../src/SnuWatcher.Desktop/Presentation/DatePickerPlaceholder.cs" Link="Presentation/%(Filename)%(Extension)" />
+    <Page Include="../../src/SnuWatcher.Desktop/Views/FindCoursesView.xaml;../../src/SnuWatcher.Desktop/Views/CourseDetailsView.xaml;../../src/SnuWatcher.Desktop/Views/WatchSelectionView.xaml" Link="Views/%(Filename)%(Extension)" />
+    <Compile Include="../../src/SnuWatcher.Desktop/Views/FindCoursesView.xaml.cs;../../src/SnuWatcher.Desktop/Views/CourseDetailsView.xaml.cs;../../src/SnuWatcher.Desktop/Views/WatchSelectionView.xaml.cs" Link="Views/%(Filename)%(Extension)" />
+    <Compile Include="../../src/SnuWatcher.Desktop/Presentation/TermLabelConverter.cs;../../src/SnuWatcher.Desktop/Presentation/CourseResultRow.cs" Link="Presentation/%(Filename)%(Extension)" />
+    <None Include="../../src/SnuWatcher.Desktop/Views/MyWatchesView.xaml;../../src/SnuWatcher.Desktop/Views/FindCoursesView.xaml" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

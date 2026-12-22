@@ -20,6 +20,7 @@ public sealed class CourseSearchViewModelTests
         await using var view = new CourseSearchViewModel(queries, new SearchWatches(), dispatcher, new SearchClock());
         await dispatcher.InvokeAsync(() => view.SelectedYear = 2026);
         Assert.Empty(queries.Catalogs);
+        Assert.Equal("", view.Model.State.SearchReadCompletedAtText);
         await view.LoadCatalogCommand.ExecuteAsync();
         await dispatcher.InvokeAsync(() => view.SelectedTerm = Assert.Single(view.Model.State.Terms));
         await view.LoadCatalogCommand.ExecuteAsync();
@@ -36,6 +37,7 @@ public sealed class CourseSearchViewModelTests
         Assert.Equal(new CourseSearchQuery(2026, SearchQueries.Selector, "F32.102", "통계학", "이권상", "COLLEGE", "DEPT", page: 1), query);
         Assert.Equal(CourseUiLoadState.Complete, view.Model.State.SearchState);
         Assert.Equal(SearchQueries.Now, Assert.Single(view.Model.State.Rows).Row.ObservedAtUtc);
+        Assert.Equal("2026-11-01 10:00:00 KST", view.Model.State.SearchReadCompletedAtText);
     }
 
     /// <summary>A newer year invalidates late uncooperative search completion.</summary>

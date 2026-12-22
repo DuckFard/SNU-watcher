@@ -36,7 +36,7 @@ Set-Content -LiteralPath $fakeDotNet -Value (@'
 $ErrorActionPreference = 'Stop'
 $stage = (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'stage.txt')).Trim()
 if ($args[0] -eq '--version') {
-    if ($stage -eq 'wrong-sdk') { Write-Output '10.0.999' } else { Write-Output '10.0.403' }
+    if ($stage -eq 'wrong-sdk') { Write-Output '10.0.999' } else { Write-Output '10.0.405' }
     exit 0
 }
 if ($args[0] -eq 'restore') {
@@ -67,18 +67,18 @@ if (!$outputPath.StartsWith($fixturePrefix, [StringComparison]::OrdinalIgnoreCas
 if ($stage -eq 'fail-publish') { exit 9 }
 New-Item -ItemType Directory -Path $outputPath -Force | Out-Null
 Set-Content -LiteralPath (Join-Path $outputPath ('current-' + $stage + '.dll')) -Value 'Fake assembly marker.'
-$runtimeVersion = if ($stage -eq 'wrong-runtime-deps') { '10.0.15' } else { '10.0.14' }
+$runtimeVersion = if ($stage -eq 'wrong-runtime-deps') { '10.0.15' } else { '10.0.16' }
 $libraries = @{
     ('runtimepack.Microsoft.NETCore.App.Runtime.win-x64/' + $runtimeVersion) = @{ type = 'runtimepack' }
-    'runtimepack.Microsoft.WindowsDesktop.App.Runtime.win-x64/10.0.14' = @{ type = 'runtimepack' }
+    'runtimepack.Microsoft.WindowsDesktop.App.Runtime.win-x64/10.0.16' = @{ type = 'runtimepack' }
     'runtimepack.Microsoft.Windows.SDK.NET.Ref/10.0.19041.57' = @{ type = 'runtimepack' }
 }
-if ($stage -eq 'missing-runtime-deps') { $libraries.Remove('runtimepack.Microsoft.WindowsDesktop.App.Runtime.win-x64/10.0.14') }
+if ($stage -eq 'missing-runtime-deps') { $libraries.Remove('runtimepack.Microsoft.WindowsDesktop.App.Runtime.win-x64/10.0.16') }
 @{ libraries = $libraries } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $outputPath 'SnuWatcher.Desktop.deps.json')
-$configuredVersion = if ($stage -eq 'wrong-runtime-config') { '10.0.15' } elseif ($stage -eq 'runtime-version-kind') { $true } else { '10.0.14' }
+$configuredVersion = if ($stage -eq 'wrong-runtime-config') { '10.0.15' } elseif ($stage -eq 'runtime-version-kind') { $true } else { '10.0.16' }
 @{ runtimeOptions = @{ includedFrameworks = @(
     @{ name = 'Microsoft.NETCore.App'; version = $configuredVersion }
-    @{ name = 'Microsoft.WindowsDesktop.App'; version = '10.0.14' }
+    @{ name = 'Microsoft.WindowsDesktop.App'; version = '10.0.16' }
 ) } } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $outputPath 'SnuWatcher.Desktop.runtimeconfig.json')
 exit 0
 '@).Replace('__RELEASE_VERSION__', $release.version).Replace('__INSTALLER_VERSION__', $release.installerVersion)

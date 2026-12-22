@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Reflection;
 using System.Text.Json;
 
 namespace SnuWatcher.Desktop;
@@ -14,6 +15,7 @@ internal static class NativeDiagnostics
     public static void Write(string stage, string status, bool owner, uint? notificationId = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(ReportPath)!);
+        var assembly = typeof(NativeDiagnostics).Assembly;
         var report = new
         {
             observedAt = DateTimeOffset.UtcNow,
@@ -24,7 +26,8 @@ internal static class NativeDiagnostics
             notificationId,
             visibleBannerConfirmed = false,
             cleanVmGatePassed = false,
-            build = "M2 feasibility candidate"
+            build = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+                ?? assembly.GetName().Version?.ToString()
         };
         File.WriteAllText(ReportPath, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
     }

@@ -18,6 +18,7 @@ $stop = Join-Path $work 'listener-stop'
 $stopped = Join-Path $work 'listener-stopped'
 $snuHost = 'sugang.snu.ac.kr'
 $loopback = [Net.IPAddress]::Parse('127.65.43.21')
+$releaseCommit = '5f19e9b62b0847bc23cb568b489fd4c9263573ef'
 
 function Wait-ForMarker($marker, $process) {
     $deadline = [Diagnostics.Stopwatch]::StartNew()
@@ -178,12 +179,17 @@ if ($Phase -eq 'Run') {
         Assert-SnuBlocked
         # Use the same installer bundled in the pinned setup-dotnet action. The listener must start before SDK setup
         # and stay in this workflow step, since background processes do not survive the runner's step boundary.
+        git fetch --depth=1 --no-tags origin refs/tags/v1.0.0
+        if ((git rev-parse 'FETCH_HEAD^{commit}') -cne $releaseCommit) { throw 'The v1.0.0 tag no longer identifies the expected source.' }
+        $seedSdk = (git show "${releaseCommit}:global.json" | Out-String | ConvertFrom-Json).sdk.version
         $sdk = (Get-Content -LiteralPath (Join-Path $repo 'global.json') -Raw | ConvertFrom-Json).sdk.version
         $sdkInstaller = Join-Path $work 'install-dotnet.ps1'
         Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/actions/setup-dotnet/a98b56852c35b8e3190ac28c8c2271da59106c68/externals/install-dotnet.ps1' -OutFile $sdkInstaller
         $env:DOTNET_ROOT = Join-Path $work 'dotnet'
-        & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -NonInteractive -ExecutionPolicy Unrestricted -File $sdkInstaller `
-            -Version $sdk -InstallDir $env:DOTNET_ROOT -NoPath
+        foreach ($version in @($seedSdk, $sdk) | Select-Object -Unique) {
+            & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -NonInteractive -ExecutionPolicy Unrestricted -File $sdkInstaller `
+                -Version $version -InstallDir $env:DOTNET_ROOT -NoPath
+        }
         $env:PATH = "$env:DOTNET_ROOT;$env:PATH"
         if ((dotnet --version) -cne $sdk) { throw 'The upgrade test requires the SDK pinned in global.json.' }
         Invoke-StandardUserTest
@@ -380,7 +386,7 @@ function Assert-UninstallDiagnostics($path) {
         notificationId = $null
         visibleBannerConfirmed = $false
         cleanVmGatePassed = $false
-        build = 'M2 feasibility candidate'
+        build = "$($build.version)+$($build.source.revision)"
     }
     $timestamp = [DateTimeOffset]::MinValue
     if ($report -isnot [Collections.IDictionary] -or $report.Count -ne ($expected.Count + 1) -or
@@ -418,14 +424,17 @@ $null = Assert-Installed '1.0.0'
 $oldAppHash = (Get-FileHash -LiteralPath $appDll).Hash
 
 Write-Output 'Seeding the profile with the v1.0.0 code.'
-git fetch --depth=1 --no-tags origin refs/tags/v1.0.0
-$tagCommit = git rev-parse 'FETCH_HEAD^{commit}'
-if ($tagCommit -cne '5f19e9b62b0847bc23cb568b489fd4c9263573ef') { throw 'The v1.0.0 tag no longer identifies the expected source.' }
 $tagTree = Join-Path $work 'v1.0.0'
-git worktree add --detach $tagTree $tagCommit
+git worktree add --detach $tagTree $releaseCommit
 $seedProject = Join-Path $repo 'tests/upgrade/Seed/Seed.csproj'
-dotnet restore $seedProject --locked-mode "-p:ReleaseSourceRoot=$tagTree"
-dotnet build $seedProject -c Release --no-restore "-p:ReleaseSourceRoot=$tagTree" -o (Join-Path $work 'seed')
+Push-Location -LiteralPath $tagTree
+try {
+    Write-Output "Seeder SDK: $(dotnet --version)"
+    dotnet restore $seedProject --locked-mode "-p:ReleaseSourceRoot=$tagTree"
+    dotnet build $seedProject -c Release --no-restore "-p:ReleaseSourceRoot=$tagTree" -o (Join-Path $work 'seed')
+} finally {
+    Pop-Location
+}
 dotnet (Join-Path $work 'seed/Seed.dll') $profileDir $manifest 2>&1 | Tee-Object -FilePath (Join-Path $evidence 'seed.log')
 
 Write-Output 'Building and silently installing the candidate over 1.0.0.'
@@ -464,6 +473,7 @@ Assert-RegistryFixture
 Write-Output 'Checking the old data with the candidate store and running history retention.'
 Assert-SnuBlocked
 $readProject = Join-Path $repo 'tests/upgrade/Read/Read.csproj'
+Write-Output "Reader SDK: $(dotnet --version)"
 dotnet restore $readProject --locked-mode
 dotnet build $readProject -c Release --no-restore -o (Join-Path $work 'read')
 dotnet (Join-Path $work 'read/Read.dll') $profileDir $manifest 2>&1 | Tee-Object -FilePath (Join-Path $evidence 'harness.log')

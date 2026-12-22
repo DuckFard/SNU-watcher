@@ -18,14 +18,14 @@ This guide is for AI coding agents and other contributors. SNU Watcher is a Wind
 
 ## Toolchain
 
-`global.json` pins .NET SDK **10.0.403** with roll-forward disabled, so no other SDK version can build the solution.
+`global.json` pins .NET SDK **10.0.405** with roll-forward disabled, so no other SDK version can build the solution.
 
 On the maintainer's PC, Windows has no .NET SDK installed, and the pinned SDK is in `D:\PROJECTS\SNU-Watcher\work\toolchain\dotnet`. Start each PowerShell session with:
 
 ```powershell
 $env:DOTNET_ROOT = 'D:\PROJECTS\SNU-Watcher\work\toolchain\dotnet'
 $env:PATH = "$env:DOTNET_ROOT;$env:PATH"
-dotnet --version  # must print 10.0.403
+dotnet --version  # must print 10.0.405
 ```
 
 The Inno Setup 6.7.3 compiler is `D:\PROJECTS\SNU-Watcher\work\toolchain\InnoSetup\ISCC.exe`.

@@ -219,7 +219,7 @@ function Assert-UiResult($Result, [string]$RunId, [int]$OwnedProcessId) {
     $null = Assert-UiInteger $Result 'pendingAlertsPreserved' 1 100
     if ((Get-UiField $Result 'keyboardScope') -cne 'in-process WPF focus and routed events') { throw 'The keyboard proof scope is missing.' }
     $journey = Get-UiField $Result 'journey'
-    foreach ($name in @('languageLinks','englishKorean','leadingZeroLookup','detailsQuotaSeparated','groupWatch','autoRoutedWatch',
+    foreach ($name in @('languageLinks','englishKorean','leadingZeroLookup','detailsQuotaSeparated','groupWatch','autoRoutedWatch','compactRemovalMessage',
             'pauseResume','bulkActions','rename','expiry','profileApplied','fullVsUnknown','interactiveUnavailable','termAfterReconnect','browseAllPaged',
             'tabTraversal','enterSearch','fixedActionIntents','watchBackup','terminalStoppingVisible','savedSoundMute','simulatedNativeStatus',
             'simulatedNativeTest','simulatedFeedbackScoped','savedAlertHistory','originalAlertIdentitySeats','boundedAlertDetails','groupAddition')) { Assert-UiTrue $journey $name }
@@ -337,6 +337,30 @@ function Write-UiNewText([string]$Path, [string]$Text) {
     try { $stream.Write($bytes,0,$bytes.Length); $stream.Flush() } finally { $stream.Dispose() }
 }
 
+function Wait-UiPhysicalMouseRelease {
+    if (-not ('SnuWatcherStudentUi.NativeMouse' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System.Runtime.InteropServices;
+namespace SnuWatcherStudentUi {
+    public static class NativeMouse {
+        [DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int virtualKey);
+        public static bool LeftButtonDown() {
+            return (GetAsyncKeyState(1) & 0x8000) != 0;
+        }
+    }
+}
+'@
+    }
+    $wait = [Diagnostics.Stopwatch]::StartNew()
+    while ([SnuWatcherStudentUi.NativeMouse]::LeftButtonDown()) {
+        if ($wait.Elapsed.TotalSeconds -ge 10) {
+            throw 'The physical left mouse button stayed down for 10 seconds. The private UI window was not launched.'
+        }
+        Start-Sleep -Milliseconds 50
+    }
+}
+
 function Invoke-OwnedStudentUi([string]$Exe, [string]$Argument, [string]$Name, [string]$RunRoot) {
     $stdout = Join-Path $RunRoot ($Name + '.stdout.txt')
     $stderr = Join-Path $RunRoot ($Name + '.stderr.json')
@@ -415,8 +439,26 @@ $markerBytes = [Text.UTF8Encoding]::new($false).GetBytes($markerText)
 $marker = [IO.File]::Open($markerPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
 try { $marker.Write($markerBytes,0,$markerBytes.Length); $marker.Flush() } finally { $marker.Dispose() }
 
+Wait-UiPhysicalMouseRelease
 $valid = Invoke-OwnedStudentUi $exe ('--ui-validation=' + $runId) 'valid' $runRoot
-if ($valid.ExitCode -ne 0) { throw ('The private UI child failed; inspect preserved evidence in ' + $runRoot) }
+if ($valid.ExitCode -ne 0) {
+    $failedResultPath = Join-Path $profileRoot ('result-' + $valid.ProcessId + '.json')
+    if (Test-Path -LiteralPath $failedResultPath -PathType Leaf) {
+        try {
+            $failed = Read-UiJson $failedResultPath
+            if ($null -ne $failed.failureDetail) {
+                [ordered]@{ code = $failed.code; failureDetail = $failed.failureDetail } | ConvertTo-Json -Depth 10 -Compress
+            }
+            if ($null -ne $failed.watchKeyboard) {
+                [ordered]@{ watchKeyboard = $failed.watchKeyboard } | ConvertTo-Json -Depth 10 -Compress
+            }
+            if ($null -ne $failed.mouseState) {
+                [ordered]@{ mouseState = $failed.mouseState } | ConvertTo-Json -Depth 10 -Compress
+            }
+        } catch { Write-Warning 'The private UI journey diagnostics could not be read.' }
+    }
+    throw ('The private UI child failed; inspect preserved evidence in ' + $runRoot)
+}
 if ((Get-Item -LiteralPath $valid.Stdout -Force).Length -ne 0 -or (Get-Item -LiteralPath $valid.Stderr -Force).Length -ne 0) {
     throw 'A successful private UI run must leave stdout/stderr empty.'
 }

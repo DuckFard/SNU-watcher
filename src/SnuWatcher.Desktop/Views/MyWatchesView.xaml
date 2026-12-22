@@ -5,9 +5,7 @@
              SizeChanged="OnViewSizeChanged">
   <UserControl.Resources>
     <present:SectionSelectionConverter x:Key="Watch.SectionSelected"/>
-    <!-- The rows are re-projected every few seconds, which makes a new view whose current item is the first row. The list
-         below must not follow that current item: it would select the first watch again each time and undo a click. -->
-    <CollectionViewSource x:Key="WatchGroups" Source="{Binding State.Rows}">
+    <CollectionViewSource x:Key="WatchGroups">
       <CollectionViewSource.GroupDescriptions>
         <PropertyGroupDescription PropertyName="Term"/>
       </CollectionViewSource.GroupDescriptions>
@@ -67,7 +65,7 @@
             <WrapPanel.Style><Style TargetType="WrapPanel"><Style.Triggers>
               <DataTrigger Binding="{Binding State.IsRemovalPending}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
             </Style.Triggers></Style></WrapPanel.Style>
-            <present:WatchMarkCheckBox x:Name="MarkAllField" Style="{StaticResource {x:Type CheckBox}}"
+            <present:WatchSelectionCheckBox x:Name="MarkAllField" Style="{StaticResource {x:Type CheckBox}}"
                       Content="{DynamicResource Ui.MarkAll}" IsChecked="{Binding State.AllMarked, Mode=OneWay}"
                       IsEnabled="{Binding State.CanMark}" ToggleRequested="OnMarkAllToggled" VerticalAlignment="Center" Margin="0,0,10,4"/>
             <Button x:Name="PauseMarkedButton" Content="{DynamicResource Ui.PauseMarked}" Command="{Binding PauseMarkedCommand}"
@@ -90,13 +88,12 @@
                     Style="{StaticResource Watch.NavigationButton}" Margin="0,0,6,4"/>
           </WrapPanel>
         </StackPanel>
-        <DataGrid x:Name="WatchRows" Grid.Row="3" ItemsSource="{Binding Source={StaticResource WatchGroups}}" SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
-                  SelectionChanged="OnWatchSelectionChanged" SizeChanged="OnWatchRowsSizeChanged" HorizontalScrollBarVisibility="Disabled"
+        <DataGrid x:Name="WatchRows" Grid.Row="3" ItemsSource="{Binding Source={StaticResource WatchGroups}}"
+                  SelectionChanged="OnWatchSelectionChanged" PreviewKeyDown="OnWatchRowsPreviewKeyDown" SizeChanged="OnWatchRowsSizeChanged" HorizontalScrollBarVisibility="Disabled"
                   AutomationProperties.Name="{DynamicResource Ui.MyWatches}" SelectionMode="Single"
                   VirtualizingPanel.IsVirtualizingWhenGrouping="True" IsSynchronizedWithCurrentItem="False">
           <DataGrid.Style><Style TargetType="DataGrid" BasedOn="{StaticResource Student.Results}">
             <Style.Triggers>
-              <DataTrigger Binding="{Binding State.IsLoading}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
               <DataTrigger Binding="{Binding State.IsMutating}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
             </Style.Triggers>
           </Style></DataGrid.Style>
@@ -106,10 +103,10 @@
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                   <TextBlock Text="{Binding Name.Year}" FontWeight="Medium" Margin="0,0,8,0"/>
-                  <TextBlock Grid.Column="1" Text="{Binding Items[0].TermLabel}" TextWrapping="Wrap"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Items[0].Snapshot.TermLabel}" TextWrapping="Wrap"/>
                   <TextBlock Grid.Column="1" Text="{DynamicResource Ui.TermUnknown}" TextWrapping="Wrap">
                     <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/>
-                      <Style.Triggers><DataTrigger Binding="{Binding Items[0].TermLabel}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                      <Style.Triggers><DataTrigger Binding="{Binding Items[0].Snapshot.TermLabel}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
                     </Style></TextBlock.Style>
                   </TextBlock>
                 </Grid>
@@ -121,36 +118,36 @@
               <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource Ui.WatchLabel}"/></DataGridTemplateColumn.Header>
               <DataGridTemplateColumn.CellTemplate><DataTemplate><Grid Margin="4">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                <present:WatchMarkCheckBox x:Name="MarkField" Style="{StaticResource {x:Type CheckBox}}" VerticalAlignment="Center" Margin="0,0,8,0"
-                          IsChecked="{Binding IsMarked, Mode=OneWay}" ToggleRequested="OnMarkToggled" PreviewMouseLeftButtonDown="OnMarkPressed"
+                <present:WatchSelectionCheckBox x:Name="MarkField" Style="{StaticResource {x:Type CheckBox}}" VerticalAlignment="Center" Margin="0,0,8,0"
+                          IsChecked="{Binding Snapshot.IsMarked, Mode=OneWay}" ToggleRequested="OnMarkToggled" PreviewMouseLeftButtonDown="OnMarkPressed"
                           IsEnabled="{Binding DataContext.State.CanMark, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                          AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{DynamicResource Ui.MarkWatchHelp}"/>
+                          AutomationProperties.Name="{Binding Snapshot.Label}" AutomationProperties.HelpText="{DynamicResource Ui.MarkWatchHelp}"/>
                 <StackPanel Grid.Column="1">
-                  <TextBlock Text="{Binding Label}" ToolTip="{Binding Label}" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock Text="{Binding Identifier}" TextTrimming="CharacterEllipsis" FontSize="12"/>
+                  <TextBlock Text="{Binding Snapshot.Label}" ToolTip="{Binding Snapshot.Label}" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding Snapshot.Identifier}" TextTrimming="CharacterEllipsis" FontSize="12"/>
                 </StackPanel>
               </Grid></DataTemplate></DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
             <!-- Fixed widths are also minimums: an empty list first laid out narrow must not collapse its headers. -->
-            <DataGridTextColumn Binding="{Binding MemberCount}" Width="82" MinWidth="82">
+            <DataGridTextColumn Binding="{Binding Snapshot.MemberCount}" Width="82" MinWidth="82">
               <DataGridTextColumn.Header><TextBlock Text="{DynamicResource Ui.MemberCountShort}" TextTrimming="CharacterEllipsis"/></DataGridTextColumn.Header>
             </DataGridTextColumn>
             <DataGridTemplateColumn Width="95" MinWidth="95">
               <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource Ui.LastKnown}" TextWrapping="Wrap"/></DataGridTemplateColumn.Header>
-              <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding CountsText}" Margin="4" Foreground="{DynamicResource Snu.Accent}" FontWeight="Medium"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
+              <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Snapshot.CountsText}" Margin="4" Foreground="{DynamicResource Snu.Accent}" FontWeight="Medium"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
             <DataGridTemplateColumn Width="110" MinWidth="110">
               <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource Ui.SourceStatus}" TextTrimming="CharacterEllipsis"/></DataGridTemplateColumn.Header>
               <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel Margin="4">
-                <TextBlock present:ResourceText.Key="{Binding StatusKey}" TextTrimming="CharacterEllipsis"/>
-                <TextBlock present:ResourceText.Key="{Binding AvailabilityKey}" TextTrimming="CharacterEllipsis">
-                  <TextBlock.ToolTip><TextBlock present:ResourceText.Key="{Binding AvailabilityKey}" MaxWidth="280" TextWrapping="Wrap"/></TextBlock.ToolTip>
+                <TextBlock present:ResourceText.Key="{Binding Snapshot.StatusKey}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock present:ResourceText.Key="{Binding Snapshot.AvailabilityKey}" TextTrimming="CharacterEllipsis">
+                  <TextBlock.ToolTip><TextBlock present:ResourceText.Key="{Binding Snapshot.AvailabilityKey}" MaxWidth="280" TextWrapping="Wrap"/></TextBlock.ToolTip>
                 </TextBlock>
-                <TextBlock present:ResourceText.Key="{Binding DataStateKey}" TextTrimming="CharacterEllipsis" FontSize="12">
+                <TextBlock present:ResourceText.Key="{Binding Snapshot.DataStateKey}" TextTrimming="CharacterEllipsis" FontSize="12">
                   <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers>
-                    <DataTrigger Binding="{Binding DataStateKey}" Value="Ui.Current"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-                    <DataTrigger Binding="{Binding DataStateKey}" Value="Ui.Unknown"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-                    <DataTrigger Binding="{Binding Health}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    <DataTrigger Binding="{Binding Snapshot.DataStateKey}" Value="Ui.Current"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    <DataTrigger Binding="{Binding Snapshot.DataStateKey}" Value="Ui.Unknown"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    <DataTrigger Binding="{Binding Snapshot.Health}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                   </Style.Triggers></Style></TextBlock.Style>
                 </TextBlock>
               </StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
@@ -158,7 +155,7 @@
           </DataGrid.Columns>
         </DataGrid>
         <WrapPanel Grid.Row="4" Margin="0,6,0,0" VerticalAlignment="Center">
-          <Button Content="{DynamicResource Ui.FirstPage}" Command="{Binding FirstCommand}" Style="{StaticResource Watch.NavigationButton}"/>
+          <Button x:Name="FirstWatchPageButton" Content="{DynamicResource Ui.FirstPage}" Command="{Binding FirstCommand}" Style="{StaticResource Watch.NavigationButton}"/>
           <Button Content="{DynamicResource Ui.Previous}" Command="{Binding PreviousCommand}" Style="{StaticResource Watch.NavigationButton}"/>
           <TextBlock Text="{DynamicResource Ui.PageNumber}" VerticalAlignment="Center" Margin="0,0,5,0"/>
           <TextBlock Text="{Binding State.PageNumber}" VerticalAlignment="Center" Margin="0,0,12,0"/>
@@ -167,8 +164,34 @@
       </Grid>
     </Border>
     <Border x:Name="DetailsPanel" Grid.Row="1" Grid.Column="1" Style="{StaticResource Student.Card}" Padding="10" Margin="0">
-      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer x:Name="DetailsScroll"
+                    VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
+          <!-- The wide layout already displays removal feedback in the list beside this pane. -->
+          <TextBlock x:Name="CompactRemovalMessage" present:ResourceText.Key="{Binding State.MessageKey}"
+                     Margin="0,0,0,6" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Setter Property="Visibility" Value="Collapsed"/>
+                <Style.Triggers>
+                  <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                      <Condition Binding="{Binding ElementName=CompactNavigation, Path=Visibility}" Value="Visible"/>
+                      <Condition Binding="{Binding State.MessageKey}" Value="Ui.WatchRemoved"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible"/>
+                  </MultiDataTrigger>
+                  <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                      <Condition Binding="{Binding ElementName=CompactNavigation, Path=Visibility}" Value="Visible"/>
+                      <Condition Binding="{Binding State.MessageKey}" Value="Ui.WatchRemovedReloadFailed"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible"/>
+                  </MultiDataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
           <TextBlock Text="{DynamicResource Ui.SelectWatch}">
             <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Student.Label}"><Setter Property="Visibility" Value="Collapsed"/>
               <Style.Triggers><DataTrigger Binding="{Binding State.Details}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
@@ -191,9 +214,9 @@
               <TextBlock Text="{Binding State.Details.CoverageText}"/>
             </WrapPanel>
             <WrapPanel>
-              <Button Content="{DynamicResource Ui.Pause}" Command="{Binding PauseCommand}" Style="{StaticResource Student.SecondaryButton}"/>
-              <Button Content="{DynamicResource Ui.Resume}" Command="{Binding ResumeCommand}" Style="{StaticResource Student.SecondaryButton}"/>
-              <Button Content="{DynamicResource Ui.Remove}" Command="{Binding RemoveCommand}" Style="{StaticResource Student.SecondaryButton}"/>
+              <Button x:Name="PauseWatchButton" Content="{DynamicResource Ui.Pause}" Command="{Binding PauseCommand}" Style="{StaticResource Student.SecondaryButton}"/>
+              <Button x:Name="ResumeWatchButton" Content="{DynamicResource Ui.Resume}" Command="{Binding ResumeCommand}" Style="{StaticResource Student.SecondaryButton}"/>
+              <Button x:Name="RemoveWatchButton" Content="{DynamicResource Ui.Remove}" Command="{Binding RemoveCommand}" Style="{StaticResource Student.SecondaryButton}"/>
               <Button x:Name="AddSectionsButton" Content="{DynamicResource Ui.AddSections}" Command="{Binding Additions.SearchCommand}">
                 <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Student.SecondaryButton}">
                   <Setter Property="Visibility" Value="Collapsed"/>
@@ -258,7 +281,7 @@
               </TextBox>
             </DockPanel>
             <CheckBox Content="{DynamicResource Ui.NoExpiry}" IsChecked="{Binding NoExpiry}" Margin="0,2,0,8">
-              <CheckBox.Style><Style TargetType="CheckBox"><Style.Triggers>
+              <CheckBox.Style><Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}"><Style.Triggers>
                 <DataTrigger Binding="{Binding State.IsMutating}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
               </Style.Triggers></Style></CheckBox.Style>
             </CheckBox>
@@ -266,7 +289,7 @@
             <WrapPanel Margin="0,4,0,10">
               <DatePicker x:Name="ExpiryField" SelectedDate="{Binding ExpiryDate}" MinHeight="34" MinWidth="150" Margin="0,0,8,8"
                           AutomationProperties.Name="{DynamicResource Ui.ThroughDate}" present:DatePickerPlaceholder.Text="{DynamicResource Ui.SelectDate}">
-                <DatePicker.Style><Style TargetType="DatePicker"><Style.Triggers>
+                <DatePicker.Style><Style TargetType="DatePicker" BasedOn="{StaticResource Student.DateField}"><Style.Triggers>
                   <DataTrigger Binding="{Binding NoExpiry}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
                   <DataTrigger Binding="{Binding State.IsMutating}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
                 </Style.Triggers></Style></DatePicker.Style>
@@ -306,7 +329,7 @@
               <TextBlock Grid.Row="2" Text="{DynamicResource Ui.LatestOutcome}" Style="{StaticResource Watch.Fact}" Margin="0,2,12,6"/>
               <TextBlock Grid.Row="2" Grid.Column="1" present:ResourceText.Key="{Binding SelectedMember.OutcomeKey}" Style="{StaticResource Watch.Fact}"/>
               <TextBlock Grid.Row="3" Text="{DynamicResource Ui.Age}" Style="{StaticResource Watch.Fact}" Margin="0,2,12,6"/>
-              <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SelectedMember.AgeText}" Style="{StaticResource Watch.Fact}"/>
+              <TextBlock Grid.Row="3" Grid.Column="1" present:CountText.Message="{Binding SelectedMember.AgeMessage}" Style="{StaticResource Watch.Fact}"/>
               <TextBlock Grid.Row="4" Text="{DynamicResource Ui.Seats}" Style="{StaticResource Watch.Fact}" Margin="0,2,12,6"/>
               <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding SelectedMember.CurrentSeatsText}" Style="{StaticResource Watch.Fact}"/>
             </Grid>

@@ -28,6 +28,7 @@ internal sealed record StudentUiJourney
     public bool GroupWatch { get; init; }
     public bool GroupAddition { get; init; }
     public bool AutoRoutedWatch { get; init; }
+    public bool CompactRemovalMessage { get; init; }
     public bool PauseResume { get; init; }
     public bool BulkActions { get; init; }
     public bool Rename { get; init; }
@@ -38,6 +39,7 @@ internal sealed record StudentUiJourney
     public bool TermAfterReconnect { get; init; }
     public bool BrowseAllPaged { get; init; }
     public bool TabTraversal { get; init; }
+    public long WatchListKeyboardMilliseconds { get; init; }
     public bool EnterSearch { get; init; }
     public bool FixedActionIntents { get; init; }
     public bool WatchBackup { get; init; }
@@ -59,7 +61,8 @@ internal static partial class StudentUiValidation
     private static async Task<StudentUiJourney> RunJourneyAsync(RuntimeProfile profile, StudentWindow window,
         StudentDesktopSession graph, WindowsMonitoringHost host, StudentUiValidationSource source,
         StudentUiValidationClock clock, StudentUiValidationActions actions, StudentUiBindingProbe bindings,
-        StudentUiSimulatedNativeControls simulatedNative, List<StudentUiCapture> captures, CancellationToken ct)
+        StudentUiSimulatedNativeControls simulatedNative, List<StudentUiCapture> captures,
+        WatchKeyboardEvidence watchKeyboard, CancellationToken ct)
     {
         var proof = new StudentUiJourney();
         await VerifyTermAfterReconnectAsync(window, graph, host, source, ct);
@@ -132,7 +135,7 @@ internal static partial class StudentUiValidation
 
         _stage = "details_fixed_actions";
         var results = Named<DataGrid>(window, "ResultsGrid");
-        results.SetCurrentValue(Selector.SelectedItemProperty, graph.Search.Model.State.Rows[0]);
+        results.SetCurrentValue(Selector.SelectedItemProperty, RequireResultItem(results, StudentUiValidationSource.Key012));
         await EventuallyAsync(() => graph.Search.Details.Model.State.Status == CourseUiLoadState.Complete
             && graph.Search.Details.Model.State.Key == StudentUiValidationSource.Key012, ct);
         Require(graph.Search.Details.Model.State.Read?.Data?.Capacity == 45
@@ -166,16 +169,7 @@ internal static partial class StudentUiValidation
         Require(graph.Search.Model.State.Rows.Length == 2, "ui_group_search_missing_rows");
         foreach (var key in new[] { StudentUiValidationSource.Key012, StudentUiValidationSource.Key013 })
         {
-            results = Named<DataGrid>(window, "ResultsGrid");
-            var item = graph.Search.Model.State.Rows.Single(row => row.Row.Key == key);
-            results.ScrollIntoView(item); results.UpdateLayout();
-            var row = results.ItemContainerGenerator.ContainerFromItem(item) as DataGridRow
-                ?? throw new InvalidOperationException("ui_result_row_not_realized");
-            var check = Visuals<CheckBox>(row).FirstOrDefault(box => box.DataContext is CourseSearchItem)
-                ?? throw new InvalidOperationException("ui_result_selection_missing");
-            check.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
-            check.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, check));
-            await PumpUiAsync(window);
+            await SetResultTickAsync(window, graph, key, true);
         }
         await ShowSearchPaneAsync(window, details: true);
         Named<TabControl>(window, "SidePanel").SelectedIndex = 1;
@@ -206,13 +200,17 @@ internal static partial class StudentUiValidation
         RequireReadableAutomationNames(window, "ui_watch_row_name_unreadable");
         captures.Add(await CaptureAsync(profile, window, "ui-watches-en-normal.png", false, ct));
         _stage = "second_watch";
-        await RequireSecondWatchOpensAsync(window, graph, created.Id, ct);
+        proof = proof with
+        {
+            WatchListKeyboardMilliseconds = await RequireSecondWatchOpensAsync(window, graph, clock, created.Id, watchKeyboard, ct),
+            CompactRemovalMessage = true
+        };
         // A compact reference capture selects the list; lifecycle actions belong to the details pane.
         await ShowCompactPaneAsync(window, "DetailsNavigation", required: false);
 
         _stage = "group_addition";
         source.ShowAdditionalSection();
-        await VerifyGroupAdditionAsync(window, graph, ct);
+        await VerifyGroupAdditionAsync(window, graph, watchKeyboard, ct);
         proof = proof with { GroupAddition = true };
 
         _stage = "bulk_actions";
@@ -387,6 +385,10 @@ internal static partial class StudentUiValidation
         await PumpUiAsync(window);
         Require(fullyVisible >= 3, "ui_laptop_result_rows_" + fullyVisible);
     }
+
+    private static CourseResultRow RequireResultItem(DataGrid results, SectionKey key) =>
+        results.Items.OfType<CourseResultRow>().FirstOrDefault(row => row.Key == key)
+        ?? throw new InvalidOperationException("ui_result_item_missing");
 
     private static async Task ShowSearchPaneAsync(StudentWindow window, bool details)
     {

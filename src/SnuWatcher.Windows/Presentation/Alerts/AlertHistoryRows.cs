@@ -79,7 +79,7 @@ public sealed record AlertRecordRow
 
 internal static class AlertHistoryText
 {
-    internal static string At(DateTimeOffset time) => time.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture);
+    internal static string At(DateTimeOffset time) => StudentTimeFormatting.Format(time);
     internal static string Status(DeliveryStatus status) => status switch
     {
         DeliveryStatus.OsAccepted => "Ui.AlertOsAccepted", DeliveryStatus.Failed => "Ui.AlertFailed",

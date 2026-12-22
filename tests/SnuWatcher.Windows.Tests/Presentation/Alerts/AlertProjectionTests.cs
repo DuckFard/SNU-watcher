@@ -20,7 +20,7 @@ public sealed class AlertProjectionTests
         Assert.Equal(key, row.StatusKey);
         Assert.Equal(4, row.Source.Trigger.CurrentSeats);
         Assert.Equal("4", row.OriginalSeatsText);
-        Assert.Contains("UTC", row.ObservedAtText);
+        Assert.Equal("2026-11-01 20:55:00 KST", row.ObservedAtText);
         var revision = new AlertHistoryAttempt(source.EventId, null, new(2, status, 0, AlertFixture.Now), true);
         var record = new AlertRecordRow(revision);
         Assert.Equal(key, record.OutcomeKey);
@@ -45,7 +45,7 @@ public sealed class AlertProjectionTests
         Assert.Equal("Ui.AlertBatchAttempt", record.OriginKey);
         Assert.Equal("Ui.AlertAssociatedOnly", record.ContextKey);
         Assert.Equal("118/120", record.BatchCountsText);
-        Assert.Contains("UTC", record.RecordedAtText);
+        Assert.Equal(outcome is null ? "2026-11-01 21:00:00 KST" : "2026-11-01 21:00:01 KST", record.RecordedAtText);
         Assert.Equal("Ui.AlertCoversEvent", new AlertRecordRow(new(AlertFixture.Id(1), batch, null, true)).ContextKey);
     }
 
@@ -64,6 +64,16 @@ public sealed class AlertProjectionTests
             initial ? SnuWatcher.Core.OpeningReason.InitialAvailability : SnuWatcher.Core.OpeningReason.IncreasedSeats, null));
         Assert.Equal(AlertFixture.Id(2).ToString("N"), recipient.WatchLabel);
         Assert.Equal(initial ? "Ui.AlertInitialReason" : "Ui.AlertIncreaseReason", recipient.ReasonKey);
+    }
+
+    [Fact]
+    public void LastSuccessfulReadTextIsEmptyUntilReadAndShowsTheKoreanDate()
+    {
+        var state = new AlertHistoryState();
+        Assert.Equal("", state.LastSuccessfulReadText);
+
+        var read = state with { LastSuccessfulReadAtUtc = new(2026, 12, 19, 21, 47, 56, TimeSpan.Zero) };
+        Assert.Equal("2026-12-20 06:47:56 KST", read.LastSuccessfulReadText);
     }
 
     [Fact]

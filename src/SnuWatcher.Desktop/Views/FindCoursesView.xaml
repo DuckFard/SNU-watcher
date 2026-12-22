@@ -54,18 +54,18 @@
       </Style.Triggers>
     </Style>
     <Style x:Key="Card.Enrollment" TargetType="TextBlock" BasedOn="{StaticResource Card.Number}">
-      <Setter Property="Text" Value="{Binding EnrollmentText}"/>
+      <Setter Property="Text" Value="{Binding Snapshot.EnrollmentText}"/>
     </Style>
     <!-- Apparent open seats: blue when open, red when full, gray when unknown. Source arithmetic, not eligibility. -->
     <Style x:Key="Card.Seats" TargetType="TextBlock">
-      <Setter Property="Text" Value="{Binding ApparentSeats}"/>
+      <Setter Property="Text" Value="{Binding Snapshot.ApparentSeats}"/>
       <Setter Property="FontSize" Value="21"/>
       <Setter Property="FontWeight" Value="Medium"/>
       <Setter Property="HorizontalAlignment" Value="Right"/>
       <Setter Property="Foreground" Value="{DynamicResource Snu.OpenText}"/>
       <Style.Triggers>
-        <DataTrigger Binding="{Binding ApparentSeats}" Value="0"><Setter Property="Foreground" Value="{DynamicResource Snu.FullText}"/></DataTrigger>
-        <DataTrigger Binding="{Binding ApparentSeats}" Value="{x:Null}">
+        <DataTrigger Binding="{Binding Snapshot.ApparentSeats}" Value="0"><Setter Property="Foreground" Value="{DynamicResource Snu.FullText}"/></DataTrigger>
+        <DataTrigger Binding="{Binding Snapshot.ApparentSeats}" Value="{x:Null}">
           <Setter Property="Text" Value="{DynamicResource Ui.Unknown}"/>
           <Setter Property="FontSize" Value="13"/>
           <Setter Property="Foreground" Value="{DynamicResource Snu.UnknownText}"/>
@@ -78,14 +78,14 @@
         <MultiDataTrigger>
           <MultiDataTrigger.Conditions>
             <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridCell}}" Value="True"/>
-            <Condition Binding="{Binding ApparentSeats}" Value="0"/>
+            <Condition Binding="{Binding Snapshot.ApparentSeats}" Value="0"/>
           </MultiDataTrigger.Conditions>
           <Setter Property="Foreground" Value="{DynamicResource Snu.SelectedFullText}"/>
         </MultiDataTrigger>
         <MultiDataTrigger>
           <MultiDataTrigger.Conditions>
             <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridCell}}" Value="True"/>
-            <Condition Binding="{Binding ApparentSeats}" Value="{x:Null}"/>
+            <Condition Binding="{Binding Snapshot.ApparentSeats}" Value="{x:Null}"/>
           </MultiDataTrigger.Conditions>
           <Setter Property="Foreground" Value="{DynamicResource Snu.SelectedMuted}"/>
         </MultiDataTrigger>
@@ -306,8 +306,8 @@
     <!-- Compact layouts display one full-height pane rather than splitting a short viewport. -->
     <TabControl x:Name="CompactPaneSelector" Grid.Row="1" Height="36" Margin="0,0,0,6" Visibility="Collapsed" Style="{DynamicResource Student.Tabs}"
                 SelectionChanged="OnCompactPaneChanged" AutomationProperties.Name="{DynamicResource Ui.FindCourses}">
-      <TabItem><TabItem.Header><TextBlock Text="{DynamicResource Ui.Results}"/></TabItem.Header></TabItem>
-      <TabItem><TabItem.Header><TextBlock Text="{DynamicResource Ui.Details}"/></TabItem.Header></TabItem>
+      <TabItem><TabItem.Header><TextBlock Style="{StaticResource Student.TabLabel}" Text="{DynamicResource Ui.Results}"/></TabItem.Header></TabItem>
+      <TabItem><TabItem.Header><TextBlock Style="{StaticResource Student.TabLabel}" Text="{DynamicResource Ui.Details}"/></TabItem.Header></TabItem>
     </TabControl>
     <Grid x:Name="ContentLayout" Grid.Row="2">
       <Grid.ColumnDefinitions>
@@ -357,7 +357,7 @@
                              Text="{Binding Model.State.ResultCount}"/>
                   <TextBlock Text="{DynamicResource Ui.ResultCountSuffix}" Style="{DynamicResource Student.Muted}" FontSize="13" Margin="0,0,10,0"/>
                   <TextBlock Text="{DynamicResource Ui.SearchCompleted}" Style="{DynamicResource Student.Muted}" Margin="0,0,5,0"/>
-                  <TextBlock Text="{Binding Model.State.SearchRead.CompletedAtUtc, StringFormat={}{0:u}}" Style="{DynamicResource Student.Muted}"/>
+                  <TextBlock Text="{Binding Model.State.SearchReadCompletedAtText}" Style="{DynamicResource Student.Muted}"/>
                 </WrapPanel>
               </Border>
             </WrapPanel>
@@ -396,7 +396,7 @@
             </TextBlock>
           </StackPanel>
           <!-- Still a DataGrid: it keeps virtualization, keyboard row navigation and row/cell automation. Each row is a card. -->
-          <DataGrid x:Name="ResultsGrid" Grid.Row="2" ItemsSource="{Binding Model.State.Rows}" SelectionMode="Single"
+          <DataGrid x:Name="ResultsGrid" Grid.Row="2" SelectionMode="Single"
                     SelectionUnit="FullRow" SelectionChanged="OnResultsSelectionChanged" Style="{DynamicResource Student.CardList}"
                     AutomationProperties.Name="{DynamicResource Ui.Results}"
                     AutomationProperties.HelpText="{DynamicResource Ui.Eligibility}" VerticalScrollBarVisibility="Auto">
@@ -422,51 +422,51 @@
                           </MultiBinding>
                         </ui:Motion.ExpandY>
                       </Border>
-                      <CheckBox Grid.Column="1" IsChecked="{Binding IsSelected, Mode=OneWay}" Click="OnSectionSelectionClicked" VerticalAlignment="Top"
+                      <ui:WatchSelectionCheckBox Grid.Column="1" IsChecked="{Binding Snapshot.IsSelected, Mode=OneWay}" ToggleRequested="OnSectionSelectionToggled" VerticalAlignment="Top"
                                 Margin="12,0,14,0" Style="{DynamicResource Student.CircleCheck}"
                                 IsEnabled="{Binding DataContext.WatchSelection.Model.State.CanEdit, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                AutomationProperties.Name="{DynamicResource Ui.WatchSelected}" AutomationProperties.HelpText="{Binding Row.Key}"/>
+                                AutomationProperties.Name="{DynamicResource Ui.WatchSelected}" AutomationProperties.HelpText="{Binding Snapshot.Row.Key}"/>
                       <StackPanel Grid.Column="2">
                         <!-- "[학사] [전선] 집중일본어 1", as on the registration site. -->
                         <WrapPanel Margin="0,0,0,2">
-                          <TextBlock Text="{Binding Row.Classification}" FontSize="13.5" Margin="0,0,6,0">
+                          <TextBlock Text="{Binding Snapshot.Row.Classification}" FontSize="13.5" Margin="0,0,6,0">
                             <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Card.Meta}"><Style.Triggers>
-                              <DataTrigger Binding="{Binding Row.Classification}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                              <DataTrigger Binding="{Binding Snapshot.Row.Classification}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                             </Style.Triggers></Style></TextBlock.Style>
                           </TextBlock>
-                          <TextBlock Text="{Binding Row.Name}" FontSize="15.5" FontWeight="Medium" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                          <TextBlock Text="{Binding Snapshot.Row.Name}" FontSize="15.5" FontWeight="Medium" TextWrapping="Wrap" VerticalAlignment="Center"/>
                         </WrapPanel>
                         <WrapPanel Margin="0,0,0,2">
-                          <TextBlock DataContext="{Binding Row.Instructor}" Style="{StaticResource Card.Optional}"/>
+                          <TextBlock DataContext="{Binding Snapshot.Row.Instructor}" Style="{StaticResource Card.Optional}"/>
                           <TextBlock Style="{StaticResource Card.Divider}"/>
-                          <TextBlock DataContext="{Binding Row.Department}" Style="{StaticResource Card.Optional}"/>
+                          <TextBlock DataContext="{Binding Snapshot.Row.Department}" Style="{StaticResource Card.Optional}"/>
                           <TextBlock Style="{StaticResource Card.Divider}"/>
-                          <TextBlock Text="{Binding Row.Key.CourseCode}" Style="{StaticResource Card.Value}" Margin="0,0,3,0"/>
-                          <TextBlock Text="{Binding Row.Key.Section, StringFormat='({0})'}" Style="{StaticResource Card.Value}"/>
+                          <TextBlock Text="{Binding Snapshot.Row.Key.CourseCode}" Style="{StaticResource Card.Value}" Margin="0,0,3,0"/>
+                          <TextBlock Text="{Binding Snapshot.Row.Key.Section, StringFormat='({0})'}" Style="{StaticResource Card.Value}"/>
                         </WrapPanel>
                         <WrapPanel Margin="0,0,0,2">
                           <TextBlock Text="{DynamicResource Ui.Enrollment}" Style="{StaticResource Card.Meta}" Margin="0,0,4,0"/>
                           <!-- The source's own quota label, in parentheses as on the registration site. -->
-                          <TextBlock Text="{Binding Row.QuotaLabel, StringFormat='({0})'}" Margin="0,0,5,0" ToolTip="{DynamicResource Ui.QuotaLabel}">
+                          <TextBlock Text="{Binding Snapshot.Row.QuotaLabel, StringFormat='({0})'}" Margin="0,0,5,0" ToolTip="{DynamicResource Ui.QuotaLabel}">
                             <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Card.Meta}"><Style.Triggers>
-                              <DataTrigger Binding="{Binding Row.QuotaLabel}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                              <DataTrigger Binding="{Binding Snapshot.Row.QuotaLabel}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                             </Style.Triggers></Style></TextBlock.Style>
                           </TextBlock>
                           <TextBlock Style="{StaticResource Card.Enrollment}"/>
                           <TextBlock Style="{StaticResource Card.Divider}"/>
                           <TextBlock Text="{DynamicResource Ui.TotalShort}" Style="{StaticResource Card.Meta}" Margin="0,0,5,0"/>
-                          <TextBlock DataContext="{Binding Row.TotalRegistered}" Style="{StaticResource Card.Optional}"/>
+                          <TextBlock DataContext="{Binding Snapshot.Row.TotalRegistered}" Style="{StaticResource Card.Optional}"/>
                           <!-- "학점 3", shown only when the row states credits. -->
                           <StackPanel Orientation="Horizontal">
                             <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
-                              <DataTrigger Binding="{Binding Row.Credits}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                              <DataTrigger Binding="{Binding Snapshot.Row.Credits}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                             </Style.Triggers></Style></StackPanel.Style>
                             <TextBlock Style="{StaticResource Card.Divider}"/>
                             <TextBlock Text="{DynamicResource Ui.Credits}" Style="{StaticResource Card.Meta}" Margin="0,0,5,0"/>
-                            <TextBlock Text="{Binding Row.Credits}" Style="{StaticResource Card.Number}"/>
+                            <TextBlock Text="{Binding Snapshot.Row.Credits}" Style="{StaticResource Card.Number}"/>
                           </StackPanel>
                         </WrapPanel>
-                        <TextBlock DataContext="{Binding Row.Schedule}" Style="{StaticResource Card.Optional}" TextWrapping="Wrap"/>
+                        <TextBlock DataContext="{Binding Snapshot.Row.Schedule}" Style="{StaticResource Card.Optional}" TextWrapping="Wrap"/>
                       </StackPanel>
                       <StackPanel Grid.Column="3" Margin="14,0,0,0" MinWidth="76" VerticalAlignment="Center">
                         <TextBlock Text="{DynamicResource Ui.Seats}" Style="{StaticResource Card.Meta}" FontSize="11.5" HorizontalAlignment="Right"
@@ -560,13 +560,13 @@
       <!-- Section details and the watch form, as two tabs with the full side height. -->
       <Border x:Name="SideStack" Grid.Column="1" Style="{DynamicResource Student.Card}" Padding="16,6,16,12" Margin="0">
         <TabControl x:Name="SidePanel" Style="{DynamicResource Student.Tabs}" AutomationProperties.Name="{DynamicResource Ui.Details}">
-          <TabItem><TabItem.Header><TextBlock Text="{DynamicResource Ui.Details}" TextWrapping="Wrap"/></TabItem.Header>
+          <TabItem><TabItem.Header><TextBlock Style="{StaticResource Student.TabLabel}" Text="{DynamicResource Ui.Details}" TextWrapping="Wrap"/></TabItem.Header>
             <views:CourseDetailsView DataContext="{Binding Details}"/>
           </TabItem>
           <TabItem>
             <TabItem.Header>
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="{DynamicResource Ui.WatchSelected}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <TextBlock Style="{StaticResource Student.TabLabel}" Text="{DynamicResource Ui.WatchSelected}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                 <!-- How many sections are ticked, so the tab says what it will watch. -->
                 <Border CornerRadius="9" MinWidth="18" Padding="5,0" Margin="6,0,0,0" Background="{DynamicResource Snu.Blue}" VerticalAlignment="Center">
                   <Border.Style><Style TargetType="Border"><Style.Triggers>

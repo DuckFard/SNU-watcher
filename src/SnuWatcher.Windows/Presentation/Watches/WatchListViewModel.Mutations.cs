@@ -37,8 +37,9 @@ public sealed partial class WatchListViewModel
             if (command is AddSubscriptionSections) await dispatcher.InvokeAsync(Additions.Clear).ConfigureAwait(false);
             var pageLoaded = await ReadPageCoreAsync(PageMove.Reload, token, reloadDetails: false).ConfigureAwait(false);
             var detailsLoaded = command is RemoveSubscription || await ReloadSelectionAsync(command.Id, token).ConfigureAwait(false);
+            var savedMessage = command is RemoveSubscription ? "Ui.WatchRemoved" : "Ui.WatchSaved";
             await dispatcher.InvokeAsync(() => SetMessage(pageLoaded && detailsLoaded
-                ? "Ui.WatchSaved" : "Ui.WatchSavedReloadFailed")).ConfigureAwait(false);
+                ? savedMessage : ReloadFailedMessage(command))).ConfigureAwait(false);
         }
         catch (ActiveSectionLimitException)
         {
@@ -58,13 +59,16 @@ public sealed partial class WatchListViewModel
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            await dispatcher.InvokeAsync(() => SetMessage(receiptKnown ? "Ui.WatchSavedReloadFailed" : "Ui.SavePending")).ConfigureAwait(false);
+            await dispatcher.InvokeAsync(() => SetMessage(receiptKnown ? ReloadFailedMessage(command) : "Ui.SavePending")).ConfigureAwait(false);
             throw;
         }
         catch (Exception)
-        { await dispatcher.InvokeAsync(() => SetMessage(receiptKnown ? "Ui.WatchSavedReloadFailed" : "Ui.CommandFailed")).ConfigureAwait(false); }
+        { await dispatcher.InvokeAsync(() => SetMessage(receiptKnown ? ReloadFailedMessage(command) : "Ui.CommandFailed")).ConfigureAwait(false); }
         finally { mutationGate.Release(); }
     }
+
+    private static string ReloadFailedMessage(SubscriptionChange? command) =>
+        command is RemoveSubscription ? "Ui.WatchRemovedReloadFailed" : "Ui.WatchSavedReloadFailed";
 
     private SubscriptionChange? Change(WatchEdit edit, WatchListState captured)
     {

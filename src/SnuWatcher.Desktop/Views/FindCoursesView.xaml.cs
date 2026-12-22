@@ -2,7 +2,9 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
+using SnuWatcher.Desktop.Presentation;
 using SnuWatcher.Windows.Presentation.Search;
 
 namespace SnuWatcher.Desktop.Views;
@@ -10,12 +12,21 @@ namespace SnuWatcher.Desktop.Views;
 /// <summary>Search filters and a virtualized result list with independently scrolling child panels.</summary>
 public partial class FindCoursesView : UserControl
 {
-    private bool replacingSelection;
+    private CourseResultRow[] rows = [];
+    private bool applyingRows;
     private bool compactLayout;
     private bool shortLayout;
 
+    private static readonly DependencyProperty SearchStateProperty = DependencyProperty.Register(
+        "SearchState", typeof(CourseSearchSnapshot), typeof(FindCoursesView),
+        new PropertyMetadata(null, (target, change) => ((FindCoursesView)target).ApplyRows((CourseSearchSnapshot?)change.NewValue)));
+
     /// <summary>Creates the search surface; the shell supplies the search view model.</summary>
-    public FindCoursesView() => InitializeComponent();
+    public FindCoursesView()
+    {
+        InitializeComponent();
+        SetBinding(SearchStateProperty, new Binding("Model.State"));
+    }
 
     /// <summary>
     /// The first time the page is shown, read the term the registration site reports as current, so the student sees
@@ -57,30 +68,45 @@ public partial class FindCoursesView : UserControl
         if (model.LoadCatalogCommand.CanExecute(null)) model.LoadCatalogCommand.Execute(null);
     }
 
+    private void ApplyRows(CourseSearchSnapshot? state)
+    {
+        var snapshots = state?.Rows ?? [];
+        if (rows.Select(row => row.Key).SequenceEqual(snapshots.Select(snapshot => snapshot.Row.Key)))
+        {
+            for (var index = 0; index < rows.Length; index++)
+                rows[index].Update(snapshots[index]);
+            return;
+        }
+
+        var selectedKey = (ResultsGrid.SelectedItem as CourseResultRow)?.Key;
+        rows = snapshots.Select(snapshot => new CourseResultRow(snapshot)).ToArray();
+        var selected = rows.FirstOrDefault(row => row.Key == selectedKey);
+        // A rebuild can clear WPF selection before the replacement row is available.
+        applyingRows = selected is not null;
+        try
+        {
+            ResultsGrid.ItemsSource = rows;
+            if (selected is not null)
+                ResultsGrid.SelectedItem = selected;
+        }
+        finally { applyingRows = false; }
+    }
+
     private async void OnResultsSelectionChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (replacingSelection || DataContext is not CourseSearchViewModel model) return;
+        if (applyingRows || DataContext is not CourseSearchViewModel model) return;
         // A chosen row shows its details tab, so the side panel always answers the last click.
         if (ResultsGrid.SelectedItem is not null && !compactLayout) SidePanel.SelectedIndex = 0;
-        try { await model.SelectRowAsync((ResultsGrid.SelectedItem as CourseSearchItem)?.Row); }
+        try { await model.SelectRowAsync((ResultsGrid.SelectedItem as CourseResultRow)?.Snapshot.Row); }
         catch (OperationCanceledException) { /* The view model owns the canceled details runner. */ }
         catch (ObjectDisposedException) { /* Closing the shell closes selection admission. */ }
     }
 
-    private void OnSectionSelectionClicked(object sender, RoutedEventArgs args)
+    private void OnSectionSelectionToggled(object? sender, EventArgs args)
     {
-        if (sender is not CheckBox check || check.DataContext is not CourseSearchItem item
+        if (sender is not WatchSelectionCheckBox { DataContext: CourseResultRow row }
             || DataContext is not CourseSearchViewModel model) return;
-        var selectedKey = (ResultsGrid.SelectedItem as CourseSearchItem)?.Row.Key;
-        replacingSelection = true;
-        try
-        {
-            model.ToggleSection(item.Row.Key, check.IsChecked == true);
-            if (selectedKey is not null)
-                ResultsGrid.SelectedItem = model.Model.State.Rows.FirstOrDefault(row => row.Row.Key == selectedKey);
-            check.GetBindingExpression(CheckBox.IsCheckedProperty)?.UpdateTarget();
-        }
-        finally { replacingSelection = false; }
+        model.ToggleSection(row.Key, !row.Snapshot.IsSelected);
         // Ticking a section opens the watch tab beside the list, where the selection is confirmed.
         if (!compactLayout && !model.WatchSelection.Model.State.Rows.IsEmpty) SidePanel.SelectedIndex = 1;
     }
@@ -127,7 +153,7 @@ public partial class FindCoursesView : UserControl
         try
         {
             await model.GoToPageAsync(page(model.Model.State));
-            if (ResultsGrid.Items.Cast<object>().FirstOrDefault() is { } first) ResultsGrid.ScrollIntoView(first);
+            if (rows.FirstOrDefault() is { } first) ResultsGrid.ScrollIntoView(first);
         }
         catch (ObjectDisposedException) { /* Closing the shell closes paging admission. */ }
     }

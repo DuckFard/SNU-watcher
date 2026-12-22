@@ -11,7 +11,6 @@ using SnuWatcher.Core;
 using SnuWatcher.Desktop.Presentation;
 using SnuWatcher.Windows.Presentation.Search;
 using SnuWatcher.Windows.Presentation.Shell;
-using SnuWatcher.Windows.Presentation.Watches;
 
 namespace SnuWatcher.Desktop.Runtime;
 
@@ -22,8 +21,8 @@ internal static partial class StudentUiValidation
     /// selectable from the list. A new watch's first check can finish while the app is opening it; that once stopped
     /// monitoring with a saved-data error. The watch is removed again so later stages see the original single watch.
     /// </summary>
-    private static async Task RequireSecondWatchOpensAsync(StudentWindow window, StudentDesktopSession graph, Guid firstId,
-        CancellationToken ct)
+    private static async Task<long> RequireSecondWatchOpensAsync(StudentWindow window, StudentDesktopSession graph, StudentUiValidationClock clock, Guid firstId,
+        WatchKeyboardEvidence watchKeyboard, CancellationToken ct)
     {
         await NavigateAsync(window, graph, StudentPage.FindCourses);
         await SetResultTickAsync(window, graph, StudentUiValidationSource.Key012, false);
@@ -49,12 +48,11 @@ internal static partial class StudentUiValidation
         await PumpUiAsync(window);
         Require(!HasFailed(graph), "ui_second_watch_open_failed");
 
+        var watchListKeyboardMilliseconds = await RequireWatchListKeyboardAsync(window, graph, clock, watchKeyboard, ct);
+
         await SelectWatchRowAsync(window, graph, firstId, ct);
         await SelectWatchRowAsync(window, graph, second.Id, ct);
-        // In the compact layout, Remove is on the details pane.
-        await ShowCompactPaneAsync(window, "DetailsNavigation", required: false);
-        await InvokeCommandAsync(window, graph.Watches.RemoveCommand, ct);
-        await EventuallyAsync(() => graph.Watches.State.Rows.Length == 1 && !graph.Watches.State.IsMutating, ct);
+        await RequireCompactRemovalAsync(window, graph, ct);
         await SelectWatchRowAsync(window, graph, firstId, ct);
         Require(!HasFailed(graph), "ui_second_watch_open_failed");
 
@@ -66,6 +64,37 @@ internal static partial class StudentUiValidation
         await EventuallyAsync(() => graph.Watches.State.SelectedId == firstId && graph.Watches.State.Details is not null
             && !graph.Watches.State.SelectionPending && !graph.Watches.ReloadCommand.IsExecuting, ct);
         await PumpUiAsync(window);
+        return watchListKeyboardMilliseconds;
+    }
+
+    private static async Task RequireCompactRemovalAsync(StudentWindow window, StudentDesktopSession graph, CancellationToken ct)
+    {
+        var width = window.Width;
+        try
+        {
+            // Keep the original layout for opening and selecting watches, then exercise removal in compact details.
+            if (!await ShowCompactPaneAsync(window, "DetailsNavigation", required: false))
+            {
+                await NarrowForWatchRemovalAsync(window, graph.Watches.RemoveCommand);
+                await ShowCompactPaneAsync(window, "DetailsNavigation", required: true);
+            }
+            await InvokeCommandAsync(window, graph.Watches.RemoveCommand, ct);
+            await EventuallyAsync(() => graph.Watches.State.Rows.Length == 1 && !graph.Watches.State.IsMutating, ct);
+            Require(graph.Watches.State.MessageKey == "Ui.WatchRemoved", "ui_second_watch_remove_message_failed");
+            await PumpUiAsync(window);
+            var message = Named<TextBlock>(window, "CompactRemovalMessage");
+            Require(IsRenderedTextVisible(message, window, allowWrap: true)
+                && message.Text == (string)window.FindResource("Ui.WatchRemoved"),
+                "ui_second_watch_compact_remove_message_failed");
+        }
+        finally
+        {
+            if (window.Width != width)
+            {
+                window.Width = width;
+                await PumpUiAsync(window);
+            }
+        }
     }
 
     private static bool HasFailed(StudentDesktopSession graph) => graph.FailureTask.IsCompleted || graph.Shell.State.IssueKey is not null;
@@ -76,7 +105,7 @@ internal static partial class StudentUiValidation
         // The compact layout (for example a laptop at 200%) shows one pane; opening a watch shows its details.
         await ShowCompactPaneAsync(window, "ListNavigation", required: false);
         var grid = Named<DataGrid>(window, "WatchRows");
-        var row = graph.Watches.State.Rows.SingleOrDefault(candidate => candidate.Id == id)
+        var row = grid.Items.OfType<WatchGridRow>().SingleOrDefault(candidate => candidate.Id == id)
             ?? throw new InvalidOperationException("ui_watch_row_missing");
         grid.ScrollIntoView(row); grid.UpdateLayout();
         var container = grid.ItemContainerGenerator.ContainerFromItem(row) as DataGridRow
@@ -85,22 +114,29 @@ internal static partial class StudentUiValidation
         await EventuallyAsync(() => HasFailed(graph) || graph.Watches.State.SelectedId == id
             && graph.Watches.State.Details?.Source.Subscription.Id == id && !graph.Watches.State.SelectionPending, ct);
         await PumpUiAsync(window);
-        Require(!HasFailed(graph) && (grid.SelectedItem as WatchRow)?.Id == id, "ui_watch_row_selection_failed");
+        Require(!HasFailed(graph) && container.IsSelected, "ui_watch_row_selection_failed");
     }
 
     private static async Task SetResultTickAsync(StudentWindow window, StudentDesktopSession graph, SectionKey key, bool ticked)
     {
         await ShowSearchPaneAsync(window, details: false);
         var results = Named<DataGrid>(window, "ResultsGrid");
-        var item = graph.Search.Model.State.Rows.Single(row => row.Row.Key == key);
+        var item = RequireResultItem(results, key);
         results.ScrollIntoView(item); results.UpdateLayout();
         var row = results.ItemContainerGenerator.ContainerFromItem(item) as DataGridRow
             ?? throw new InvalidOperationException("ui_result_row_not_realized");
-        var check = Visuals<CheckBox>(row).FirstOrDefault(box => box.DataContext is CourseSearchItem)
+        var check = Visuals<CheckBox>(row).FirstOrDefault(box => box.DataContext is CourseResultRow)
             ?? throw new InvalidOperationException("ui_result_selection_missing");
-        if (check.IsChecked == ticked) return;
-        check.SetCurrentValue(ToggleButton.IsCheckedProperty, ticked);
-        check.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, check));
-        await PumpUiAsync(window);
+        var expected = graph.Search.Model.State.Rows.Where(result => result.IsSelected && result.Row.Key != key)
+            .Select(result => result.Row.Key).ToHashSet();
+        if (ticked) expected.Add(key);
+        if (check.IsChecked != ticked)
+        {
+            Toggle(check);
+            await PumpUiAsync(window);
+        }
+        Require(check.IsChecked == ticked
+            && expected.SetEquals(graph.Search.WatchSelection.Model.State.Rows.Select(section => section.Key)),
+            "ui_result_selection_failed");
     }
 }

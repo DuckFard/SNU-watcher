@@ -122,44 +122,46 @@ internal static partial class StudentUiValidation
         var height = window.Height;
         var minWidth = window.MinWidth;
         var minHeight = window.MinHeight;
-        // Model the usable area of a 1280x800 display at 200% without changing the host display settings.
-        window.MinWidth = window.Width = 640;
-        window.MinHeight = window.Height = 352;
+        // Model the usable areas of a 1280x800 display at 200% and 150% without changing the host display settings.
         try
         {
-            await PumpUiAsync(window);
-            var heading = Named<TextBlock>(window, "PreviouslyRemovedHeading");
-            var guidance = Named<TextBlock>(window, "WatchRestoreAddAgain");
-            var list = Named<ListBox>(window, "PreviouslyRemovedWatches");
-            var title = korean ? "이전에 삭제함 (삭제 상태 유지)" : "Previously removed (kept removed)";
-            var tip = korean ? "이 분반을 다시 지켜보려면 강좌 찾기에서 검색하여 새 관심 강좌로 추가하세요."
-                : "To watch these sections again, look them up in Find courses and add them as a new watch.";
-            Require(heading.Text == title && guidance.Text == tip && new ListBoxAutomationPeer(list).GetName() == title,
-                "ui_watch_backup_removed_text_missing");
-            guidance.BringIntoView();
-            await PumpUiAsync(window);
-            Require(IsRenderedTextVisible(guidance, window, allowWrap: true), "ui_watch_backup_guidance_unreachable");
-            await RequireReachableAsync(list, window, "ui_watch_backup_removed_list_unreachable");
+            foreach (var (workWidth, workHeight) in new[] { (640, 352), (853, 485) })
+            {
+                window.MinWidth = window.Width = workWidth;
+                window.MinHeight = window.Height = workHeight;
+                await PumpUiAsync(window);
+                var heading = Named<TextBlock>(window, "PreviouslyRemovedHeading");
+                var guidance = Named<TextBlock>(window, "WatchRestoreAddAgain");
+                var list = Named<ListBox>(window, "PreviouslyRemovedWatches");
+                var title = korean ? "이전에 삭제함 (삭제 상태 유지)" : "Previously removed (kept removed)";
+                var tip = korean ? "이 분반을 다시 지켜보려면 강좌 찾기에서 검색하여 새 관심 강좌로 추가하세요."
+                    : "To watch these sections again, look them up in Find courses and add them as a new watch.";
+                Require(heading.Text == title && guidance.Text == tip && new ListBoxAutomationPeer(list).GetName() == title,
+                    "ui_watch_backup_removed_text_missing");
+                await RequireRestoreTextAsync(window, "ui_watch_backup_guidance_unreachable",
+                    "ui_watch_backup_heading_unreachable");
+                await RequireReachableAsync(list, window, "ui_watch_backup_removed_list_unreachable");
 
-            var last = list.Items.Count - 1;
-            var firstText = "Removed watch 1 (Demo) — F32.102(012), F32.102(013)";
-            var lastText = "Removed watch 8 (Demo) — F32.102(012), F32.102(013)";
-            Require(list.Items.Count == 8 && Equals(list.Items[0], firstText) && Equals(list.Items[last], lastText),
-                "ui_watch_backup_removed_list_invalid");
-            list.ScrollIntoView(list.Items[0]);
-            await PumpUiAsync(window);
-            var first = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
-            Require(first.Focus(), "ui_watch_backup_first_row_unreachable");
-            var input = PresentationSource.FromVisual(window) ?? throw new InvalidOperationException("ui_input_source_missing");
-            first.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, input, Environment.TickCount, Key.End)
-                { RoutedEvent = Keyboard.KeyDownEvent });
-            await PumpUiAsync(window);
-            Require(list.ItemContainerGenerator.ContainerFromIndex(last) is ListBoxItem item && item.IsKeyboardFocused
-                && UIElementAutomationPeer.CreatePeerForElement(item)?.GetName() == lastText
-                && Visuals<TextBlock>(item).Any(row => row.Text == lastText && IsRenderedTextVisible(row, window, allowWrap: true)),
-                "ui_watch_backup_last_row_unreachable");
-            foreach (var action in actions)
-                await RequireReachableAsync(action, window, "ui_watch_backup_action_unreachable");
+                var last = list.Items.Count - 1;
+                var firstText = "Removed watch 1 (Demo) — F32.102(012), F32.102(013)";
+                var lastText = "Removed watch 8 (Demo) — F32.102(012), F32.102(013)";
+                Require(list.Items.Count == 8 && Equals(list.Items[0], firstText) && Equals(list.Items[last], lastText),
+                    "ui_watch_backup_removed_list_invalid");
+                list.ScrollIntoView(list.Items[0]);
+                await PumpUiAsync(window);
+                var first = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
+                Require(first.Focus(), "ui_watch_backup_first_row_unreachable");
+                var input = PresentationSource.FromVisual(window) ?? throw new InvalidOperationException("ui_input_source_missing");
+                first.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, input, Environment.TickCount, Key.End)
+                    { RoutedEvent = Keyboard.KeyDownEvent });
+                await PumpUiAsync(window);
+                Require(list.ItemContainerGenerator.ContainerFromIndex(last) is ListBoxItem item && item.IsKeyboardFocused
+                    && UIElementAutomationPeer.CreatePeerForElement(item)?.GetName() == lastText
+                    && Visuals<TextBlock>(item).Any(row => row.Text == lastText && IsRenderedTextVisible(row, window, allowWrap: true)),
+                    "ui_watch_backup_last_row_unreachable");
+                foreach (var action in actions)
+                    await RequireReachableAsync(action, window, "ui_watch_backup_action_unreachable");
+            }
         }
         finally
         {
@@ -169,5 +171,21 @@ internal static partial class StudentUiValidation
             window.Height = height;
             await PumpUiAsync(window);
         }
+    }
+
+    private static async Task RequireRestoreTextAsync(StudentWindow window, string guidanceCode, string headingCode)
+    {
+        Named<Border>(window, "WatchBackupCard").BringIntoView();
+        await PumpUiAsync(window);
+
+        var guidance = Named<TextBlock>(window, "WatchRestoreAddAgain");
+        guidance.BringIntoView();
+        await PumpUiAsync(window);
+        Require(IsRenderedTextVisible(guidance, window, allowWrap: true), guidanceCode);
+
+        var heading = Named<TextBlock>(window, "PreviouslyRemovedHeading");
+        heading.BringIntoView();
+        await PumpUiAsync(window);
+        Require(IsRenderedTextVisible(heading, window, allowWrap: true), headingCode);
     }
 }
