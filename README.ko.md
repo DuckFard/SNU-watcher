@@ -3,7 +3,7 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.png">
-  <img src="docs/assets/readme/hero-light.png" width="100%" alt="SNU Watcher: 원하는 강좌를 지켜보고, 자리가 나면 알려 드립니다. 2026 겨울학기 관심 강좌 다섯 개가 있는 내 관심 강좌 창과, 실제로 자리가 났을 때 받은 Windows 알림: 722.451 (002), 1석, 9/10.">
+  <img src="docs/assets/readme/hero-light.png" width="100%" alt="SNU Watcher로 원하는 강좌를 지켜보고 자리가 나면 알림을 받으세요. 내 관심 강좌 창에 2026 겨울학기 관심 강좌 한 개가 표시됩니다. Windows 알림에는 한국 시간 06:40:32에 확인한 200.105 (001)의 잔여 24석과 수강신청 인원 76명(정원 100명)이 표시됩니다.">
 </picture>
 </p>
 
