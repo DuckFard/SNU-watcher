@@ -7,7 +7,7 @@
 </picture>
 </p>
 
-<a href="https://github.com/DuckFard/SNU-watcher/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/Download-1.0.0-376DC8?style=for-the-badge" alt="Download 1.0.0"></a>
+<a href="https://github.com/DuckFard/SNU-watcher/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/Download-1.1.0-376DC8?style=for-the-badge" alt="Download 1.1.0"></a>
 <a href="https://github.com/DuckFard/SNU-watcher/actions/workflows/foundation.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/DuckFard/SNU-watcher/foundation.yml?branch=main&style=for-the-badge&label=checks" alt="Windows foundation checks on main"></a>
 <img src="https://img.shields.io/badge/Windows_11-x64-4A5568?style=for-the-badge" alt="Windows 11 x64">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4A5568?style=for-the-badge" alt="MIT License"></a>
@@ -21,7 +21,7 @@
 SNU Watcher is a Windows desktop app for Seoul National University students who are waiting for a place in a full class. It checks the sections you choose, alerts you when a seat becomes available, and takes you to the official SNU registration page so you can try to register.
 
 > [!NOTE]
-> **[SNU Watcher 1.0.0](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.0.0) is the first full release, for Windows 11 x64.** It has course search, watchlists, native seat alerts, saved alert history, notification testing, an option to start when you sign in to Windows and a notice when a new version is out, in a look modeled on the course registration site. Its exact installer was checked on a clean Windows PC against live SNU data: a real seat opening produced a Windows alert, and its button opened official registration. The installer is not code-signed. Read the release notes for known limitations, and the [development progress](docs/PROGRESS.md) for the evidence.
+> **[SNU Watcher 1.1.0](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.1.0) is available for Windows 11 x64.** Back up and restore your watches, manage several watches at once, and add sections to an existing group. Find courses retries the current term after you reconnect, and new-version notices show a short excerpt from the release notes. The installer is unsigned. See the release notes for limitations and [development progress](docs/PROGRESS.md) for qualification evidence.
 
 ## What it does
 
@@ -41,7 +41,7 @@ View instructors, schedules, locations, enrollment, capacity, and available seat
 <img src="docs/assets/readme/icon-watchlist.svg" width="40" height="40" alt=""><br>
 <b>Build a watchlist</b><br>
 Watch one exact section or group several sections under a course, such as any selected section of College Writing.
-In the current source build, open a saved group in My watches and choose **Add sections** to search the group's term and confirm more sections.
+Open a saved group in My watches and choose **Add sections** to search the group's term and confirm more sections.
 </td>
 </tr>
 <tr>
@@ -53,7 +53,7 @@ Receive a Windows popup identifying the course and section, with a shortcut to o
 <td valign="top">
 <img src="docs/assets/readme/icon-manage.svg" width="40" height="40" alt=""><br>
 <b>Manage your watches</b><br>
-Add, pause, resume, or remove watches, choose when they expire, and let SNU Watcher start in the tray when you sign in to Windows. You can watch up to 2,000 distinct sections at once. Mark several watches on the current page to pause, resume, or remove them together. A section shared by several active watches counts once. Use **Settings > Back up watches** to save them to a private file and restore them on another PC. The restore preview and result list the names and sections of watches skipped because they were removed in this app. To watch those sections again, find them in **Find courses** and add them as a new watch.
+Add, pause, resume, or remove watches, choose when they expire, and let SNU Watcher start in the tray when you sign in to Windows. Mark several watches on the current page to pause, resume, or remove them together. You can watch up to 2,000 distinct sections at once, and a section shared by several active watches counts once. There is a separate cap of 2,000 saved watch entries, including removed watches. Use **Settings > Back up watches** to save them to an unencrypted file and restore them on another PC. The restore preview and result list the names and sections of watches skipped because they were removed in this app. To watch those sections again, find them in **Find courses** and add them as a new watch.
 </td>
 <td valign="top">
 <img src="docs/assets/readme/icon-freshness.svg" width="40" height="40" alt=""><br>
@@ -117,12 +117,14 @@ SNU Watcher is an independent project and is not affiliated with or endorsed by 
 
 SNU Watcher targets **Windows 11 x64**. The installer includes its runtimes, so no development tools are needed.
 
-1. Download `SnuCourseWatcher-1.0.0-windows-x64-Setup.exe` from the [1.0.0 release](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.0.0).
+1. Download `SnuCourseWatcher-1.1.0-windows-x64-Setup.exe` from the [1.1.0 release](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.1.0).
 2. Run the installer and launch SNU Watcher.
 
-**Upgrading from a preview?** Quit SNU Watcher and run the new installer. It installs to the same per-user folder and keeps your watches, settings and alert history. Versions from 0.1.0-preview.4 tell you when a newer one is out; earlier previews do not, so check the Releases page if you are on one.
+**Upgrading from 1.0.0?** Quit SNU Watcher, including any copy in the tray, then run the new installer. It installs to the same per-user folder and keeps your watches, settings and alert history. If you use a preview older than 0.1.0-preview.4, check the Releases page for updates.
 
 **Start with Windows** is off until you turn it on in Settings. When it is on, SNU Watcher starts in the tray after you sign in, so your watches keep running after a restart.
+
+**Edge download warnings.** Use only this repository's [release files](https://github.com/DuckFard/SNU-watcher/releases). Edge may warn before Windows does. If the download list says the file **isn't commonly downloaded**, open the file's **More actions (...)** menu and choose **Keep**. If Edge then asks you to make sure you trust the file before opening it and shows an unknown publisher, select the small arrow on the **Delete** button and choose **Keep anyway**. Pressing **Delete** itself removes the download.
 
 The installer is **not code-signed**, so Windows may show publisher or reputation warnings. Use only this repository's release assets. Dependency notices, a scoped SBOM and build metadata accompany the installer. See the [code signing policy](docs/code-signing-policy.md).
 

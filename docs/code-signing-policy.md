@@ -12,7 +12,7 @@
 Each release includes `SHA256SUMS.txt` for anyone who wants to confirm that a download matches the published asset. This check is optional and is not part of the installation steps. For example, calculate the installer's SHA-256 in PowerShell:
 
 ```powershell
-Get-FileHash '.\SnuCourseWatcher-1.0.0-windows-x64-Setup.exe' -Algorithm SHA256
+Get-FileHash '.\SnuCourseWatcher-1.1.0-windows-x64-Setup.exe' -Algorithm SHA256
 ```
 
 Compare the result with the installer's entry in `SHA256SUMS.txt` from the same release. A checksum confirms the file matches what was published; it does not prove who published it or guarantee safety.
