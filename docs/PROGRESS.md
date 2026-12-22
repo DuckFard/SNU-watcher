@@ -1,6 +1,6 @@
 # Development progress
 
-Updated: 2026-12-01, Asia/Seoul. The summary below is current; later sections preserve dated development checkpoints and their original scope. This file distinguishes implemented source, developer-machine checks, and acceptance gates that require another environment. The [implementation plan](DESKTOP_APP_PLAN.md) remains the capability contract, with the explicitly deferred unsigned-preview features recorded below.
+Updated: 2026-12-22, Asia/Seoul. The summary below is current; later sections preserve dated development checkpoints and their original scope. This file distinguishes implemented source, developer-machine checks, and acceptance gates that require another environment. The [implementation plan](DESKTOP_APP_PLAN.md) remains the capability contract, with the explicitly deferred unsigned-preview features recorded below.
 
 ## Scope and status
 
@@ -18,14 +18,20 @@ Updated: 2026-12-01, Asia/Seoul. The summary below is current; later sections pr
 - Preview.3: the **0.1.0-preview.3** candidate (app icon, About section, ReadyToRun start-up, Start with Windows, Korean relaunch notice, warning sign on errors) is **published** as the unsigned [**0.1.0-preview.3 prerelease**](https://github.com/DuckFard/SNU-watcher/releases/tag/v0.1.0-preview.3) (2026-11-26 05:24 KST): build `494262f3`, clean source `f7e3156`. Its clean-VM qualification is recorded [below](#preview3-qualification--2026-11-25), and an install from the public page passes; see [publication](#publication--2026-11-26). It is marked prerelease, not latest. Automatic start at sign-in is no longer deferred; automatic update, watch backup/export UI and semantic history pruning still are.
 - Preview.4: the **0.1.0-preview.4** candidate (laptop-screen layout, Confirm watch always reachable, watches filed under the term's name, a daily check for new versions, readable screen-reader names for list rows) is **published** as the unsigned [**0.1.0-preview.4 prerelease**](https://github.com/DuckFard/SNU-watcher/releases/tag/v0.1.0-preview.4) (2026-11-27 09:50 KST): build `ca36dcdd`, clean source `e0db1e8`. Its clean-VM qualification, including a live check against SNU and GitHub, is recorded [below](#preview4-qualification--2026-11-27), and an install from the public page passes; see [publication](#publication--2026-11-27). It is marked prerelease, not latest. The app now announces new versions; installing them stays manual, and watch backup/export UI and semantic history pruning remain deferred.
 - 1.0.0: the **1.0.0** candidate (notification header named "SNU Watcher", My watches columns that always fit, Korean date placeholder, and three fixes found against live SNU data: adding a watch while others exist, selecting any listed watch, and checking soon after the connection returns) is **published** as the unsigned [**1.0.0 release**](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.0.0) (2026-12-01 01:43 KST), marked Latest: build `21e83a14`, clean source `5f19e9b`. Its clean-VM qualification, including a real seat alert from live SNU data whose Open registration button opened official registration, is recorded [below](#100-qualification--2026-11-30); see [publication](#publication--2026-12-01).
+- 1.1.0: **published** as the unsigned [**1.1.0 release**](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.1.0) (2026-12-22 13:33 KST), marked Latest, from clean source `9a59932`. See the [qualification below](#110-qualification--2026-12-22).
 
 The existing Python watcher source is preserved under `legacy/`. Its runtime, personal watch configuration, state and processes were not changed by this foundation work.
 
-## 1.1.0 qualification
+## 1.1.0 qualification — 2026-12-22
 
-The unsigned [**1.1.0 release**](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.1.0) is for Windows 11 x64. Its approved source commit is **`{{COMMIT}}`** and the installer SHA-256 is **`{{INSTALLER_SHA256}}`**. It adds watch backup and restore, bulk watch actions, section additions to existing groups, automatic current-term retry after reconnecting, and release-note excerpts in update notices.
+The unsigned [**1.1.0 release**](https://github.com/DuckFard/SNU-watcher/releases/tag/v1.1.0) is for Windows 11 x64. Its approved source commit is **`9a599326856839602846c636ce96226962a041b4`** and the installer SHA-256 is **`0F3C0120121C4566762650B66A4BBF4876C2F3EE3638F7CE2434DAC79863E2D9`**. It adds watch backup and restore, bulk watch actions, section additions to existing groups, automatic current-term retry after reconnecting, and release-note excerpts in update notices.
 
-{{EVIDENCE}}
+- Annotated tag `v1.1.0` resolves to the source commit above. Both `build-and-test` and `upgrade-from-1-0-0` passed on attempt 1 of [tag push CI](https://github.com/DuckFard/SNU-watcher/actions/runs/50971839458).
+- All six assets passed `Confirm-ReleaseAssets.ps1` against that commit after download from the draft and again after download from the public release. A signed-out download of `SnuCourseWatcher-1.1.0-windows-x64-Setup.exe` had the same SHA-256.
+- On clean Windows 11 under an ordinary account, all 860 installed files matched `PAYLOAD-MANIFEST.json`, the UI check passed at 100%, 150% and 200% display scale, and UI Automation read accessible names in English and Korean.
+- Test notifications and seat alerts showed a banner and played the notification sound. A live SNU check raised a seat alert that opened official registration. The My watches details buttons kept keyboard focus while the list refreshed with live data.
+- The first upgrade attempt with 1.0.0 open was refused with exit 7 while the PC was nearly out of memory. 1.0.0 and its data stayed, and the second attempt passed, keeping watches, alert history and settings. The likely cause was Setup's 10-second wait for the old app to quit before refusing the upgrade. The cause was not traced.
+- Rerunning Setup over 1.1.0 passed, and repairing a missing file kept user data. Uninstall as administrator was refused. Ordinary uninstall removed the app, its shortcut and registry entries and kept watch data. Installing to a folder with Korean characters worked, and Start with Windows started one copy in the tray.
 
 ## 1.0.0 qualification — 2026-11-30
 
