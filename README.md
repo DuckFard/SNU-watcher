@@ -3,7 +3,7 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.png">
-  <img src="docs/assets/readme/hero-light.png" width="100%" alt="SNU Watcher: watch the courses you want, hear when a seat opens. My watches shows one watch for the 2026 Winter Semester. A Windows notification shows 24 seats available for 200.105 (001), with 76 of 100 seats filled at the KST check time.">
+  <img src="docs/assets/readme/hero-light.png" width="100%" alt="SNU Watcher helps you watch courses and hear when a seat opens. My watches shows one watch for the 2026 Winter Semester. A Windows notification for 200.105 (001) shows 24 seats available and 76 of 100 filled at 06:40:32 KST.">
 </picture>
 </p>
 
@@ -84,14 +84,14 @@ Read cached notification/source status and storage sizes, and export a small pri
 
 <table>
 <tr>
-<td colspan="2"><img src="docs/assets/readme/screen-find-courses-ko.png" width="100%" alt="Find courses in Korean with live data. The term, 2026 겨울학기, is shown above the search box, Advanced search is open with grade, degree program, college, department, course code, section and instructor fields, and the results show 279 sections and the search completion time in KST."></td>
+<td colspan="2"><img src="docs/assets/readme/screen-find-courses-ko.png" width="100%" alt="Find courses in Korean with advanced search open. The 2026 winter semester search found 279 sections at 06:42:59 KST, with 200.105 (001) selected and 24 seats available when checked."></td>
 </tr>
 <tr>
 <td colspan="2" align="center"><sub><b>Find courses</b>, here in Korean: the term is shown above the search box, and Advanced search adds the detailed filters.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/assets/readme/screen-alerts.png" width="100%" alt="Alerts in English shows one opening for 200.105 (001) with 24 seats available. Windows accepted the notification, timestamps are in KST, and buttons open official registration or copy the course and section."></td>
-<td width="50%"><img src="docs/assets/readme/screen-settings.png" width="100%" alt="Settings in English: language, target refresh interval, notification sound, what closing the window does, and Start with Windows turned off."></td>
+<td width="50%"><img src="docs/assets/readme/screen-alerts.png" width="100%" alt="Alerts in English shows two openings for 200.105 (001), each with 24 seats available at the time. The newer opening at 06:40:32 KST is selected, with Windows delivery status and buttons to open registration or copy the course and section."></td>
+<td width="50%"><img src="docs/assets/readme/screen-settings.png" width="100%" alt="Settings in English shows the language, 60-second refresh target, notification sound and close-to-tray options. The Start with Windows checkbox is unchecked."></td>
 </tr>
 <tr>
 <td align="center" valign="top"><sub><b>Alerts</b> keep each opening and its delivery status.</sub></td>
