@@ -37,6 +37,7 @@ var
   FakeName: String;
   FakeLastError: LongWord;
   FakeClosedHandles: Integer;
+  FakePauses: Integer;
   FakeSnapshotChecks: Integer;
   FakeAbsentOnCheck: Integer;
   FakeAbiSupported: Boolean;
@@ -62,6 +63,9 @@ end;
 function FirstProcessEntry(Snapshot: THandle; var Entry: TRecoveryProcessEntry): Boolean;
 begin
   FakeIndex := 1;
+  // Exercise an oversized snapshot once. Keep later snapshots unknown without
+  // walking 65,536 entries on every poll of the same policy case.
+  if (FakeEntries > 65536) and (FakeSnapshotChecks > 1) then FakeFirstFails := True;
   Result := (FakeEntries > 0) and not FakeFirstFails;
   if Result then SetFakeEntry(Entry)
   else if FakeFirstFails then FakeLastError := 5 else FakeLastError := 18;
@@ -124,7 +128,6 @@ end;
 if ($fakePolicy.Contains('// BEGIN OWNER CHECK PAUSE')) {
     $fakePolicy = $fakePolicy.Replace((Get-MarkedBlock $fakePolicy 'OWNER CHECK PAUSE'), $fakePause)
 }
-$fakePolicy = "var FakePauses: Integer;`r`n" + $fakePolicy
 $fakePolicy += "`r`n" + $prepareToInstall
 $assertions = @'
 var Checks: Integer;
@@ -220,6 +223,7 @@ function Invoke-PascalFixture([string]$Name, [string]$Code, [string]$Tests, [str
     $fixtureDirectory = Join-Path $runRoot $Name
     $null = New-Item -ItemType Directory -Path $fixtureDirectory
     $resultPath = Join-Path $fixtureDirectory 'result.txt'
+    $logPath = Join-Path $fixtureDirectory 'fixture.log'
     $header = @'
 [Setup]
 AppName=SNU Watcher installer recovery self-test
@@ -274,9 +278,10 @@ end;
     $aliasPath = Join-Path $runRoot ($Name + '-alias')
     $null = New-Item -ItemType Junction -Path $aliasPath -Target $fixtureDirectory
     $aliasFile = Join-Path $aliasPath 'RecoveryFixture.exe'
-    $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/ResultPath="' + $resultPath + '"'),
+    $silentMode = if ($SelfExitingOwner) { '/SILENT' } else { '/VERYSILENT' }
+    $arguments = @($silentMode, '/SUPPRESSMSGBOXES', '/NORESTART', ('/ResultPath="' + $resultPath + '"'),
         ('/OtherCopy="' + $otherFile + '"'), ('/AliasPath="' + $aliasFile + '"'),
-        ('/LOG="' + (Join-Path $fixtureDirectory 'fixture.log') + '"'))
+        ('/LOG="' + $logPath + '"'))
     $process = Start-Process -FilePath $exe -ArgumentList $arguments -WindowStyle Hidden -PassThru
     try {
         if (!$process.WaitForExit(30000)) { throw 'The no-install Pascal fixture exceeded its deadline; inspect before retrying.' }
@@ -284,6 +289,9 @@ end;
     if (!(Test-Path -LiteralPath $resultPath -PathType Leaf)) { throw 'The no-install fixture did not return evidence.' }
     $result = (Get-Content -LiteralPath $resultPath -Raw).Trim()
     if ($result -notmatch '^PASS [0-9]+$') { throw $result }
+    if ($SelfExitingOwner -and !(Select-String -LiteralPath $logPath -SimpleMatch 'Waiting for SNU Watcher to close.')) {
+        throw 'Setup must enter the wait while the fixture owner is still running.'
+    }
     Write-Output ($Name + ': ' + $result)
 }
 

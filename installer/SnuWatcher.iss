@@ -245,12 +245,66 @@ begin
   Result := False;
   if (Command <> '--quit') and (Command <> '--unregister-notifications') then Exit;
   Result := Exec(Path, Command, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if Command = '--quit' then
+  begin
+    if Result then Log('Installed application --quit exit code: ' + IntToStr(ResultCode))
+    else Log('Installed application --quit launch failed. Win32 error: ' + IntToStr(ResultCode));
+  end;
   if Result then Result := ResultCode = 0;
 end;
 // END INSTALLED APP BOUNDARY
 
+// BEGIN OWNER CHECK PAUSE
+procedure PauseBeforeOwnerCheck(Milliseconds: Integer; Page: TOutputMarqueeProgressWizardPage);
+var Slice: Integer;
+begin
+  if Page = nil then
+  begin
+    Sleep(Milliseconds);
+    Exit;
+  end;
+  while Milliseconds > 0 do
+  begin
+    Slice := Milliseconds;
+    if Slice > 250 then Slice := 250;
+    Sleep(Slice);
+    Milliseconds := Milliseconds - Slice;
+    Page.Animate;
+  end;
+end;
+// END OWNER CHECK PAUSE
+
+function OwnerCheckTicks: Int64;
+  external 'GetTickCount64@kernel32.dll stdcall';
+
+function WaitForInstalledOwnerToExit(const ExistingExe: String; Page: TOutputMarqueeProgressWizardPage): Boolean;
+var State: TInstalledOwnerState; Deadline, Remaining: Int64; Attempt: Integer;
+begin
+  Deadline := OwnerCheckTicks + 30000;
+  State := InspectInstalledOwner(ExistingExe);
+  if State <> iosAbsent then
+  begin
+    Log('Waiting for SNU Watcher to close.');
+    for Attempt := 1 to 30 do
+    begin
+      Remaining := Deadline - OwnerCheckTicks;
+      if Remaining <= 0 then Break;
+      if Remaining > 1000 then Remaining := 1000;
+      PauseBeforeOwnerCheck(Integer(Remaining), Page);
+      State := InspectInstalledOwner(ExistingExe);
+      if State = iosAbsent then Break;
+    end;
+  end;
+  case State of
+    iosAbsent: Log('No installed application owner remains; repair is permitted.');
+    iosPresent: Log('Installed application owner check ended: owner still present.');
+    iosUnknown: Log('Installed application owner check ended: owner state still unknown.');
+  end;
+  Result := State = iosAbsent;
+end;
+
 function StopExistingApp(AllowRepair: Boolean): Boolean;
-var ExistingExe: String;
+var ExistingExe: String; Page: TOutputMarqueeProgressWizardPage;
 begin
   ExistingExe := InstalledAppPath;
   if not InstalledAppExists(ExistingExe) then
@@ -258,12 +312,21 @@ begin
     Result := AllowRepair;
     Exit;
   end;
-  Result := RunInstalledAppCommand(ExistingExe, '--quit');
-  if Result or not AllowRepair then Exit;
-  // A partial self-contained installation cannot run --quit. Only a proven
-  // absent owner permits replacement; ambiguity never authorizes termination.
-  Result := InspectInstalledOwner(ExistingExe) = iosAbsent;
-  if Result then Log('No installed application owner remains; repair is permitted.');
+  Page := nil;
+  try
+    if AllowRepair then
+      if not WizardSilent then
+      begin
+        Page := CreateOutputMarqueeProgressPage('Preparing to Install', '');
+        Page.SetText('Waiting for SNU Watcher to close...', '');
+        Page.Show;
+      end;
+    Result := RunInstalledAppCommand(ExistingExe, '--quit');
+    if Result or not AllowRepair then Exit;
+    Result := WaitForInstalledOwnerToExit(ExistingExe, Page);
+  finally
+    if Page <> nil then Page.Hide;
+  end;
 end;
 
 function CanUninstallExistingApp: Boolean;
