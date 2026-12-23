@@ -73,8 +73,11 @@ public sealed class AlertsViewTests
     }
 
 
-    [Fact]
-    public async Task RecipientPagingStillAcceptsRepeatedEnter()
+    [Theory]
+    [InlineData("recipient", false)]
+    [InlineData("attempt", false)]
+    [InlineData("history", true)]
+    public async Task OnlyHistoryPagingAcceptsRepeatedEnter(string pager, bool acceptsRepeat)
     {
         var dispatcher = await WatchListViewTests.GetDispatcherAsync();
         await dispatcher.InvokeAsync(async () =>
@@ -89,7 +92,12 @@ public sealed class AlertsViewTests
                 await model.LoadCommand.ExecuteAsync();
                 Assert.True(await model.SelectEventAsync(AlertFixture.Id(1)));
                 await LayoutAsync(view);
-                var command = model.RecipientFirstCommand;
+                var command = pager switch
+                {
+                    "recipient" => model.RecipientFirstCommand,
+                    "attempt" => model.AttemptFirstCommand,
+                    _ => model.LatestCommand
+                };
                 var button = WatchListViewTests.Children<Button>(view).Single(candidate => ReferenceEquals(candidate.Command, command));
                 Assert.True(button.Focus());
                 HeldKeyInput.Up(Key.Enter);
@@ -100,7 +108,7 @@ public sealed class AlertsViewTests
 
                 Assert.True(button.Focus());
                 HeldKeyInput.Down(Key.Enter, repeat: true);
-                Assert.NotSame(first, command.LatestExecution);
+                Assert.Equal(acceptsRepeat, !ReferenceEquals(first, command.LatestExecution));
                 Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution);
             }
             finally
