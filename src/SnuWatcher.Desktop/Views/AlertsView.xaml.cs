@@ -18,8 +18,7 @@ public partial class AlertsView : UserControl
     {
         InitializeComponent();
         detailsButtonFocus = new(DetailsScroll);
-        OpenRegistrationButton.PreviewKeyDown += DetailsButtonFocus.IgnoreRepeatedButtonEnter;
-        CopyIdentifierButton.PreviewKeyDown += DetailsButtonFocus.IgnoreRepeatedButtonEnter;
+        DetailsScroll.PreviewKeyDown += DetailsButtonFocus.IgnoreRepeatedButtonEnter;
         detailsButtonFocus.Watch(OpenRegistrationButton);
         detailsButtonFocus.Watch(CopyIdentifierButton);
     }
