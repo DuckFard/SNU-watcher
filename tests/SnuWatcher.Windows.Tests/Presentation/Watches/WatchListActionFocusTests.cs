@@ -182,10 +182,13 @@ public sealed partial class WatchListViewTests
     [InlineData("unload")]
     [InlineData("selection")]
     [InlineData("reload")]
+    [InlineData("wheel")]
     public Task HeldWatchActionRespectsTheViewLifecycle(string change) => WithViewAsync(async (view, fixture, model) =>
     {
         var first = fixture.Add(1);
         var second = fixture.Add(2);
+        if (change == "wheel")
+            for (var id = 3; id < 21; id++) fixture.Add(id);
         await model.ReloadCommand.ExecuteAsync();
         await model.SelectWatchAsync(first.Subscription.Id);
         view.ShowDetails();
@@ -229,6 +232,16 @@ public sealed partial class WatchListViewTests
                     await model.SelectWatchAsync(second.Subscription.Id);
                     await FlushFocusAsync(window);
                     Assert.True(scroller.Focus());
+                    break;
+                case "wheel":
+                    var list = Assert.IsType<DataGrid>(view.FindName("WatchRows"));
+                    var listScroll = Children<ScrollViewer>(list).First(element => element.ScrollableHeight > 0);
+                    listScroll.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, -120)
+                        { RoutedEvent = Mouse.PreviewMouseWheelEvent });
+                    listScroll.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, -120)
+                        { RoutedEvent = Mouse.MouseWheelEvent });
+                    await FlushFocusAsync(window);
+                    Assert.True(listScroll.VerticalOffset > 0);
                     break;
                 default:
                     fixture.ReadDetails = async (id, token) =>
