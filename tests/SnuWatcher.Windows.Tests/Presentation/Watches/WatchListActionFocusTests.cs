@@ -11,12 +11,138 @@ using SnuWatcher.Application.Persistence;
 using SnuWatcher.Windows.Presentation.Common;
 using SnuWatcher.Windows.Presentation.Watches;
 using SnuWatcher.Windows.Tests.Presentation.Shell;
+using SnuWatcher.Windows.Tests.Presentation.Common;
 using Xunit;
 
 namespace SnuWatcher.Windows.Tests.Presentation.Watches;
 
 public sealed partial class WatchListViewTests
 {
+    [Fact]
+    public Task HeldEnterOnCompactRowOpensDetailsWithoutPausing() => WithViewAsync(async (view, fixture, model) =>
+    {
+        var watch = fixture.Add(1);
+        await model.ReloadCommand.ExecuteAsync();
+        var grid = await LayoutAsync(view, width: 720);
+        await model.SelectWatchAsync(watch.Subscription.Id);
+        view.ShowList();
+        var window = FocusTestWindow(new ContentControl { Name = "PageContent", Content = view }, 800);
+        try
+        {
+            window.Show();
+            await FlushFocusAsync(window);
+            var cell = Children<DataGridCell>(RowAt(grid, 0)).Last();
+            grid.CurrentCell = new DataGridCellInfo(cell);
+            Assert.True(cell.Focus());
+            HeldKeyInput.Up(Key.Enter);
+            HeldKeyInput.Down(Key.Enter);
+            await FlushFocusAsync(window);
+            AssertCompactDetails(view, shown: true);
+            Assert.Same(view.FindName("PauseWatchButton"), Keyboard.FocusedElement);
+            var before = model.PauseCommand.LatestExecution;
+
+            HeldKeyInput.Down(Key.Enter, repeat: true);
+            var after = model.PauseCommand.LatestExecution;
+            await after;
+            Assert.Empty(fixture.Changes);
+            Assert.Equal(WatchStatus.Active, model.State.Details!.Source.Subscription.Status);
+            Assert.Same(before, after);
+        }
+        finally
+        {
+            if (Keyboard.FocusedElement is UIElement) HeldKeyInput.Up(Key.Enter);
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task HeldEnterDoesNotUndoPauseAndFreshEnterAndSpaceStillWork() => WithViewAsync(async (view, fixture, model) =>
+    {
+        var watch = fixture.Add(1);
+        await model.ReloadCommand.ExecuteAsync();
+        await model.SelectWatchAsync(watch.Subscription.Id);
+        var window = FocusTestWindow(view, 1100);
+        try
+        {
+            window.Show();
+            await FlushFocusAsync(window);
+            var pause = Assert.IsType<Button>(view.FindName("PauseWatchButton"));
+            var resume = Assert.IsType<Button>(view.FindName("ResumeWatchButton"));
+            Assert.True(pause.Focus());
+            HeldKeyInput.Up(Key.Enter);
+            HeldKeyInput.Down(Key.Enter);
+            Assert.Equal(UiCommandOutcome.Completed, await model.PauseCommand.LatestExecution);
+            await FlushFocusAsync(window);
+            Assert.Equal(WatchStatus.Paused, model.State.Details!.Source.Subscription.Status);
+            Assert.Same(resume, Keyboard.FocusedElement);
+            var beforeRepeat = model.ResumeCommand.LatestExecution;
+
+            HeldKeyInput.Down(Key.Enter, repeat: true);
+            var afterRepeat = model.ResumeCommand.LatestExecution;
+            await afterRepeat;
+            await FlushFocusAsync(window);
+            Assert.Single(fixture.Changes);
+            Assert.Equal(WatchStatus.Paused, model.State.Details!.Source.Subscription.Status);
+            Assert.Same(beforeRepeat, afterRepeat);
+
+            HeldKeyInput.Up(Key.Enter);
+            HeldKeyInput.Down(Key.Enter);
+            HeldKeyInput.Up(Key.Enter);
+            Assert.Equal(UiCommandOutcome.Completed, await model.ResumeCommand.LatestExecution);
+            await FlushFocusAsync(window);
+            Assert.Equal(2, fixture.Changes.Count);
+            Assert.Equal(WatchStatus.Active, model.State.Details!.Source.Subscription.Status);
+            Assert.Same(pause, Keyboard.FocusedElement);
+
+            beforeRepeat = model.PauseCommand.LatestExecution;
+            HeldKeyInput.Down(Key.Space);
+            Assert.Same(beforeRepeat, model.PauseCommand.LatestExecution);
+            HeldKeyInput.Up(Key.Space);
+            Assert.Equal(UiCommandOutcome.Completed, await model.PauseCommand.LatestExecution);
+            Assert.Equal(3, fixture.Changes.Count);
+            Assert.Equal(WatchStatus.Paused, model.State.Details!.Source.Subscription.Status);
+        }
+        finally
+        {
+            if (Keyboard.FocusedElement is UIElement) HeldKeyInput.Up(Key.Enter);
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task EnterInRenameFieldKeepsItsExistingKeyboardRoute() => WithViewAsync(async (view, fixture, model) =>
+    {
+        var watch = fixture.Add(1);
+        await model.ReloadCommand.ExecuteAsync();
+        await model.SelectWatchAsync(watch.Subscription.Id);
+        var window = FocusTestWindow(view, 1100);
+        try
+        {
+            window.Show();
+            await FlushFocusAsync(window);
+            var field = Assert.IsType<TextBox>(view.FindName("RenameField"));
+            var repeats = new List<bool>();
+            field.AddHandler(Keyboard.KeyDownEvent, new KeyEventHandler((_, args) =>
+            {
+                if (args.Key == Key.Enter) repeats.Add(args.IsRepeat);
+            }), true);
+            Assert.True(field.Focus());
+            HeldKeyInput.Up(Key.Enter);
+            HeldKeyInput.Down(Key.Enter);
+            HeldKeyInput.Down(Key.Enter, repeat: true);
+            Assert.Equal([false, true], repeats);
+            Assert.Same(field, Keyboard.FocusedElement);
+            Assert.Equal(watch.Subscription.Label, field.Text);
+            Assert.Empty(fixture.Changes);
+        }
+        finally
+        {
+            if (Keyboard.FocusedElement is UIElement) HeldKeyInput.Up(Key.Enter);
+            window.Close();
+        }
+    });
+
+
     [Theory]
     [InlineData(800, true, false)]
     [InlineData(800, false, false)]

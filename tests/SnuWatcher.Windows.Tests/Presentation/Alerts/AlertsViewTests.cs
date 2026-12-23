@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using SnuWatcher.Windows.Tests.Presentation.Common;
 using Xunit;
 
 namespace SnuWatcher.Windows.Tests.Presentation.Alerts;
@@ -17,6 +18,100 @@ namespace SnuWatcher.Windows.Tests.Presentation.Alerts;
 [Collection(WpfResourceCollection.Name)]
 public sealed class AlertsViewTests
 {
+    [Theory]
+    [InlineData(1200)]
+    [InlineData(730)]
+    public async Task HeldEnterOpensRegistrationOnlyOnce(double width)
+    {
+        var dispatcher = await WatchListViewTests.GetDispatcherAsync();
+        await dispatcher.InvokeAsync(async () =>
+        {
+            var actions = new GatedActions(false);
+            actions.Release.SetResult();
+            await using var model = new AlertHistoryViewModel(new HistoryReader(), new WpfUiDispatcher(dispatcher),
+                TimeProvider.System, actions: actions);
+            var view = new AlertsView { DataContext = model };
+            var window = CreateWindow(view, width);
+            try
+            {
+                window.Show();
+                await model.LoadCommand.ExecuteAsync();
+                Assert.True(await model.SelectEventAsync(AlertFixture.Id(1)));
+                view.ShowDetails();
+                await LayoutAsync(view);
+                var command = model.OpenRegistrationCommand;
+                var button = WatchListViewTests.Children<Button>(view).Single(candidate => ReferenceEquals(candidate.Command, command));
+                Assert.True(button.Focus());
+                HeldKeyInput.Up(Key.Enter);
+                HeldKeyInput.Down(Key.Enter);
+                await actions.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution);
+                await LayoutAsync(view);
+                Assert.Equal(StudentDestination.Registration, actions.Opened);
+                Assert.Equal(1, actions.Calls);
+                Assert.Same(button, Keyboard.FocusedElement);
+
+                var beforeRepeat = command.LatestExecution;
+                HeldKeyInput.Down(Key.Enter, repeat: true);
+                var afterRepeat = command.LatestExecution;
+                await afterRepeat;
+                await LayoutAsync(view);
+                Assert.Equal(1, actions.Calls);
+                Assert.Same(beforeRepeat, afterRepeat);
+
+                HeldKeyInput.Up(Key.Enter);
+                HeldKeyInput.Down(Key.Enter);
+                Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution);
+                Assert.Equal(2, actions.Calls);
+            }
+            finally
+            {
+                if (Keyboard.FocusedElement is UIElement) HeldKeyInput.Up(Key.Enter);
+                window.Close();
+            }
+        }).Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(15));
+    }
+
+
+    [Fact]
+    public async Task RecipientPagingStillAcceptsRepeatedEnter()
+    {
+        var dispatcher = await WatchListViewTests.GetDispatcherAsync();
+        await dispatcher.InvokeAsync(async () =>
+        {
+            await using var model = new AlertHistoryViewModel(new HistoryReader(), new WpfUiDispatcher(dispatcher),
+                TimeProvider.System);
+            var view = new AlertsView { DataContext = model };
+            var window = CreateWindow(view, 1200);
+            try
+            {
+                window.Show();
+                await model.LoadCommand.ExecuteAsync();
+                Assert.True(await model.SelectEventAsync(AlertFixture.Id(1)));
+                await LayoutAsync(view);
+                var command = model.RecipientFirstCommand;
+                var button = WatchListViewTests.Children<Button>(view).Single(candidate => ReferenceEquals(candidate.Command, command));
+                Assert.True(button.Focus());
+                HeldKeyInput.Up(Key.Enter);
+                HeldKeyInput.Down(Key.Enter);
+                var first = command.LatestExecution;
+                Assert.Equal(UiCommandOutcome.Completed, await first);
+                await LayoutAsync(view);
+
+                Assert.True(button.Focus());
+                HeldKeyInput.Down(Key.Enter, repeat: true);
+                Assert.NotSame(first, command.LatestExecution);
+                Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution);
+            }
+            finally
+            {
+                if (Keyboard.FocusedElement is UIElement) HeldKeyInput.Up(Key.Enter);
+                window.Close();
+            }
+        }).Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(15));
+    }
+
+
     [Theory]
     [InlineData(true, 1200, false)]
     [InlineData(false, 1200, false)]
