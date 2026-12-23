@@ -28,6 +28,32 @@ public sealed class WatchListViewTests
 
     internal static Task<Dispatcher> GetDispatcherAsync() => Ui.Value.WaitAsync(TimeSpan.FromSeconds(15));
 
+    [Theory]
+    [InlineData(800)]
+    [InlineData(1100)]
+    public Task RenameFollowsTheNameField(double width) => WithViewAsync(async (view, fixture, model) =>
+    {
+        var watch = fixture.Add(1);
+        await model.ReloadCommand.ExecuteAsync();
+        await model.SelectWatchAsync(watch.Subscription.Id);
+        view.ShowDetails();
+        var window = FocusTestWindow(view, width);
+        try
+        {
+            window.Show();
+            await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            var field = (TextBox)view.FindName("RenameField");
+            var button = Children<Button>(view).Single(candidate => ReferenceEquals(candidate.Command, model.RenameCommand));
+            Assert.True(field.Focus());
+            Assert.True(field.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)));
+            var forward = Keyboard.FocusedElement;
+            Assert.True(button.Focus());
+            Assert.True(button.MoveFocus(new TraversalRequest(FocusNavigationDirection.Previous)));
+            Assert.Multiple(() => Assert.Same(button, forward), () => Assert.Same(field, Keyboard.FocusedElement));
+        }
+        finally { window.Close(); }
+    });
+
     [Fact]
     public Task AgeTicksKeepTheRowAndCellConnected() => WithViewAsync(async (view, fixture, model) =>
     {
@@ -907,6 +933,18 @@ public sealed class WatchListViewTests
         public override bool IsDisposed => false;
         protected override CompositionTarget GetCompositionTargetCore() => null!;
     }
+
+    private static Window FocusTestWindow(UIElement content, double width) => new()
+    {
+        Left = SystemParameters.VirtualScreenLeft - 1400,
+        Top = SystemParameters.VirtualScreenTop - 900,
+        Width = width,
+        Height = 430,
+        ShowInTaskbar = false,
+        ShowActivated = false,
+        WindowStyle = WindowStyle.ToolWindow,
+        Content = content
+    };
 
     private static async Task WithViewAsync(Func<MyWatchesView, WatchPresentationFixture, WatchListViewModel, Task> exercise)
     {
