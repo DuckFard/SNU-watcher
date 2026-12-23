@@ -90,13 +90,6 @@ internal sealed class DetailsButtonFocus
             Cancel();
     }
 
-    internal static void IgnoreRepeatedButtonEnter(object sender, KeyEventArgs args)
-    {
-        // An Enter repeat can follow focus from the first action to another button.
-        if (args is { Key: Key.Enter, IsRepeat: true, OriginalSource: Button })
-            args.Handled = true;
-    }
-
     private void OnThreadMessage(ref MSG message, ref bool handled)
     {
         const int keyDown = 0x0100;

@@ -8,13 +8,6 @@ namespace SnuWatcher.Windows.Tests.Presentation.Common;
 
 internal static class HeldKeyInput
 {
-    internal static void Down(Key key, bool repeat = false) =>
-        Assert.Equal(repeat, Send(key, Keyboard.PreviewKeyDownEvent).IsRepeat);
-
-    internal static void Up(Key key, UIElement? target = null) => Send(key, Keyboard.PreviewKeyUpEvent, target);
-
-    internal static void NativeEnterRepeat(UIElement target) => NativeEnterDown(target, repeat: true);
-
     internal static void NativeEnterDown(UIElement target, bool repeat = false) =>
         SendNativeEnter(WindowHandle(target), keyUp: false, repeat);
 
@@ -117,14 +110,12 @@ internal static class HeldKeyInput
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetKeyboardState(byte[] state);
 
-    private static KeyEventArgs Send(Key key, RoutedEvent routedEvent, UIElement? target = null)
+    private static void Send(Key key, RoutedEvent routedEvent, UIElement target)
     {
-        target ??= Assert.IsAssignableFrom<UIElement>(Keyboard.FocusedElement);
         var source = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(target));
         var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
             { RoutedEvent = routedEvent, Source = target };
         // WPF marks the second preview down and promotes unhandled input to KeyDown.
         InputManager.Current.ProcessInput(args);
-        return args;
     }
 }

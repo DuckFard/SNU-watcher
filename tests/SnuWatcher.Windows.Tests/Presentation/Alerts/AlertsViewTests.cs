@@ -95,8 +95,8 @@ public sealed class AlertsViewTests
                 var command = model.OpenRegistrationCommand;
                 var button = WatchListViewTests.Children<Button>(view).Single(candidate => ReferenceEquals(candidate.Command, command));
                 Assert.True(button.Focus());
-                HeldKeyInput.Up(Key.Enter);
-                HeldKeyInput.Down(Key.Enter);
+                HeldKeyInput.NativeEnterUp(window);
+                HeldKeyInput.NativeEnterDown(button);
                 await actions.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
                 Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution);
                 await LayoutAsync(view);
@@ -105,21 +105,21 @@ public sealed class AlertsViewTests
                 Assert.Same(button, Keyboard.FocusedElement);
 
                 var beforeRepeat = command.LatestExecution;
-                HeldKeyInput.Down(Key.Enter, repeat: true);
+                HeldKeyInput.NativeEnterDown(button, repeat: true);
                 var afterRepeat = command.LatestExecution;
                 await afterRepeat;
                 await LayoutAsync(view);
                 Assert.Equal(1, actions.Calls);
                 Assert.Same(beforeRepeat, afterRepeat);
 
-                HeldKeyInput.Up(Key.Enter);
-                HeldKeyInput.Down(Key.Enter);
+                HeldKeyInput.NativeEnterUp(window);
+                HeldKeyInput.NativeEnterDown(button);
                 Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution);
                 Assert.Equal(2, actions.Calls);
             }
             finally
             {
-                HeldKeyInput.Up(Key.Enter, Keyboard.FocusedElement as UIElement ?? window);
+                HeldKeyInput.NativeEnterUp(window);
                 window.Close();
             }
         }).Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(15));
@@ -153,27 +153,20 @@ public sealed class AlertsViewTests
                 };
                 var button = WatchListViewTests.Children<Button>(view).Single(candidate => ReferenceEquals(candidate.Command, command));
                 Assert.True(button.Focus());
-                HeldKeyInput.Up(Key.Enter);
-                HeldKeyInput.Down(Key.Enter);
+                HeldKeyInput.NativeEnterUp(window);
+                HeldKeyInput.NativeEnterDown(button);
                 var first = command.LatestExecution;
                 Assert.Equal(UiCommandOutcome.Completed, await first);
                 await LayoutAsync(view);
 
                 Assert.True(button.Focus());
-                HeldKeyInput.Down(Key.Enter, repeat: true);
+                HeldKeyInput.NativeEnterDown(button, repeat: true);
                 Assert.Equal(acceptsRepeat, !ReferenceEquals(first, command.LatestExecution));
-                Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution);
-                await LayoutAsync(view);
-
-                Assert.True(button.Focus());
-                var beforeNativeRepeat = command.LatestExecution;
-                HeldKeyInput.NativeEnterRepeat(button);
-                Assert.Equal(acceptsRepeat, !ReferenceEquals(beforeNativeRepeat, command.LatestExecution));
                 Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution);
             }
             finally
             {
-                HeldKeyInput.Up(Key.Enter, Keyboard.FocusedElement as UIElement ?? window);
+                HeldKeyInput.NativeEnterUp(window);
                 window.Close();
             }
         }).Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(15));

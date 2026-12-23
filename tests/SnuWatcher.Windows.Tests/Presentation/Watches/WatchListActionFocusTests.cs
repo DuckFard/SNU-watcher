@@ -33,14 +33,14 @@ public sealed partial class WatchListViewTests
             var cell = Children<DataGridCell>(RowAt(grid, 0)).Last();
             grid.CurrentCell = new DataGridCellInfo(cell);
             Assert.True(cell.Focus());
-            HeldKeyInput.Up(Key.Enter);
-            HeldKeyInput.Down(Key.Enter);
+            HeldKeyInput.NativeEnterUp(window);
+            HeldKeyInput.NativeEnterDown(window);
             await FlushFocusAsync(window);
             AssertCompactDetails(view, shown: true);
             Assert.Same(view.FindName("PauseWatchButton"), Keyboard.FocusedElement);
             var before = model.PauseCommand.LatestExecution;
 
-            HeldKeyInput.Down(Key.Enter, repeat: true);
+            HeldKeyInput.NativeEnterDown(window, repeat: true);
             var after = model.PauseCommand.LatestExecution;
             await after;
             Assert.Empty(fixture.Changes);
@@ -49,7 +49,7 @@ public sealed partial class WatchListViewTests
         }
         finally
         {
-            HeldKeyInput.Up(Key.Enter, Keyboard.FocusedElement as UIElement ?? window);
+            HeldKeyInput.NativeEnterUp(window);
             window.Close();
         }
     });
@@ -70,21 +70,16 @@ public sealed partial class WatchListViewTests
             var pause = Assert.IsType<Button>(view.FindName("PauseWatchButton"));
             var resume = Assert.IsType<Button>(view.FindName("ResumeWatchButton"));
             Assert.True(pause.Focus());
-            HeldKeyInput.Up(Key.Enter);
-            HeldKeyInput.Down(Key.Enter);
+            HeldKeyInput.NativeEnterUp(window);
+            HeldKeyInput.NativeEnterDown(window);
             Assert.Equal(UiCommandOutcome.Completed, await model.PauseCommand.LatestExecution);
             await FlushFocusAsync(window);
             Assert.Equal(WatchStatus.Paused, model.State.Details!.Source.Subscription.Status);
             Assert.Same(resume, Keyboard.FocusedElement);
             var beforeRepeat = model.ResumeCommand.LatestExecution;
 
-            if (tapShift)
-            {
-                try { HeldKeyInput.Down(Key.LeftShift); }
-                finally { HeldKeyInput.Up(Key.LeftShift); }
-                HeldKeyInput.NativeEnterRepeat(resume);
-            }
-            else HeldKeyInput.Down(Key.Enter, repeat: true);
+            if (tapShift) HeldKeyInput.Press(resume, Key.LeftShift);
+            HeldKeyInput.NativeEnterDown(resume, repeat: true);
             var afterRepeat = model.ResumeCommand.LatestExecution;
             await afterRepeat;
             await FlushFocusAsync(window);
@@ -92,9 +87,9 @@ public sealed partial class WatchListViewTests
             Assert.Equal(WatchStatus.Paused, model.State.Details!.Source.Subscription.Status);
             Assert.Same(beforeRepeat, afterRepeat);
 
-            HeldKeyInput.Up(Key.Enter);
-            HeldKeyInput.Down(Key.Enter);
-            HeldKeyInput.Up(Key.Enter);
+            HeldKeyInput.NativeEnterUp(window);
+            HeldKeyInput.NativeEnterDown(window);
+            HeldKeyInput.NativeEnterUp(window);
             Assert.Equal(UiCommandOutcome.Completed, await model.ResumeCommand.LatestExecution);
             await FlushFocusAsync(window);
             Assert.Equal(2, fixture.Changes.Count);
@@ -110,7 +105,7 @@ public sealed partial class WatchListViewTests
         }
         finally
         {
-            HeldKeyInput.Up(Key.Enter, Keyboard.FocusedElement as UIElement ?? window);
+            HeldKeyInput.NativeEnterUp(window);
             window.Close();
         }
     });
@@ -133,18 +128,17 @@ public sealed partial class WatchListViewTests
                 if (args.Key == Key.Enter) repeats.Add(args.IsRepeat);
             }), true);
             Assert.True(field.Focus());
-            HeldKeyInput.Up(Key.Enter);
-            HeldKeyInput.Down(Key.Enter);
-            HeldKeyInput.Down(Key.Enter, repeat: true);
-            HeldKeyInput.NativeEnterRepeat(field);
-            Assert.Equal([false, true, true], repeats);
+            HeldKeyInput.NativeEnterUp(window);
+            HeldKeyInput.NativeEnterDown(window);
+            HeldKeyInput.NativeEnterDown(window, repeat: true);
+            Assert.Equal([false, true], repeats);
             Assert.Same(field, Keyboard.FocusedElement);
             Assert.Equal(watch.Subscription.Label, field.Text);
             Assert.Empty(fixture.Changes);
         }
         finally
         {
-            HeldKeyInput.Up(Key.Enter, Keyboard.FocusedElement as UIElement ?? window);
+            HeldKeyInput.NativeEnterUp(window);
             window.Close();
         }
     });
@@ -257,7 +251,6 @@ public sealed partial class WatchListViewTests
         fixture.Change = async (edit, token) =>
         {
             entered.SetResult();
-            entered.TrySetResult();
             await release.Task.WaitAsync(token);
             return fail ? throw new IOException("Scripted write failure.") : fixture.Apply(edit);
         };
