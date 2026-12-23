@@ -106,7 +106,7 @@ public sealed class AlertsViewTests
                 Assert.False(window.IsActive);
                 Assert.Equal(0, activations);
                 Assert.Null(Keyboard.FocusedElement);
-                Assert.Same(button, FocusManager.GetFocusedElement(FocusManager.GetFocusScope(button)));
+                Assert.Same(scroller, FocusManager.GetFocusedElement(FocusManager.GetFocusScope(button)));
             }
             else Assert.True(button.IsKeyboardFocused, $"After {button.Content}, focus was {Keyboard.FocusedElement}.");
         }

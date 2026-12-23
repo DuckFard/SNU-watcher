@@ -17,6 +17,7 @@ internal sealed class DetailsButtonFocus
     private Button? partner;
     private UiAsyncCommand? action;
     private bool actionFinished;
+    private bool awaitingActivation;
 
     internal DetailsButtonFocus(ScrollViewer scroll, Func<bool>? isReloading = null, Action? reloadFallback = null)
     {
@@ -51,6 +52,8 @@ internal sealed class DetailsButtonFocus
     {
         if (action is not null) action.CanExecuteChanged -= OnActionChanged;
         if (window is not null) window.RemoveHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(OnPreviewMouseDown));
+        if (window is not null) window.Activated -= OnActivated;
+        awaitingActivation = false;
         window = null;
         action = null;
         actionFinished = false;
@@ -109,30 +112,35 @@ internal sealed class DetailsButtonFocus
 
         var fromReload = action is null;
         var target = Available(previous) ? previous : Available(partner) ? partner : null;
-        Cancel();
-        if (!scroll.IsVisible) return;
+        if (!scroll.IsLoaded || !scroll.IsVisible)
+        {
+            Cancel();
+            return;
+        }
 
-        var scope = FocusManager.GetFocusScope(previous);
-        if (owner.IsActive)
+        if (!owner.IsActive && target is not null)
         {
-            if (!scroll.IsKeyboardFocused) return;
-            if (target?.Focus() != true && fromReload) reloadFallback?.Invoke();
+            if (!awaitingActivation)
+            {
+                awaitingActivation = true;
+                owner.Activated += OnActivated;
+            }
+            return;
         }
-        else if (target is not null && (ReferenceEquals(FocusManager.GetFocusedElement(scope), scroll)
-                 || !fromReload && ReferenceEquals(FocusManager.GetFocusedElement(scope), previous)))
-        {
-            SetLogicalFocus(scope, target);
-        }
+
+        Cancel();
+        if (!scroll.IsKeyboardFocused) return;
+        if (target?.Focus() != true && fromReload) reloadFallback?.Invoke();
+    }
+
+    private void OnActivated(object? sender, EventArgs args)
+    {
+        if (sender is not Window owner || !ReferenceEquals(owner, window)) return;
+        owner.Activated -= OnActivated;
+        awaitingActivation = false;
+        // Let WPF restore the HWND's saved keyboard focus and process the activating click first.
+        scroll.Dispatcher.BeginInvoke(DispatcherPriority.Background, Restore);
     }
 
     private static bool Available(Button? target) => target is { IsEnabled: true, IsVisible: true, Focusable: true };
-
-    private static void SetLogicalFocus(DependencyObject scope, Button target)
-    {
-        // WPF 10.0.16 FocusManager.cs:193-205 also tries keyboard focus, which can activate an inactive window.
-        KeyboardFocusChangedEventHandler block = (_, args) => args.Handled = true;
-        target.PreviewGotKeyboardFocus += block;
-        try { FocusManager.SetFocusedElement(scope, target); }
-        finally { target.PreviewGotKeyboardFocus -= block; }
-    }
 }
