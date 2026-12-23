@@ -58,6 +58,28 @@ public sealed class DetailsButtonFocusTests
         Assert.Same(test.Scroller, Keyboard.FocusedElement);
     });
 
+    [Fact]
+    public Task ClickingTheDisabledButtonAgainKeepsRecovery() => WithActionAsync(async test =>
+    {
+        await test.StartAsync();
+        var source = Assert.IsType<HwndSource>(PresentationSource.FromVisual(test.Button));
+        var center = test.Button.TranslatePoint(new(test.Button.ActualWidth / 2, test.Button.ActualHeight / 2), source.RootVisual as UIElement);
+        var pixels = source.CompositionTarget.TransformToDevice.Transform(center);
+        const int mouseMove = 0x0200;
+        SendMessage(source.Handle, mouseMove, IntPtr.Zero, (IntPtr)((int)pixels.X | (int)pixels.Y << 16));
+        var point = Mouse.GetPosition(test.Window);
+        Assert.True(test.Button.InputHitTest(test.Window.TranslatePoint(point, test.Button)) is null);
+        var hit = System.Windows.Media.VisualTreeHelper.HitTest(test.Window, point)?.VisualHit;
+        Assert.True(ReferenceEquals(test.Button, hit) || hit is not null && test.Button.IsAncestorOf(hit));
+        var enabledRoute = Assert.IsAssignableFrom<UIElement>(test.Window.InputHitTest(point));
+        enabledRoute.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+            { RoutedEvent = Mouse.PreviewMouseDownEvent });
+        Assert.Equal(UiCommandOutcome.Busy, await test.Command.ExecuteAsync());
+        await test.FinishAsync();
+        Assert.Equal(1, test.Calls);
+        Assert.Same(test.Button, Keyboard.FocusedElement);
+    });
+
     private static async Task WithActionAsync(Func<ActionWindow, Task> perform)
     {
         var ui = await WatchListViewTests.GetDispatcherAsync();
@@ -158,4 +180,7 @@ public sealed class DetailsButtonFocusTests
 
     [DllImport("user32.dll")]
     private static extern IntPtr SetActiveWindow(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
 }
