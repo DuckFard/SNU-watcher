@@ -47,6 +47,17 @@ public sealed class DetailsButtonFocusTests
         finally { other.Close(); }
     });
 
+    [Fact]
+    public Task WheelOverTheSiblingCancelsRecovery() => WithActionAsync(async test =>
+    {
+        await test.StartAsync();
+        test.Outside.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, -120)
+            { RoutedEvent = Mouse.PreviewMouseWheelEvent });
+        Assert.Same(test.Scroller, Keyboard.FocusedElement);
+        await test.FinishAsync();
+        Assert.Same(test.Scroller, Keyboard.FocusedElement);
+    });
+
     private static async Task WithActionAsync(Func<ActionWindow, Task> perform)
     {
         var ui = await WatchListViewTests.GetDispatcherAsync();
