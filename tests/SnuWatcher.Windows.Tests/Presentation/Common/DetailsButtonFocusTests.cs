@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -63,17 +64,33 @@ public sealed class DetailsButtonFocusTests
     {
         await test.StartAsync();
         var source = Assert.IsType<HwndSource>(PresentationSource.FromVisual(test.Button));
-        var center = test.Button.TranslatePoint(new(test.Button.ActualWidth / 2, test.Button.ActualHeight / 2), source.RootVisual as UIElement);
-        var pixels = source.CompositionTarget.TransformToDevice.Transform(center);
-        const int mouseMove = 0x0200;
-        SendMessage(source.Handle, mouseMove, IntPtr.Zero, (IntPtr)((int)pixels.X | (int)pixels.Y << 16));
-        var point = Mouse.GetPosition(test.Window);
-        Assert.True(test.Button.InputHitTest(test.Window.TranslatePoint(point, test.Button)) is null);
-        var hit = System.Windows.Media.VisualTreeHelper.HitTest(test.Window, point)?.VisualHit;
-        Assert.True(ReferenceEquals(test.Button, hit) || hit is not null && test.Button.IsAncestorOf(hit));
-        var enabledRoute = Assert.IsAssignableFrom<UIElement>(test.Window.InputHitTest(point));
-        enabledRoute.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
-            { RoutedEvent = Mouse.PreviewMouseDownEvent });
+        var root = Assert.IsAssignableFrom<UIElement>(source.RootVisual);
+        var center = test.Button.TranslatePoint(new(test.Button.ActualWidth / 2, test.Button.ActualHeight / 2), root);
+        var device = Mouse.PrimaryDevice;
+        const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        var inputSource = typeof(MouseDevice).GetField("_inputSource", fields)!;
+        var lastPosition = typeof(MouseDevice).GetField("_lastPosition", fields)!;
+        var savedSource = inputSource.GetValue(device);
+        var savedPosition = lastPosition.GetValue(device);
+        try
+        {
+            // Seed WPF's mouse coordinates without moving the host's physical pointer.
+            inputSource.SetValue(device, source);
+            lastPosition.SetValue(device, source.CompositionTarget.TransformToDevice.Transform(center));
+            var point = Mouse.GetPosition(test.Window);
+            var hit = System.Windows.Media.VisualTreeHelper.HitTest(test.Window, point)?.VisualHit;
+            Assert.True(ReferenceEquals(test.Button, hit) || hit is not null && test.Button.IsAncestorOf(hit),
+                $"Button center was {center}, input point was {point}, visual hit was {hit}.");
+            var enabledRoute = Assert.IsAssignableFrom<UIElement>(test.Window.InputHitTest(point));
+            Assert.False(ReferenceEquals(test.Button, enabledRoute) || test.Button.IsAncestorOf(enabledRoute));
+            enabledRoute.RaiseEvent(new MouseButtonEventArgs(device, 0, MouseButton.Left)
+                { RoutedEvent = Mouse.PreviewMouseDownEvent });
+        }
+        finally
+        {
+            lastPosition.SetValue(device, savedPosition);
+            inputSource.SetValue(device, savedSource);
+        }
         Assert.Equal(UiCommandOutcome.Busy, await test.Command.ExecuteAsync());
         await test.FinishAsync();
         Assert.Equal(1, test.Calls);
@@ -214,7 +231,4 @@ public sealed class DetailsButtonFocusTests
 
     [DllImport("user32.dll")]
     private static extern IntPtr SetActiveWindow(IntPtr window);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
 }
