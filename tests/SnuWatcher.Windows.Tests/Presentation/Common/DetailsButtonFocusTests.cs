@@ -188,10 +188,7 @@ public sealed class DetailsButtonFocusTests
         internal void Press()
         {
             Assert.True(Button.Focus());
-            var source = Assert.IsType<HwndSource>(PresentationSource.FromVisual(Button));
-            foreach (var routed in new[] { Keyboard.PreviewKeyDownEvent, Keyboard.PreviewKeyUpEvent })
-                InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Space)
-                    { RoutedEvent = routed, Source = Button });
+            HeldKeyInput.Press(Button, Key.Enter);
         }
 
         internal async Task FinishAsync()

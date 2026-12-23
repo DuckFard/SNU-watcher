@@ -11,7 +11,7 @@ internal static class HeldKeyInput
     internal static void Down(Key key, bool repeat = false) =>
         Assert.Equal(repeat, Send(key, Keyboard.PreviewKeyDownEvent).IsRepeat);
 
-    internal static void Up(Key key) => Send(key, Keyboard.PreviewKeyUpEvent);
+    internal static void Up(Key key, UIElement? target = null) => Send(key, Keyboard.PreviewKeyUpEvent, target);
 
     internal static void NativeEnterRepeat(UIElement target)
     {
@@ -31,9 +31,42 @@ internal static class HeldKeyInput
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
 
-    private static KeyEventArgs Send(Key key, RoutedEvent routedEvent)
+    internal static void Press(UIElement target, Key key, Action? afterDown = null)
     {
-        var target = Assert.IsAssignableFrom<UIElement>(Keyboard.FocusedElement);
+        var savedState = new byte[256];
+        Assert.True(GetKeyboardState(savedState));
+        // WPF reads Win32 Shift for Tab direction and mouse-button state for Space.
+        // A synthetic press should use neither held modifiers nor held mouse buttons.
+        Assert.True(SetKeyboardState(Array.ConvertAll(savedState, state => (byte)(state & 1))));
+        try
+        {
+            try
+            {
+                Send(key, Keyboard.PreviewKeyDownEvent, target);
+                afterDown?.Invoke();
+            }
+            finally
+            {
+                Send(key, Keyboard.PreviewKeyUpEvent, target);
+            }
+        }
+        finally
+        {
+            Assert.True(SetKeyboardState(savedState));
+        }
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetKeyboardState([Out] byte[] state);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetKeyboardState(byte[] state);
+
+    private static KeyEventArgs Send(Key key, RoutedEvent routedEvent, UIElement? target = null)
+    {
+        target ??= Assert.IsAssignableFrom<UIElement>(Keyboard.FocusedElement);
         var source = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(target));
         var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
             { RoutedEvent = routedEvent, Source = target };

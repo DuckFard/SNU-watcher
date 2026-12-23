@@ -6,12 +6,10 @@ using SnuWatcher.Core;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Threading;
 using SnuWatcher.Application.Persistence;
 using SnuWatcher.Windows.Presentation.Common;
 using SnuWatcher.Windows.Presentation.Watches;
-using SnuWatcher.Windows.Tests.Presentation.Shell;
 using SnuWatcher.Windows.Tests.Presentation.Common;
 using Xunit;
 
@@ -51,7 +49,7 @@ public sealed partial class WatchListViewTests
         }
         finally
         {
-            if (Keyboard.FocusedElement is UIElement) HeldKeyInput.Up(Key.Enter);
+            HeldKeyInput.Up(Key.Enter, Keyboard.FocusedElement as UIElement ?? window);
             window.Close();
         }
     });
@@ -104,16 +102,15 @@ public sealed partial class WatchListViewTests
             Assert.Same(pause, Keyboard.FocusedElement);
 
             beforeRepeat = model.PauseCommand.LatestExecution;
-            HeldKeyInput.Down(Key.Space);
-            Assert.Same(beforeRepeat, model.PauseCommand.LatestExecution);
-            HeldKeyInput.Up(Key.Space);
+            HeldKeyInput.Press(pause, Key.Space, () =>
+                Assert.Same(beforeRepeat, model.PauseCommand.LatestExecution));
             Assert.Equal(UiCommandOutcome.Completed, await model.PauseCommand.LatestExecution);
             Assert.Equal(3, fixture.Changes.Count);
             Assert.Equal(WatchStatus.Paused, model.State.Details!.Source.Subscription.Status);
         }
         finally
         {
-            if (Keyboard.FocusedElement is UIElement) HeldKeyInput.Up(Key.Enter);
+            HeldKeyInput.Up(Key.Enter, Keyboard.FocusedElement as UIElement ?? window);
             window.Close();
         }
     });
@@ -139,14 +136,15 @@ public sealed partial class WatchListViewTests
             HeldKeyInput.Up(Key.Enter);
             HeldKeyInput.Down(Key.Enter);
             HeldKeyInput.Down(Key.Enter, repeat: true);
-            Assert.Equal([false, true], repeats);
+            HeldKeyInput.NativeEnterRepeat(field);
+            Assert.Equal([false, true, true], repeats);
             Assert.Same(field, Keyboard.FocusedElement);
             Assert.Equal(watch.Subscription.Label, field.Text);
             Assert.Empty(fixture.Changes);
         }
         finally
         {
-            if (Keyboard.FocusedElement is UIElement) HeldKeyInput.Up(Key.Enter);
+            HeldKeyInput.Up(Key.Enter, Keyboard.FocusedElement as UIElement ?? window);
             window.Close();
         }
     });
@@ -187,9 +185,11 @@ public sealed partial class WatchListViewTests
             host.Children.Add(view);
             host.Children.Add(outside);
         }
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         fixture.Change = async (edit, token) =>
         {
+            entered.TrySetResult();
             await release.Task.WaitAsync(token);
             return fail ? throw new IOException("Scripted write failure.") : fixture.Apply(edit);
         };
@@ -201,8 +201,8 @@ public sealed partial class WatchListViewTests
             var partner = (Button)view.FindName(pause ? "ResumeWatchButton" : "PauseWatchButton");
             var command = Assert.IsType<UiAsyncCommand>(button.Command);
             Assert.True(button.Focus());
-            PressActionKey(button, Key.Space);
-            await ShellFixture.EventuallyAsync(() => !fixture.Changes.IsEmpty);
+            HeldKeyInput.Press(button, Key.Enter);
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await FlushFocusAsync(window);
             Assert.False(button.IsEnabled);
             var scroller = Assert.IsType<ScrollViewer>(view.FindName("DetailsScroll"));
@@ -257,6 +257,7 @@ public sealed partial class WatchListViewTests
         fixture.Change = async (edit, token) =>
         {
             entered.SetResult();
+            entered.TrySetResult();
             await release.Task.WaitAsync(token);
             return fail ? throw new IOException("Scripted write failure.") : fixture.Apply(edit);
         };
@@ -278,7 +279,7 @@ public sealed partial class WatchListViewTests
             var command = (UiAsyncCommand)typeof(WatchListViewModel).GetProperty(commandName)!.GetValue(model)!;
             var button = Children<Button>(view).Single(candidate => ReferenceEquals(candidate.Command, command));
             Assert.True(button.Focus());
-            PressActionKey(button, Key.Space);
+            HeldKeyInput.Press(button, Key.Enter);
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await FlushFocusAsync(window);
             Assert.False(button.IsEnabled);
@@ -345,7 +346,7 @@ public sealed partial class WatchListViewTests
             var button = Children<Button>(view).Single(item => ReferenceEquals(item.Command, model.RefreshSelectedMemberCommand));
             var scroller = Assert.IsType<ScrollViewer>(view.FindName("DetailsScroll"));
             Assert.True(button.Focus());
-            PressActionKey(button, Key.Space);
+            HeldKeyInput.Press(button, Key.Enter);
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await FlushFocusAsync(window);
             Assert.Same(scroller, Keyboard.FocusedElement);
@@ -429,17 +430,17 @@ public sealed partial class WatchListViewTests
         {
             case "list":
                 Assert.True(list.Focus());
-                PressActionKey(list, Key.Space);
+                HeldKeyInput.Press(list, Key.Space);
                 Assert.False(scroller.IsVisible);
                 return list;
             case "scroll":
                 var offset = scroller.VerticalOffset;
-                PressActionKey(scroller, Key.PageDown);
+                HeldKeyInput.Press(scroller, Key.PageDown);
                 await FlushFocusAsync(window);
                 Assert.True(scroller.VerticalOffset > offset);
                 return scroller;
             case "tab":
-                PressActionKey(scroller, Key.Tab);
+                HeldKeyInput.Press(scroller, Key.Tab);
                 Assert.False(scroller.IsKeyboardFocused);
                 return Assert.IsAssignableFrom<UIElement>(Keyboard.FocusedElement);
             case "return":
@@ -455,14 +456,6 @@ public sealed partial class WatchListViewTests
             default:
                 return null;
         }
-    }
-
-    private static void PressActionKey(UIElement element, Key key)
-    {
-        var source = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(element));
-        foreach (var routed in new[] { Keyboard.PreviewKeyDownEvent, Keyboard.PreviewKeyUpEvent })
-            InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
-                { RoutedEvent = routed, Source = element });
     }
 
     private static Task FlushFocusAsync(Window window) =>

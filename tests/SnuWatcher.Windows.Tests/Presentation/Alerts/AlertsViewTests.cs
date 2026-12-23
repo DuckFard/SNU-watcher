@@ -8,7 +8,6 @@ using SnuWatcher.Windows.Tests.Presentation.Watches;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Threading;
 using SnuWatcher.Windows.Tests.Presentation.Common;
 using Xunit;
@@ -66,7 +65,7 @@ public sealed class AlertsViewTests
             }
             finally
             {
-                if (Keyboard.FocusedElement is UIElement) HeldKeyInput.Up(Key.Enter);
+                HeldKeyInput.Up(Key.Enter, Keyboard.FocusedElement as UIElement ?? window);
                 window.Close();
             }
         }).Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(15));
@@ -110,10 +109,17 @@ public sealed class AlertsViewTests
                 HeldKeyInput.Down(Key.Enter, repeat: true);
                 Assert.Equal(acceptsRepeat, !ReferenceEquals(first, command.LatestExecution));
                 Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution);
+                await LayoutAsync(view);
+
+                Assert.True(button.Focus());
+                var beforeNativeRepeat = command.LatestExecution;
+                HeldKeyInput.NativeEnterRepeat(button);
+                Assert.Equal(acceptsRepeat, !ReferenceEquals(beforeNativeRepeat, command.LatestExecution));
+                Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution);
             }
             finally
             {
-                if (Keyboard.FocusedElement is UIElement) HeldKeyInput.Up(Key.Enter);
+                HeldKeyInput.Up(Key.Enter, Keyboard.FocusedElement as UIElement ?? window);
                 window.Close();
             }
         }).Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(15));
@@ -169,12 +175,12 @@ public sealed class AlertsViewTests
 
             var button = WatchListViewTests.Children<Button>(view).Single(candidate => ReferenceEquals(candidate.Command, command));
             Assert.True(button.Focus());
-            PressSpace(button);
+            HeldKeyInput.Press(button, Key.Enter);
             await actions.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await LayoutAsync(view);
             var scroller = Assert.IsType<ScrollViewer>(Keyboard.FocusedElement);
             Assert.False(button.IsEnabled);
-            PressSpace(scroller);
+            HeldKeyInput.Press(scroller, Key.Enter);
             Assert.Equal(UiCommandOutcome.Busy, await command.ExecuteAsync());
 
             var activations = 0;
@@ -232,14 +238,6 @@ public sealed class AlertsViewTests
         WindowStyle = WindowStyle.ToolWindow,
         Content = content
     };
-
-    private static void PressSpace(UIElement element)
-    {
-        var source = Assert.IsType<HwndSource>(PresentationSource.FromVisual(element));
-        foreach (var routed in new[] { Keyboard.PreviewKeyDownEvent, Keyboard.PreviewKeyUpEvent })
-            InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Space)
-                { RoutedEvent = routed, Source = element });
-    }
 
     private sealed class GatedActions(bool failure) : IStudentActions
     {
