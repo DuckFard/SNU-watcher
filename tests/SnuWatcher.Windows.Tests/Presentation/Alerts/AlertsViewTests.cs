@@ -77,54 +77,65 @@ public sealed class AlertsViewTests
     public async Task HeldEnterOpensRegistrationOnlyOnce(double width)
     {
         var dispatcher = await WatchListViewTests.GetDispatcherAsync();
-        await dispatcher.InvokeAsync(async () =>
+
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var token = deadline.Token;
+        try
         {
-            var actions = new GatedActions(false);
-            actions.Release.SetResult();
-            await using var model = new AlertHistoryViewModel(new HistoryReader(), new WpfUiDispatcher(dispatcher),
-                TimeProvider.System, actions: actions);
-            var view = new AlertsView { DataContext = model };
-            var window = CreateWindow(view, width);
-            try
+            // Cancel the work on the shared dispatcher, then join it so a late window cannot affect the next case.
+            await dispatcher.InvokeAsync(async () =>
             {
-                window.Show();
-                await model.LoadCommand.ExecuteAsync();
-                Assert.True(await model.SelectEventAsync(AlertFixture.Id(1)));
-                view.ShowDetails();
-                await LayoutAsync(view);
-                var command = model.OpenRegistrationCommand;
-                var button = WatchListViewTests.Children<Button>(view).Single(candidate => ReferenceEquals(candidate.Command, command));
-                Assert.True(button.Focus());
-                HeldKeyInput.NativeEnterUp(window);
-                HeldKeyInput.NativeEnterDown(button);
-                await actions.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-                Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution);
-                await LayoutAsync(view);
-                Assert.Equal(StudentDestination.Registration, actions.Opened);
-                Assert.Equal(1, actions.Calls);
-                Assert.Same(button, Keyboard.FocusedElement);
+                var actions = new GatedActions(false);
+                actions.Release.SetResult();
+                await using var model = new AlertHistoryViewModel(new HistoryReader(), new WpfUiDispatcher(dispatcher),
+                    TimeProvider.System, actions: actions);
+                var view = new AlertsView { DataContext = model };
+                var window = CreateWindow(view, width);
+                try
+                {
+                    window.Show();
+                    await model.LoadCommand.ExecuteAsync(token).WaitAsync(token);
+                    Assert.True(await model.SelectEventAsync(AlertFixture.Id(1), token));
+                    view.ShowDetails();
+                    await LayoutAsync(view, token);
+                    var command = model.OpenRegistrationCommand;
+                    var button = WatchListViewTests.Children<Button>(view).Single(candidate => ReferenceEquals(candidate.Command, command));
+                    Assert.True(button.Focus());
+                    HeldKeyInput.NativeEnterUp(window);
+                    HeldKeyInput.NativeEnterDown(button);
+                    await actions.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+                    Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution.WaitAsync(token));
+                    await LayoutAsync(view, token);
+                    Assert.Equal(StudentDestination.Registration, actions.Opened);
+                    Assert.Equal(1, actions.Calls);
+                    Assert.Same(button, Keyboard.FocusedElement);
 
-                var beforeRepeat = command.LatestExecution;
-                HeldKeyInput.NativeEnterDown(button, repeat: true);
-                var afterRepeat = command.LatestExecution;
-                await afterRepeat;
-                await LayoutAsync(view);
-                Assert.Equal(1, actions.Calls);
-                Assert.Same(beforeRepeat, afterRepeat);
+                    var beforeRepeat = command.LatestExecution;
+                    HeldKeyInput.NativeEnterDown(button, repeat: true);
+                    var afterRepeat = command.LatestExecution;
+                    await afterRepeat.WaitAsync(token);
+                    await LayoutAsync(view, token);
+                    Assert.Equal(1, actions.Calls);
+                    Assert.Same(beforeRepeat, afterRepeat);
 
-                HeldKeyInput.NativeEnterUp(window);
-                HeldKeyInput.NativeEnterDown(button);
-                Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution);
-                Assert.Equal(2, actions.Calls);
-            }
-            finally
-            {
-                HeldKeyInput.NativeEnterUp(window);
-                window.Close();
-            }
-        }).Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(15));
+                    HeldKeyInput.NativeEnterUp(window);
+                    HeldKeyInput.NativeEnterDown(button);
+                    Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution.WaitAsync(token));
+                    Assert.Equal(2, actions.Calls);
+                }
+                finally
+                {
+                    try { HeldKeyInput.NativeEnterUp(window); }
+                    finally { window.Close(); }
+                }
+            }, DispatcherPriority.Normal, token).Task.Unwrap();
+            token.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException error) when (token.IsCancellationRequested)
+        {
+            throw new TimeoutException("The held Enter test exceeded its 15-second deadline.", error);
+        }
     }
-
 
     [Theory]
     [InlineData("recipient", false)]
@@ -315,6 +326,6 @@ public sealed class AlertsViewTests
         }
     }
 
-    private static Task LayoutAsync(FrameworkElement view) =>
-        view.Dispatcher.InvokeAsync(view.UpdateLayout, DispatcherPriority.ContextIdle).Task;
+    private static Task LayoutAsync(FrameworkElement view, CancellationToken token = default) =>
+        view.Dispatcher.InvokeAsync(view.UpdateLayout, DispatcherPriority.ContextIdle, token).Task;
 }
