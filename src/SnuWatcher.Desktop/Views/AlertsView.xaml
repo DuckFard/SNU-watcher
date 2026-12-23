@@ -42,7 +42,7 @@
       </Grid>
     </Border>
     <Border x:Name="DetailsPanel" Grid.Row="1" Grid.Column="1" Style="{StaticResource Student.Card}" Padding="10">
-      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer x:Name="DetailsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
           <TextBlock Text="{DynamicResource Ui.AlertSelectEvent}" TextWrapping="Wrap" Margin="0,0,0,8">
             <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/>
@@ -58,7 +58,7 @@
           <TextBlock Text="{DynamicResource Ui.AlertDeliveryState}" FontWeight="Medium" Margin="0,8,0,0"/>
           <TextBlock present:ResourceText.Key="{Binding State.Details.StatusKey}" TextWrapping="Wrap"/>
           <TextBlock Text="{DynamicResource Ui.AlertAcceptedCaveat}" TextWrapping="Wrap" Margin="0,4,0,8"/>
-          <WrapPanel><Button Content="{DynamicResource Ui.OpenRegistration}" Command="{Binding OpenRegistrationCommand}" Style="{StaticResource Student.PrimaryButton}"/><Button Content="{DynamicResource Ui.CopyIdentifier}" Command="{Binding CopyIdentifierCommand}" Style="{StaticResource Student.SecondaryButton}"/></WrapPanel>
+          <WrapPanel><Button x:Name="OpenRegistrationButton" Content="{DynamicResource Ui.OpenRegistration}" Command="{Binding OpenRegistrationCommand}" Style="{StaticResource Student.PrimaryButton}"/><Button x:Name="CopyIdentifierButton" Content="{DynamicResource Ui.CopyIdentifier}" Command="{Binding CopyIdentifierCommand}" Style="{StaticResource Student.SecondaryButton}"/></WrapPanel>
           <TextBlock Text="{DynamicResource Ui.AlertOriginalRecipients}" FontWeight="Medium" Margin="0,12,0,4"/>
           <TextBlock Text="{DynamicResource Ui.AlertCurrentLabels}" TextWrapping="Wrap"/>
           <TextBlock present:ResourceText.Key="{Binding State.RecipientMessageKey}" TextWrapping="Wrap"/>

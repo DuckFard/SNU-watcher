@@ -32,6 +32,7 @@
     <Compile Include="../../src/SnuWatcher.Desktop/Presentation/TermLabelConverter.cs;../../src/SnuWatcher.Desktop/Presentation/CourseResultRow.cs" Link="Presentation/%(Filename)%(Extension)" />
     <Page Include="../../src/SnuWatcher.Desktop/Views/AlertsView.xaml" Link="Views/AlertsView.xaml" />
     <Compile Include="../../src/SnuWatcher.Desktop/Views/AlertsView.xaml.cs" Link="Views/AlertsView.xaml.cs" />
+    <Compile Include="../../src/SnuWatcher.Desktop/Presentation/DetailsButtonFocus.cs" Link="Presentation/DetailsButtonFocus.cs" />
     <None Include="../../src/SnuWatcher.Desktop/Views/MyWatchesView.xaml;../../src/SnuWatcher.Desktop/Views/FindCoursesView.xaml" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
