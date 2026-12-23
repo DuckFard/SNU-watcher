@@ -26,7 +26,6 @@ internal sealed class DetailsButtonFocus
         this.reloadFallback = reloadFallback;
         scroll.AddHandler(Keyboard.LostKeyboardFocusEvent, new KeyboardFocusChangedEventHandler(OnLostFocus), true);
         scroll.AddHandler(Keyboard.PreviewKeyDownEvent, new KeyEventHandler(OnPreviewKeyDown), true);
-        scroll.AddHandler(Mouse.PreviewMouseWheelEvent, new MouseWheelEventHandler((_, _) => Cancel()), true);
         scroll.IsVisibleChanged += (_, args) => { if (args.NewValue is false) Cancel(); };
         scroll.Unloaded += (_, _) => Cancel();
     }
@@ -52,7 +51,11 @@ internal sealed class DetailsButtonFocus
     {
         if (action is not null) action.CanExecuteChanged -= OnActionChanged;
         if (window is not null) window.RemoveHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(OnPreviewMouseDown));
-        if (window is not null) window.Activated -= OnActivated;
+        if (window is not null)
+        {
+            window.RemoveHandler(Mouse.PreviewMouseWheelEvent, new MouseWheelEventHandler(OnPreviewMouseWheel));
+            window.Activated -= OnActivated;
+        }
         awaitingActivation = false;
         window = null;
         action = null;
@@ -68,6 +71,7 @@ internal sealed class DetailsButtonFocus
         window = owner;
         button = target;
         owner.AddHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(OnPreviewMouseDown), true);
+        owner.AddHandler(Mouse.PreviewMouseWheelEvent, new MouseWheelEventHandler(OnPreviewMouseWheel), true);
         return true;
     }
 
@@ -91,6 +95,8 @@ internal sealed class DetailsButtonFocus
             && args.Key is Key.Tab or Key.PageUp or Key.PageDown or Key.Up or Key.Down or Key.Home or Key.End)
             Cancel();
     }
+
+    private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs args) => Cancel();
 
     private void OnPreviewMouseDown(object sender, MouseButtonEventArgs args) => Cancel();
 
