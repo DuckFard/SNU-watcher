@@ -1,3 +1,8 @@
+using System.Reflection;
+using SnuWatcher.Application.Monitoring.Hosting;
+using SnuWatcher.Application.Monitoring.Scheduling;
+using SnuWatcher.Application.Presentation.Reads;
+using SnuWatcher.Core;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -74,9 +79,12 @@ public sealed partial class WatchListViewTests
             var offset = scroller.VerticalOffset;
 
             release.SetResult();
-            await command.LatestExecution;
+            Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution);
             await FlushFocusAsync(window);
             Assert.Single(fixture.Changes);
+            Assert.Equal(pause == fail ? WatchStatus.Active : WatchStatus.Paused,
+                model.State.Details!.Source.Subscription.Status);
+            Assert.Equal(fail ? "Ui.CommandFailed" : "Ui.WatchSaved", model.State.MessageKey);
             Assert.True(expected.IsEnabled);
             Assert.True(expected.IsKeyboardFocused,
                 $"Expected {expected}, final focus={Keyboard.FocusedElement}.");
@@ -86,18 +94,47 @@ public sealed partial class WatchListViewTests
     });
 
     [Theory]
-    [InlineData(1100, nameof(WatchListViewModel.RenameCommand))]
-    [InlineData(800, nameof(WatchListViewModel.SaveExpiryCommand))]
-    [InlineData(1100, nameof(WatchListViewModel.RefreshSelectedMemberCommand))]
-    public Task OtherWatchActionsReturnFocus(double width, string commandName) => WithViewAsync(async (view, fixture, model) =>
+    [InlineData(800, nameof(WatchListViewModel.RenameCommand), false)]
+    [InlineData(800, nameof(WatchListViewModel.RenameCommand), true)]
+    [InlineData(1100, nameof(WatchListViewModel.RenameCommand), false)]
+    [InlineData(1100, nameof(WatchListViewModel.RenameCommand), true)]
+    [InlineData(800, nameof(WatchListViewModel.SaveExpiryCommand), false)]
+    [InlineData(800, nameof(WatchListViewModel.SaveExpiryCommand), true)]
+    [InlineData(1100, nameof(WatchListViewModel.SaveExpiryCommand), false)]
+    [InlineData(1100, nameof(WatchListViewModel.SaveExpiryCommand), true)]
+    [InlineData(800, nameof(WatchListViewModel.RefreshSelectedMemberCommand), false)]
+    [InlineData(800, nameof(WatchListViewModel.RefreshSelectedMemberCommand), true)]
+    [InlineData(1100, nameof(WatchListViewModel.RefreshSelectedMemberCommand), false)]
+    [InlineData(1100, nameof(WatchListViewModel.RefreshSelectedMemberCommand), true)]
+    public Task OtherWatchActionsReturnFocus(double width, string commandName, bool fail) =>
+        WithViewAsync(async (view, fixture, model) =>
     {
-        var watch = fixture.Add(1);
+        var original = fixture.Add(1);
         await model.ReloadCommand.ExecuteAsync();
-        await model.SelectWatchAsync(watch.Subscription.Id);
+        await model.SelectWatchAsync(original.Subscription.Id);
         view.ShowDetails();
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        fixture.Change = async (edit, token) => { await release.Task.WaitAsync(token); return fixture.Apply(edit); };
-        fixture.Refresh = async (_, token) => { await release.Task.WaitAsync(token); throw new IOException("Scripted refresh failure."); };
+        var entered = ActionGate();
+        var release = ActionGate();
+        var expiry = new DateTime(2026, 11, 3);
+        model.RenameText = "Renamed watch";
+        model.NoExpiry = false;
+        model.ExpiryDate = expiry;
+        fixture.Change = async (edit, token) =>
+        {
+            entered.SetResult();
+            await release.Task.WaitAsync(token);
+            return fail ? throw new IOException("Scripted write failure.") : fixture.Apply(edit);
+        };
+        var refreshed = new WatchDetailsSnapshot(original.Stamp, original.Subscription,
+            [fixture.Current(original.Sections[0].Key, enrolled: 38)]);
+        fixture.Refresh = async (key, token) =>
+        {
+            entered.SetResult();
+            await release.Task.WaitAsync(token);
+            if (fail) throw new IOException("Scripted refresh failure.");
+            fixture.Put(refreshed);
+            return CompletedRefresh(key);
+        };
         var window = FocusTestWindow(view, width);
         try
         {
@@ -107,18 +144,136 @@ public sealed partial class WatchListViewTests
             var button = Children<Button>(view).Single(candidate => ReferenceEquals(candidate.Command, command));
             Assert.True(button.Focus());
             PressActionKey(button, Key.Space);
-            await ShellFixture.EventuallyAsync(() => !fixture.Changes.IsEmpty || !fixture.Refreshes.IsEmpty);
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await FlushFocusAsync(window);
             Assert.False(button.IsEnabled);
             Assert.Same(view.FindName("DetailsScroll"), Keyboard.FocusedElement);
             release.SetResult();
-            await command.LatestExecution;
+            Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution);
             await FlushFocusAsync(window);
+
+            var saved = model.State.Details!.Source;
+            switch (commandName)
+            {
+                case nameof(WatchListViewModel.RenameCommand):
+                    Assert.IsType<RenameSubscription>(Assert.Single(fixture.Changes));
+                    Assert.Equal(fail ? original.Subscription.Label : "Renamed watch", saved.Subscription.Label);
+                    Assert.Equal(fail ? "Ui.CommandFailed" : "Ui.WatchSaved", model.State.MessageKey);
+                    break;
+                case nameof(WatchListViewModel.SaveExpiryCommand):
+                    Assert.IsType<SetSubscriptionExpiry>(Assert.Single(fixture.Changes));
+                    Assert.Equal(fail ? null : DateOnly.FromDateTime(expiry), saved.Subscription.Expiry?.LocalDate);
+                    Assert.Equal(fail ? "Ui.CommandFailed" : "Ui.WatchSaved", model.State.MessageKey);
+                    break;
+                default:
+                    Assert.Equal(original.Sections[0].Key, Assert.Single(fixture.Refreshes));
+                    Assert.Same(fail ? original : refreshed, saved);
+                    Assert.Equal(fail ? "Ui.RefreshDeferred" : null, model.State.MessageKey);
+                    break;
+            }
+
             Assert.True(button.IsEnabled);
             Assert.True(button.IsKeyboardFocused, $"After {commandName}, focus was {Keyboard.FocusedElement}.");
         }
         finally { release.TrySetResult(); window.Close(); }
     });
+
+    [Theory]
+    [InlineData("unload")]
+    [InlineData("selection")]
+    [InlineData("reload")]
+    public Task HeldWatchActionRespectsTheViewLifecycle(string change) => WithViewAsync(async (view, fixture, model) =>
+    {
+        var first = fixture.Add(1);
+        var second = fixture.Add(2);
+        await model.ReloadCommand.ExecuteAsync();
+        await model.SelectWatchAsync(first.Subscription.Id);
+        view.ShowDetails();
+        var entered = ActionGate();
+        var release = ActionGate();
+        var reading = ActionGate();
+        var readRelease = ActionGate();
+        fixture.Refresh = async (_, token) =>
+        {
+            entered.SetResult();
+            await release.Task.WaitAsync(token);
+            throw new IOException("Scripted refresh failure.");
+        };
+        var window = FocusTestWindow(view, 1100);
+        try
+        {
+            window.Show();
+            await FlushFocusAsync(window);
+            var button = Children<Button>(view).Single(item => ReferenceEquals(item.Command, model.RefreshSelectedMemberCommand));
+            var scroller = Assert.IsType<ScrollViewer>(view.FindName("DetailsScroll"));
+            Assert.True(button.Focus());
+            PressActionKey(button, Key.Space);
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await FlushFocusAsync(window);
+            Assert.Same(scroller, Keyboard.FocusedElement);
+
+            Task<UiCommandOutcome>? reload = null;
+            var reloadVersion = model.SuccessfulReloadVersion;
+            switch (change)
+            {
+                case "unload":
+                    window.Content = new Button();
+                    await FlushFocusAsync(window);
+                    Assert.False(view.IsLoaded);
+                    window.Content = view;
+                    await FlushFocusAsync(window);
+                    Assert.True(view.IsLoaded);
+                    Assert.True(scroller.Focus());
+                    break;
+                case "selection":
+                    await model.SelectWatchAsync(second.Subscription.Id);
+                    await FlushFocusAsync(window);
+                    Assert.True(scroller.Focus());
+                    break;
+                default:
+                    fixture.ReadDetails = async (id, token) =>
+                    {
+                        reading.TrySetResult();
+                        await readRelease.Task.WaitAsync(token);
+                        return fixture.Find(id);
+                    };
+                    reload = model.ReloadCommand.ExecuteAsync();
+                    await reading.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                    break;
+            }
+
+            release.SetResult();
+            Assert.Equal(UiCommandOutcome.Completed, await model.RefreshSelectedMemberCommand.LatestExecution);
+            await FlushFocusAsync(window);
+            Assert.Equal(first.Sections[0].Key, Assert.Single(fixture.Refreshes));
+            Assert.Equal("Ui.RefreshDeferred", model.State.MessageKey);
+            Assert.Same(scroller, Keyboard.FocusedElement);
+            Assert.Same(change == "selection" ? second : first, model.State.Details!.Source);
+            if (reload is not null)
+            {
+                Assert.True(model.State.SelectionPending);
+                readRelease.SetResult();
+                Assert.Equal(UiCommandOutcome.Completed, await reload);
+                await FlushFocusAsync(window);
+                Assert.False(model.State.SelectionPending);
+                Assert.Equal(reloadVersion + 1, model.SuccessfulReloadVersion);
+                Assert.Same(first, model.State.Details!.Source);
+                Assert.Same(button, Keyboard.FocusedElement);
+            }
+        }
+        finally { release.TrySetResult(); readRelease.TrySetResult(); window.Close(); }
+    });
+
+    private static TaskCompletionSource ActionGate() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private static OwnedRefreshResult CompletedRefresh(SectionKey key)
+    {
+        const BindingFlags constructor = BindingFlags.Instance | BindingFlags.NonPublic;
+        var result = (WatchRefreshResult)Activator.CreateInstance(typeof(WatchRefreshResult), constructor,
+            null, [WatchRefreshDisposition.Completed, null, null], null)!;
+        return (OwnedRefreshResult)Activator.CreateInstance(typeof(OwnedRefreshResult), constructor,
+            null, [key, OwnedRefreshDisposition.Completed, result, "completed"], null)!;
+    }
 
     private static async Task<UIElement?> MoveDuringActionAsync(string? input, Window window, ScrollViewer scroller, Button list)
     {

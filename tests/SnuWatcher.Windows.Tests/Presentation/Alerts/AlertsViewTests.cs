@@ -23,6 +23,8 @@ public sealed class AlertsViewTests
     [InlineData(true, 730, false)]
     [InlineData(false, 730, false)]
     [InlineData(true, 1200, true)]
+    [InlineData(true, 730, true)]
+    [InlineData(false, 1200, true)]
     [InlineData(false, 730, true)]
     [InlineData(true, 1200, false, true)]
     public async Task AlertActionKeepsTheSelectedRowAndKeyboardFocus(bool openRegistration, double width, bool failure, bool inactive = false)
@@ -46,10 +48,8 @@ public sealed class AlertsViewTests
             await LayoutAsync(view);
             var grid = Assert.IsType<DataGrid>(view.FindName("HistoryRows"));
             var item = Assert.IsType<AlertHistoryRow>(Assert.Single(grid.Items));
-            grid.SelectedItem = item;
+            Assert.True(await model.SelectEventAsync(item.EventId));
             var command = openRegistration ? model.OpenRegistrationCommand : model.CopyIdentifierCommand;
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            while (!command.CanExecute(null)) await Task.Delay(15, timeout.Token);
             grid.CurrentCell = new(item, grid.Columns[0]);
             grid.ScrollIntoView(item);
             await LayoutAsync(view);
