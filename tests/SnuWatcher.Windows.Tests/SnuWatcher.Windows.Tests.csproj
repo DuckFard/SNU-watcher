@@ -30,6 +30,8 @@
     <Page Include="../../src/SnuWatcher.Desktop/Views/FindCoursesView.xaml;../../src/SnuWatcher.Desktop/Views/CourseDetailsView.xaml;../../src/SnuWatcher.Desktop/Views/WatchSelectionView.xaml" Link="Views/%(Filename)%(Extension)" />
     <Compile Include="../../src/SnuWatcher.Desktop/Views/FindCoursesView.xaml.cs;../../src/SnuWatcher.Desktop/Views/CourseDetailsView.xaml.cs;../../src/SnuWatcher.Desktop/Views/WatchSelectionView.xaml.cs" Link="Views/%(Filename)%(Extension)" />
     <Compile Include="../../src/SnuWatcher.Desktop/Presentation/TermLabelConverter.cs;../../src/SnuWatcher.Desktop/Presentation/CourseResultRow.cs" Link="Presentation/%(Filename)%(Extension)" />
+    <Page Include="../../src/SnuWatcher.Desktop/Views/AlertsView.xaml" Link="Views/AlertsView.xaml" />
+    <Compile Include="../../src/SnuWatcher.Desktop/Views/AlertsView.xaml.cs" Link="Views/AlertsView.xaml.cs" />
     <None Include="../../src/SnuWatcher.Desktop/Views/MyWatchesView.xaml;../../src/SnuWatcher.Desktop/Views/FindCoursesView.xaml" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
