@@ -6,6 +6,7 @@ using SnuWatcher.Core;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using SnuWatcher.Application.Persistence;
 using SnuWatcher.Windows.Presentation.Common;
@@ -55,8 +56,10 @@ public sealed partial class WatchListViewTests
         }
     });
 
-    [Fact]
-    public Task HeldEnterDoesNotUndoPauseAndFreshEnterAndSpaceStillWork() => WithViewAsync(async (view, fixture, model) =>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task HeldEnterDoesNotUndoPauseAndFreshEnterAndSpaceStillWork(bool tapShift) => WithViewAsync(async (view, fixture, model) =>
     {
         var watch = fixture.Add(1);
         await model.ReloadCommand.ExecuteAsync();
@@ -77,7 +80,13 @@ public sealed partial class WatchListViewTests
             Assert.Same(resume, Keyboard.FocusedElement);
             var beforeRepeat = model.ResumeCommand.LatestExecution;
 
-            HeldKeyInput.Down(Key.Enter, repeat: true);
+            if (tapShift)
+            {
+                try { HeldKeyInput.Down(Key.LeftShift); }
+                finally { HeldKeyInput.Up(Key.LeftShift); }
+                HeldKeyInput.NativeEnterRepeat(resume);
+            }
+            else HeldKeyInput.Down(Key.Enter, repeat: true);
             var afterRepeat = model.ResumeCommand.LatestExecution;
             await afterRepeat;
             await FlushFocusAsync(window);
