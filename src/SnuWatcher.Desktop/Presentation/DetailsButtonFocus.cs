@@ -2,6 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using SnuWatcher.Windows.Presentation.Common;
 
@@ -98,7 +99,17 @@ internal sealed class DetailsButtonFocus
 
     private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs args) => Cancel();
 
-    private void OnPreviewMouseDown(object sender, MouseButtonEventArgs args) => Cancel();
+    private void OnPreviewMouseDown(object sender, MouseButtonEventArgs args)
+    {
+        if (args.ChangedButton == MouseButton.Left && action?.IsExecuting == true
+            && button is { IsEnabled: false } pressed && window is { } owner)
+        {
+            // WPF routes clicks on a disabled button to an enabled ancestor.
+            var hit = VisualTreeHelper.HitTest(owner, args.GetPosition(owner))?.VisualHit;
+            if (hit is not null && (ReferenceEquals(hit, pressed) || pressed.IsAncestorOf(hit))) return;
+        }
+        Cancel();
+    }
 
     private void OnActionChanged(object? sender, EventArgs args)
     {
