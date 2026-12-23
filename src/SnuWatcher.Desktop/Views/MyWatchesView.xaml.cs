@@ -55,6 +55,7 @@ public partial class MyWatchesView : UserControl
         {
             if (compact == true) FocusDetails(DetailsScroll);
         });
+        DetailsScroll.PreviewKeyDown += DetailsButtonFocus.IgnoreRepeatedButtonEnter;
         detailsButtonFocus.Watch(PauseWatchButton, ResumeWatchButton);
         detailsButtonFocus.Watch(ResumeWatchButton, PauseWatchButton);
         detailsButtonFocus.Watch(RenameButton);
