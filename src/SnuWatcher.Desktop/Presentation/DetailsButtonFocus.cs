@@ -2,6 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using SnuWatcher.Windows.Presentation.Common;
@@ -27,7 +28,12 @@ internal sealed class DetailsButtonFocus
         scroll.AddHandler(Keyboard.LostKeyboardFocusEvent, new KeyboardFocusChangedEventHandler(OnLostFocus), true);
         scroll.AddHandler(Keyboard.PreviewKeyDownEvent, new KeyEventHandler(OnPreviewKeyDown), true);
         scroll.IsVisibleChanged += (_, args) => { if (args.NewValue is false) Cancel(); };
-        scroll.Unloaded += (_, _) => Cancel();
+        scroll.Loaded += (_, _) => ComponentDispatcher.ThreadFilterMessage += OnThreadMessage;
+        scroll.Unloaded += (_, _) =>
+        {
+            ComponentDispatcher.ThreadFilterMessage -= OnThreadMessage;
+            Cancel();
+        };
     }
 
     internal void Watch(Button target, Button? alternate = null) => target.Click += (_, _) =>
@@ -89,6 +95,20 @@ internal sealed class DetailsButtonFocus
         // An Enter repeat can follow focus from the first action to another button.
         if (args is { Key: Key.Enter, IsRepeat: true, OriginalSource: Button })
             args.Handled = true;
+    }
+
+    private void OnThreadMessage(ref MSG message, ref bool handled)
+    {
+        const int keyDown = 0x0100;
+        const int virtualKeyReturn = 0x0D;
+        const int previousKeyState = 1 << 30;
+        // Read the Win32 repeat bit before WPF processes the key. WPF can lose
+        // its repeat state on another key-up, and we may never see Enter key-up.
+        if (!handled && message.message == keyDown && message.wParam == virtualKeyReturn
+            && (message.lParam.ToInt64() & previousKeyState) != 0
+            && Keyboard.FocusedElement is Button button && scroll.IsAncestorOf(button)
+            && PresentationSource.FromVisual(button) is HwndSource source && source.Handle == message.hwnd)
+            handled = true;
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs args)
