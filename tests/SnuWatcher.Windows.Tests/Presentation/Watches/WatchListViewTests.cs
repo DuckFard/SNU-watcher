@@ -665,7 +665,11 @@ public sealed partial class WatchListViewTests
             if (reloadBeforeEnter)
                 await Shell.ShellFixture.EventuallyAsync(() => model.State.SelectionPending);
             var source = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(cell));
+            var enterReleased = false;
+            window.AddHandler(Keyboard.PreviewKeyUpEvent, new KeyEventHandler((_, args) =>
+                enterReleased |= args.Key == Key.Enter), true);
             Press(cell, Key.Enter);
+            Assert.True(enterReleased, "A synthetic Enter press must release the key before the next press.");
             await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
 
             AssertCompactDetails(view, shown: true);
