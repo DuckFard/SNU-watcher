@@ -271,15 +271,16 @@
               </WrapPanel>
             </StackPanel>
             <Label Content="{DynamicResource Ui.WatchLabel}" Target="{Binding ElementName=RenameField}" Padding="0"/>
-            <DockPanel LastChildFill="True">
-              <Button DockPanel.Dock="Right" Content="{DynamicResource Ui.Rename}" Command="{Binding RenameCommand}" Style="{StaticResource Student.SecondaryButton}" Margin="8,4,0,10"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
               <TextBox x:Name="RenameField" Text="{Binding RenameText, UpdateSourceTrigger=PropertyChanged}" MaxLength="120"
                        AutomationProperties.Name="{DynamicResource Ui.WatchLabel}">
                 <TextBox.Style><Style TargetType="TextBox" BasedOn="{StaticResource Student.Field}"><Style.Triggers>
                   <DataTrigger Binding="{Binding State.IsMutating}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
                 </Style.Triggers></Style></TextBox.Style>
               </TextBox>
-            </DockPanel>
+              <Button Grid.Column="1" Content="{DynamicResource Ui.Rename}" Command="{Binding RenameCommand}" Style="{StaticResource Student.SecondaryButton}" Margin="8,4,0,10"/>
+            </Grid>
             <CheckBox Content="{DynamicResource Ui.NoExpiry}" IsChecked="{Binding NoExpiry}" Margin="0,2,0,8">
               <CheckBox.Style><Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}"><Style.Triggers>
                 <DataTrigger Binding="{Binding State.IsMutating}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
