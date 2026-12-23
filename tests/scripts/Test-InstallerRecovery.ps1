@@ -24,6 +24,8 @@ function Get-MarkedBlock([string]$Text, [string]$Name) {
 $policy = Get-MarkedBlock $source 'INSTALLER RECOVERY'
 $native = Get-MarkedBlock $policy 'PROCESS INSPECTION BOUNDARY'
 $appBoundary = Get-MarkedBlock $policy 'INSTALLED APP BOUNDARY'
+$prepareToInstall = [regex]::Match($source, '(?ms)^function PrepareToInstall\b.*?(?=^function InitializeUninstall\b)').Value
+if (!$prepareToInstall) { throw 'Missing production PrepareToInstall event.' }
 $runRoot = Join-Path $repoRoot ('artifacts/installer-recovery-tests/' + [Guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $runRoot
 
@@ -35,6 +37,9 @@ var
   FakeName: String;
   FakeLastError: LongWord;
   FakeClosedHandles: Integer;
+  FakePauses: Integer;
+  FakeSnapshotChecks: Integer;
+  FakeAbsentOnCheck: Integer;
   FakeAbiSupported: Boolean;
   FakeEntries: Integer;
   FakeIndex: Integer;
@@ -45,6 +50,7 @@ function SupportsProcessProbeAbi: Boolean;
 begin Result := FakeAbiSupported; end;
 function OpenProcessSnapshot: THandle;
 begin
+  FakeSnapshotChecks := FakeSnapshotChecks + 1;
   if FakeSnapshotFails then Result := -1 else Result := 40;
 end;
 procedure SetFakeEntry(var Entry: TRecoveryProcessEntry);
@@ -57,6 +63,9 @@ end;
 function FirstProcessEntry(Snapshot: THandle; var Entry: TRecoveryProcessEntry): Boolean;
 begin
   FakeIndex := 1;
+  // Exercise an oversized snapshot once. Keep later snapshots unknown without
+  // walking 65,536 entries on every poll of the same policy case.
+  if (FakeEntries > 65536) and (FakeSnapshotChecks > 1) then FakeFirstFails := True;
   Result := (FakeEntries > 0) and not FakeFirstFails;
   if Result then SetFakeEntry(Entry)
   else if FakeFirstFails then FakeLastError := 5 else FakeLastError := 18;
@@ -82,8 +91,11 @@ begin
 end;
 function TryCanonicalProcessPath(ProcessID: LongWord; var Canonical: String): Boolean;
 begin
-  Result := FakeOwnerState <> 2;
-  if FakeOwnerState = 1 then Canonical := 'c:\FIXTURE\SNUWATCHER.DESKTOP.EXE'
+  Result := (FakeOwnerState <> 2) or
+    ((FakeAbsentOnCheck > 0) and (FakeSnapshotChecks >= FakeAbsentOnCheck));
+  if (FakeOwnerState = 1) and
+     ((FakeAbsentOnCheck = 0) or (FakeSnapshotChecks < FakeAbsentOnCheck)) then
+    Canonical := 'c:\FIXTURE\SNUWATCHER.DESKTOP.EXE'
   else Canonical := 'C:\another-copy\SnuWatcher.Desktop.exe';
 end;
 '@
@@ -106,6 +118,17 @@ begin
 end;
 '@
 $fakePolicy = $policy.Replace($native, $fakeNative).Replace($appBoundary, $fakeApp)
+$fakePause = @'
+procedure PauseBeforeOwnerCheck(Milliseconds: Integer; Page: TOutputMarqueeProgressWizardPage);
+begin
+  FakePauses := FakePauses + 1;
+end;
+'@
+# The failing-first test also runs against the installer before the pause exists.
+if ($fakePolicy.Contains('// BEGIN OWNER CHECK PAUSE')) {
+    $fakePolicy = $fakePolicy.Replace((Get-MarkedBlock $fakePolicy 'OWNER CHECK PAUSE'), $fakePause)
+}
+$fakePolicy += "`r`n" + $prepareToInstall
 $assertions = @'
 var Checks: Integer;
 procedure AssertCondition(Condition: Boolean; const Description: String);
@@ -118,28 +141,46 @@ begin
   FakeOwnerState := 0; FakeSnapshotFails := False; FakeNextFails := False;
   FakeName := 'SnuWatcher.Desktop.exe'; FakeLastError := 18;
   FakeClosedHandles := 0; FakeAbiSupported := True; FakeEntries := 0;
+  FakeSnapshotChecks := 0; FakeAbsentOnCheck := 0; FakePauses := 0;
   FakeFirstFails := False; FakeCloseFails := False;
   FakeExists := True; FakeQuit := False; FakeUnregister := True; FakeCommands := '';
 end;
-procedure RunPolicyCases;
+procedure AssertOwnerChecks(ExpectedChecks, ExpectedPauses: Integer);
 begin
+  AssertCondition(FakeSnapshotChecks = ExpectedChecks, 'Unexpected snapshot check count');
+  AssertCondition(FakeClosedHandles = ExpectedChecks, 'Each check must close its snapshot');
+  AssertCondition(FakePauses = ExpectedPauses, 'Unexpected wait pause count');
+end;
+procedure RunPolicyCases;
+var NeedsRestart: Boolean; Refusal: String;
+begin
+  Refusal := 'SNU Watcher is running or its process state could not be verified. Quit it and retry this installation.';
+  ResetCase; FakeEntries := 1; FakeOwnerState := 1; FakeAbsentOnCheck := 3;
+  AssertCondition(PrepareToInstall(NeedsRestart) = '', 'Setup must continue when the old app closes after a few checks');
+  AssertOwnerChecks(3, 2);
+  ResetCase; FakeEntries := 1; FakeOwnerState := 2; FakeAbsentOnCheck := 2;
+  AssertCondition(PrepareToInstall(NeedsRestart) = '', 'Setup must continue when an unknown owner becomes absent');
+  AssertOwnerChecks(2, 1);
+  ResetCase; FakeEntries := 1; FakeOwnerState := 1;
+  AssertCondition(PrepareToInstall(NeedsRestart) = Refusal, 'A matching owner must keep the normal refusal');
+  AssertOwnerChecks(31, 30);
+  ResetCase; FakeEntries := 1; FakeOwnerState := 2;
+  AssertCondition(PrepareToInstall(NeedsRestart) = Refusal, 'An unknown owner must keep the normal refusal');
+  AssertOwnerChecks(31, 30);
+  AssertCondition(not NeedsRestart, 'Refusing a running app must not request a restart');
   ResetCase;
   AssertCondition(StopExistingApp(True), 'An unstartable app with no owner must be repairable');
-  AssertCondition(FakeClosedHandles = 1, 'An empty snapshot must be closed');
+  AssertOwnerChecks(1, 0);
   AssertCondition(FakeCommands = '--quit;', 'Repair must never unregister notifications');
   ResetCase; FakeQuit := True;
   AssertCondition(StopExistingApp(True), 'A healthy app must retain graceful quit');
-  AssertCondition(FakeClosedHandles = 0, 'A successful quit must not use the recovery fallback');
+  AssertOwnerChecks(0, 0);
   ResetCase; FakeExists := False;
   AssertCondition(StopExistingApp(True), 'A fresh installation must be permitted');
   AssertCondition(FakeCommands = '', 'A missing executable must never be launched');
-  ResetCase; FakeEntries := 1; FakeOwnerState := 1;
-  AssertCondition(not StopExistingApp(True), 'A matching owner must block repair');
-  AssertCondition(FakeClosedHandles = 1, 'A matching-owner snapshot must close');
+  AssertOwnerChecks(0, 0);
   ResetCase; FakeEntries := 1;
   AssertCondition(StopExistingApp(True), 'An accessible different copy must not block repair');
-  ResetCase; FakeEntries := 1; FakeOwnerState := 2;
-  AssertCondition(not StopExistingApp(True), 'An inaccessible matching name must block repair');
   ResetCase; FakeOwnerState := 3;
   AssertCondition(not StopExistingApp(True), 'A target canonicalization failure must block repair');
   ResetCase; FakeSnapshotFails := True;
@@ -161,9 +202,10 @@ begin
   AssertCondition(not StopExistingApp(True), 'Name and canonical-path comparisons must ignore case');
   ResetCase; FakeEntries := 1; FakeName := StringOfChar('X', 260);
   AssertCondition(not StopExistingApp(True), 'An unterminated snapshot name must remain unknown');
-  ResetCase;
+  ResetCase; FakeEntries := 1; FakeOwnerState := 1;
   AssertCondition(not CanUninstallExistingApp, 'Broken quit must never bypass cleanup during uninstall');
   AssertCondition(FakeCommands = '--quit;', 'Failed quit must stop before unregister');
+  AssertOwnerChecks(0, 0);
   ResetCase; FakeExists := False;
   AssertCondition(not CanUninstallExistingApp, 'Missing executable requires repair before uninstall');
   ResetCase; FakeQuit := True; FakeUnregister := False;
@@ -171,15 +213,17 @@ begin
   AssertCondition(FakeCommands = '--quit;--unregister-notifications;', 'Cleanup order must be quit then unregister');
   ResetCase; FakeQuit := True; FakeUnregister := True;
   AssertCondition(CanUninstallExistingApp, 'Uninstall requires both successful CLI commands');
+  AssertOwnerChecks(0, 0);
   AssertCondition(Pos('repair', Lowercase(UninstallRecoveryMessage(False))) > 0, 'Standard uninstall guidance must explain repair');
   AssertCondition(Pos('without administrator rights', UninstallRecoveryMessage(True)) > 0, 'Elevated uninstall guidance must explain how to retry');
 end;
 '@
 
-function Invoke-PascalFixture([string]$Name, [string]$Code, [string]$Tests, [string]$AppExe = 'SnuWatcher.Desktop.exe') {
+function Invoke-PascalFixture([string]$Name, [string]$Code, [string]$Tests, [string]$AppExe = 'SnuWatcher.Desktop.exe', [switch]$SelfExitingOwner) {
     $fixtureDirectory = Join-Path $runRoot $Name
     $null = New-Item -ItemType Directory -Path $fixtureDirectory
     $resultPath = Join-Path $fixtureDirectory 'result.txt'
+    $logPath = Join-Path $fixtureDirectory 'fixture.log'
     $header = @'
 [Setup]
 AppName=SNU Watcher installer recovery self-test
@@ -197,6 +241,14 @@ Compression=none
 function InitializeSetup: Boolean;
 var Outcome: String;
 begin
+  Result := False;
+#ifdef SelfExitingOwner
+  if ExpandConstant('{param:ExitAfterDelay}') = 'yes' then
+  begin
+    Sleep(3000);
+    Exit;
+  end;
+#endif
   try
     RunPolicyCases;
     Outcome := 'PASS ' + IntToStr(Checks);
@@ -204,11 +256,11 @@ begin
     Outcome := 'FAIL ' + GetExceptionMessage;
   end;
   SaveStringToFile(ExpandConstant('{param:ResultPath}'), Outcome, False);
-  Result := False;
 end;
 '@
     $scriptPath = Join-Path $fixtureDirectory 'fixture.iss'
     $definition = '#define AppExe "' + $AppExe + '"'
+    if ($SelfExitingOwner) { $definition += [Environment]::NewLine + '#define SelfExitingOwner' }
     [IO.File]::WriteAllText($scriptPath, ($definition + [Environment]::NewLine + $header + [Environment]::NewLine + $Code + [Environment]::NewLine + $Tests + [Environment]::NewLine + $footer))
     $ErrorActionPreference = 'Continue'
     $compileOutput = @(& $IsccPath '/Q' ('/O' + $fixtureDirectory) $scriptPath 2>&1)
@@ -218,13 +270,18 @@ end;
     $otherCopy = Join-Path $fixtureDirectory 'other-copy'
     $null = New-Item -ItemType Directory -Path $otherCopy
     $otherFile = Join-Path $otherCopy 'RecoveryFixture.exe'
-    Set-Content -LiteralPath $otherFile -Value 'Read-only probe target; never execute.'
+    if ($SelfExitingOwner) {
+        Copy-Item -LiteralPath $exe -Destination $otherFile
+    } else {
+        Set-Content -LiteralPath $otherFile -Value 'Read-only probe target; never execute.'
+    }
     $aliasPath = Join-Path $runRoot ($Name + '-alias')
     $null = New-Item -ItemType Junction -Path $aliasPath -Target $fixtureDirectory
     $aliasFile = Join-Path $aliasPath 'RecoveryFixture.exe'
-    $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/ResultPath="' + $resultPath + '"'),
+    $silentMode = if ($SelfExitingOwner) { '/SILENT' } else { '/VERYSILENT' }
+    $arguments = @($silentMode, '/SUPPRESSMSGBOXES', '/NORESTART', ('/ResultPath="' + $resultPath + '"'),
         ('/OtherCopy="' + $otherFile + '"'), ('/AliasPath="' + $aliasFile + '"'),
-        ('/LOG="' + (Join-Path $fixtureDirectory 'fixture.log') + '"'))
+        ('/LOG="' + $logPath + '"'))
     $process = Start-Process -FilePath $exe -ArgumentList $arguments -WindowStyle Hidden -PassThru
     try {
         if (!$process.WaitForExit(30000)) { throw 'The no-install Pascal fixture exceeded its deadline; inspect before retrying.' }
@@ -232,6 +289,9 @@ end;
     if (!(Test-Path -LiteralPath $resultPath -PathType Leaf)) { throw 'The no-install fixture did not return evidence.' }
     $result = (Get-Content -LiteralPath $resultPath -Raw).Trim()
     if ($result -notmatch '^PASS [0-9]+$') { throw $result }
+    if ($SelfExitingOwner -and !(Select-String -LiteralPath $logPath -SimpleMatch 'Waiting for SNU Watcher to close.')) {
+        throw 'Setup must enter the wait while the fixture owner is still running.'
+    }
     Write-Output ($Name + ': ' + $result)
 }
 
@@ -272,6 +332,42 @@ begin
 end;
 '@
 Invoke-PascalFixture 'native-probe' $policy $nativeAssertions 'RecoveryFixture.exe'
+
+$realWaitApp = @'
+function InstalledAppPath: String;
+begin Result := ExpandConstant('{param:OtherCopy}'); end;
+function InstalledAppExists(const Path: String): Boolean;
+begin Result := FileExists(Path); end;
+function RunInstalledAppCommand(const Path, Command: String): Boolean;
+begin Result := False; end;
+'@
+$realWaitAssertions = @'
+var Checks: Integer;
+procedure AssertCondition(Condition: Boolean; const Description: String);
+begin
+  if not Condition then RaiseException(Description);
+  Checks := Checks + 1;
+end;
+procedure RunPolicyCases;
+var Target: String; LaunchResult, Attempt: Integer; NeedsRestart: Boolean; State: TInstalledOwnerState;
+begin
+  Target := InstalledAppPath;
+  AssertCondition(InspectInstalledOwner(Target) = iosAbsent, 'The private owner must start absent');
+  AssertCondition(Exec(Target, '/VERYSILENT /SUPPRESSMSGBOXES /ExitAfterDelay=yes', '', SW_HIDE,
+    ewNoWait, LaunchResult), 'Could not start the self-exiting no-install fixture');
+  for Attempt := 1 to 50 do
+  begin
+    State := InspectInstalledOwner(Target);
+    if State = iosPresent then Break;
+    Sleep(50);
+  end;
+  AssertCondition(State = iosPresent, 'The actual owner must be present before Setup attempts recovery');
+  AssertCondition(PrepareToInstall(NeedsRestart) = '', 'Setup must wait for the actual owner to exit');
+  AssertCondition(InspectInstalledOwner(Target) = iosAbsent, 'The actual owner must be absent after recovery');
+end;
+'@
+Invoke-PascalFixture 'real-wait' ($policy.Replace($appBoundary, $realWaitApp) + "`r`n" + $prepareToInstall) `
+    $realWaitAssertions 'RecoveryFixture.exe' -SelfExitingOwner
 
 # Compile the real production script against a tiny throwaway source tree.
 # This binary is never executed; only no-install fixtures above are run.
