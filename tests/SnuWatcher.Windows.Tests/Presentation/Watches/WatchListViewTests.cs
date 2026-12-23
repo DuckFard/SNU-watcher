@@ -7,6 +7,7 @@ using SnuWatcher.Windows.Presentation.Search;
 using SnuWatcher.Windows.Presentation.Settings;
 using SnuWatcher.Windows.Presentation.Shell;
 using SnuWatcher.Windows.Tests.Presentation.Shell;
+using SnuWatcher.Windows.Tests.Presentation.Common;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Automation.Peers;
@@ -22,11 +23,37 @@ using SnuWatcher.Windows.Presentation.Watches;
 namespace SnuWatcher.Windows.Tests.Presentation.Watches;
 
 [Collection(WpfResourceCollection.Name)]
-public sealed class WatchListViewTests
+public sealed partial class WatchListViewTests
 {
     private static readonly Lazy<Task<Dispatcher>> Ui = new(StartDispatcher);
 
     internal static Task<Dispatcher> GetDispatcherAsync() => Ui.Value.WaitAsync(TimeSpan.FromSeconds(15));
+
+    [Theory]
+    [InlineData(800)]
+    [InlineData(1100)]
+    public Task RenameFollowsTheNameField(double width) => WithViewAsync(async (view, fixture, model) =>
+    {
+        var watch = fixture.Add(1);
+        await model.ReloadCommand.ExecuteAsync();
+        await model.SelectWatchAsync(watch.Subscription.Id);
+        view.ShowDetails();
+        var window = FocusTestWindow(view, width);
+        try
+        {
+            window.Show();
+            await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            var field = (TextBox)view.FindName("RenameField");
+            var button = Children<Button>(view).Single(candidate => ReferenceEquals(candidate.Command, model.RenameCommand));
+            Assert.True(field.Focus());
+            Assert.True(field.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)));
+            var forward = Keyboard.FocusedElement;
+            Assert.True(button.Focus());
+            Assert.True(button.MoveFocus(new TraversalRequest(FocusNavigationDirection.Previous)));
+            Assert.Multiple(() => Assert.Same(button, forward), () => Assert.Same(field, Keyboard.FocusedElement));
+        }
+        finally { window.Close(); }
+    });
 
     [Fact]
     public Task AgeTicksKeepTheRowAndCellConnected() => WithViewAsync(async (view, fixture, model) =>
@@ -621,7 +648,12 @@ public sealed class WatchListViewTests
         };
 
         var reread = new TaskCompletionSource<WatchDetailsSnapshot?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        fixture.ReadDetails = (_, token) => reread.Task.WaitAsync(token);
+        var readStarted = ActionGate();
+        fixture.ReadDetails = (_, token) =>
+        {
+            readStarted.TrySetResult();
+            return reread.Task.WaitAsync(token);
+        };
         try
         {
             window.Show();
@@ -637,9 +669,12 @@ public sealed class WatchListViewTests
                 attempts.Add($"focus: {args.OldFocus?.GetType().Name} -> {args.NewFocus?.GetType().Name}")), true);
             var reload = reloadBeforeEnter ? model.ReloadCommand.ExecuteAsync() : null;
             if (reloadBeforeEnter)
-                await Shell.ShellFixture.EventuallyAsync(() => model.State.SelectionPending);
-            var source = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(cell));
-            Press(cell, Key.Enter);
+                await readStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var enterReleased = false;
+            window.AddHandler(Keyboard.PreviewKeyUpEvent, new KeyEventHandler((_, args) =>
+                enterReleased |= args.Key == Key.Enter), true);
+            HeldKeyInput.Press(cell, Key.Enter);
+            Assert.True(enterReleased, "A synthetic Enter press must release the key before the next press.");
             await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
 
             AssertCompactDetails(view, shown: true);
@@ -651,7 +686,7 @@ public sealed class WatchListViewTests
             if (!reloadBeforeEnter)
                 Assert.True(pause.IsKeyboardFocused, $"Initial focus: {Keyboard.FocusedElement}; attempts={string.Join(", ", attempts)}.");
             reload ??= model.ReloadCommand.ExecuteAsync();
-            await Shell.ShellFixture.EventuallyAsync(() => model.State.SelectionPending);
+            await readStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
             if (moveFocus)
             {
@@ -675,8 +710,9 @@ public sealed class WatchListViewTests
             for (var reloadNumber = 2; reloadNumber <= 3; reloadNumber++)
             {
                 reread = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                readStarted = ActionGate();
                 var nextReload = model.ReloadCommand.ExecuteAsync();
-                await Shell.ShellFixture.EventuallyAsync(() => model.State.SelectionPending);
+                await readStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
                 await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
                 Assert.Same(scroller, Keyboard.FocusedElement);
 
@@ -686,21 +722,16 @@ public sealed class WatchListViewTests
                 Assert.True(pause.IsKeyboardFocused, $"After reload {reloadNumber}: {Keyboard.FocusedElement}.");
             }
 
-            Press(pause, Key.Tab);
-            Assert.True(((Button)view.FindName("RemoveWatchButton")).IsKeyboardFocused);
+            HeldKeyInput.Press(pause, Key.Tab);
+            await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            Assert.True(((Button)view.FindName("RemoveWatchButton")).IsKeyboardFocused,
+                $"After Tab: {Keyboard.FocusedElement}; modifiers={Keyboard.Modifiers}; attempts={string.Join(", ", attempts)}.");
             Assert.True(((Button)view.FindName("RemoveWatchButton")).MoveFocus(new TraversalRequest(FocusNavigationDirection.Previous)));
             Assert.True(pause.IsKeyboardFocused);
             Assert.True(scroller.Focus());
-            Press(scroller, Key.PageDown);
+            HeldKeyInput.Press(scroller, Key.PageDown);
             await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
             Assert.True(scroller.VerticalOffset > 0);
-
-            void Press(UIElement target, Key key) =>
-                InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
-                {
-                    RoutedEvent = Keyboard.PreviewKeyDownEvent,
-                    Source = target
-                });
         }
         finally
         {
@@ -740,7 +771,12 @@ public sealed class WatchListViewTests
         };
 
         var reread = new TaskCompletionSource<WatchDetailsSnapshot?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        fixture.ReadDetails = (_, token) => reread.Task.WaitAsync(token);
+        var readStarted = ActionGate();
+        fixture.ReadDetails = (_, token) =>
+        {
+            readStarted.TrySetResult();
+            return reread.Task.WaitAsync(token);
+        };
         try
         {
             window.Show();
@@ -752,7 +788,7 @@ public sealed class WatchListViewTests
             Assert.True(button.Focus());
 
             var reload = model.ReloadCommand.ExecuteAsync();
-            await ShellFixture.EventuallyAsync(() => model.State.SelectionPending);
+            await readStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
             Assert.False(button.IsEnabled);
             var scroller = (ScrollViewer)view.FindName("DetailsScroll");
@@ -762,12 +798,7 @@ public sealed class WatchListViewTests
             var expectScroll = keyDuringReload == Key.PageDown;
             if (keyDuringReload != Key.None)
             {
-                var source = Assert.IsAssignableFrom<PresentationSource>(PresentationSource.FromVisual(scroller));
-                InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, keyDuringReload)
-                {
-                    RoutedEvent = Keyboard.PreviewKeyDownEvent,
-                    Source = scroller
-                });
+                HeldKeyInput.Press(scroller, keyDuringReload);
                 await view.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
                 if (expectScroll) Assert.True(scroller.VerticalOffset > scrollOffset);
                 else Assert.Equal(scrollOffset, scroller.VerticalOffset);
@@ -897,9 +928,16 @@ public sealed class WatchListViewTests
         target.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
         { RoutedEvent = routedEvent });
 
-    private static void SendKey(MyWatchesView view, UIElement target, Key key, RoutedEvent routedEvent) =>
-        target.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, new OffscreenInputSource(view), Environment.TickCount, key)
-        { RoutedEvent = routedEvent });
+    private static void SendKey(MyWatchesView view, UIElement target, Key key, RoutedEvent routedEvent)
+    {
+        var source = new OffscreenInputSource(view);
+        try { Raise(routedEvent); }
+        finally { Raise(routedEvent == Keyboard.PreviewKeyDownEvent ? Keyboard.PreviewKeyUpEvent : Keyboard.KeyUpEvent); }
+
+        void Raise(RoutedEvent route) =>
+            target.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
+                { RoutedEvent = route });
+    }
 
     private sealed class OffscreenInputSource(Visual root) : PresentationSource
     {
@@ -907,6 +945,18 @@ public sealed class WatchListViewTests
         public override bool IsDisposed => false;
         protected override CompositionTarget GetCompositionTargetCore() => null!;
     }
+
+    private static Window FocusTestWindow(UIElement content, double width) => new()
+    {
+        Left = SystemParameters.VirtualScreenLeft - 1400,
+        Top = SystemParameters.VirtualScreenTop - 900,
+        Width = width,
+        Height = 430,
+        ShowInTaskbar = false,
+        ShowActivated = false,
+        WindowStyle = WindowStyle.ToolWindow,
+        Content = content
+    };
 
     private static async Task WithViewAsync(Func<MyWatchesView, WatchPresentationFixture, WatchListViewModel, Task> exercise)
     {
@@ -917,7 +967,9 @@ public sealed class WatchListViewTests
             await using var model = new WatchListViewModel(fixture, fixture, fixture, new WpfUiDispatcher(ui),
                 fixture.Clock, () => fixture.AppliedTarget, _ => "Fall");
             var view = new MyWatchesView { DataContext = model };
-            await exercise(view, fixture, model);
+            Keyboard.ClearFocus();
+            try { await exercise(view, fixture, model); }
+            finally { Keyboard.ClearFocus(); }
         }).Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(15));
     }
 

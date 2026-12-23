@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using SnuWatcher.Desktop.Presentation;
 using SnuWatcher.Windows.Presentation.Alerts;
 
 namespace SnuWatcher.Desktop.Views;
@@ -11,8 +12,15 @@ public partial class AlertsView : UserControl
     private bool compact;
     private bool showingDetails;
     private Guid? lastSelectedId;
+    private readonly DetailsButtonFocus detailsButtonFocus;
     /// <summary>Creates the finite, responsive history/result surface.</summary>
-    public AlertsView() => InitializeComponent();
+    public AlertsView()
+    {
+        InitializeComponent();
+        detailsButtonFocus = new(DetailsScroll);
+        detailsButtonFocus.Watch(OpenRegistrationButton);
+        detailsButtonFocus.Watch(CopyIdentifierButton);
+    }
     /// <summary>Shows history rows and page navigation in compact mode.</summary>
     public void ShowList() { showingDetails = false; ApplyVisibility(); }
     /// <summary>Shows independently scrolling selected-event details in compact mode.</summary>
@@ -21,6 +29,7 @@ public partial class AlertsView : UserControl
     private void OnShowDetails(object sender, RoutedEventArgs args) => ShowDetails();
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs args)
     {
+        if (args.AddedItems.Count != 0 || args.RemovedItems.Count != 0) detailsButtonFocus?.Cancel();
         if (args.AddedItems.Count == 0 || args.AddedItems[0] is not AlertHistoryRow row || row.EventId == lastSelectedId) return;
         lastSelectedId = row.EventId;
         if (compact) ShowDetails();

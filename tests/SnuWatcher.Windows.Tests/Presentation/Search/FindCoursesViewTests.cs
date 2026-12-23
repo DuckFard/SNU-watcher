@@ -12,7 +12,7 @@ using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Interop;
+using SnuWatcher.Windows.Tests.Presentation.Common;
 using System.Windows.Threading;
 using Xunit;
 using Xunit.Abstractions;
@@ -42,14 +42,12 @@ public sealed class FindCoursesViewTests(ITestOutputHelper output)
 
         var gridItem = grid.Items[0];
         var itemsSource = grid.ItemsSource;
-        var source = Assert.IsType<HwndSource>(PresentationSource.FromVisual(check));
         var publications = 0;
         model.WatchSelection.Model.PropertyChanged += (_, _) => publications++;
         var clicked = false;
         check.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, _) => clicked = true), true);
-        SendSpace(check, source, Keyboard.PreviewKeyDownEvent);
-        var leftButtonAtKeyUp = Mouse.LeftButton;
-        SendSpace(check, source, Keyboard.PreviewKeyUpEvent);
+        MouseButtonState leftButtonAtKeyUp = default;
+        HeldKeyInput.Press(check, Key.Space, () => leftButtonAtKeyUp = Mouse.LeftButton);
         await LayoutAsync(view);
 
         var updatedItem = model.Model.State.Rows.Single(result => result.Row.Key == item.Row.Key);
@@ -376,13 +374,6 @@ public sealed class FindCoursesViewTests(ITestOutputHelper output)
     {
         await view.Dispatcher.InvokeAsync(view.UpdateLayout, DispatcherPriority.ContextIdle);
     }
-
-    private static void SendSpace(UIElement target, PresentationSource source, RoutedEvent routedEvent) =>
-        InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Space)
-        {
-            RoutedEvent = routedEvent,
-            Source = target
-        });
 
     private static string DescribeFocus() => Keyboard.FocusedElement switch
     {

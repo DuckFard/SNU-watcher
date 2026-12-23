@@ -271,15 +271,16 @@
               </WrapPanel>
             </StackPanel>
             <Label Content="{DynamicResource Ui.WatchLabel}" Target="{Binding ElementName=RenameField}" Padding="0"/>
-            <DockPanel LastChildFill="True">
-              <Button DockPanel.Dock="Right" Content="{DynamicResource Ui.Rename}" Command="{Binding RenameCommand}" Style="{StaticResource Student.SecondaryButton}" Margin="8,4,0,10"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
               <TextBox x:Name="RenameField" Text="{Binding RenameText, UpdateSourceTrigger=PropertyChanged}" MaxLength="120"
                        AutomationProperties.Name="{DynamicResource Ui.WatchLabel}">
                 <TextBox.Style><Style TargetType="TextBox" BasedOn="{StaticResource Student.Field}"><Style.Triggers>
                   <DataTrigger Binding="{Binding State.IsMutating}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
                 </Style.Triggers></Style></TextBox.Style>
               </TextBox>
-            </DockPanel>
+              <Button x:Name="RenameButton" Grid.Column="1" Content="{DynamicResource Ui.Rename}" Command="{Binding RenameCommand}" Style="{StaticResource Student.SecondaryButton}" Margin="8,4,0,10"/>
+            </Grid>
             <CheckBox Content="{DynamicResource Ui.NoExpiry}" IsChecked="{Binding NoExpiry}" Margin="0,2,0,8">
               <CheckBox.Style><Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}"><Style.Triggers>
                 <DataTrigger Binding="{Binding State.IsMutating}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
@@ -294,7 +295,7 @@
                   <DataTrigger Binding="{Binding State.IsMutating}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
                 </Style.Triggers></Style></DatePicker.Style>
               </DatePicker>
-              <Button Content="{DynamicResource Ui.SaveExpiry}" Command="{Binding SaveExpiryCommand}" Style="{StaticResource Student.SecondaryButton}"/>
+              <Button x:Name="SaveExpiryButton" Content="{DynamicResource Ui.SaveExpiry}" Command="{Binding SaveExpiryCommand}" Style="{StaticResource Student.SecondaryButton}"/>
             </WrapPanel>
             <CheckBox Content="{DynamicResource Ui.InitialNotice}" IsChecked="{Binding State.Details.Source.Subscription.InitialNoticeEnabled, Mode=OneWay}"
                       IsHitTestVisible="False" Focusable="False" Margin="0,0,0,12"/>
@@ -317,7 +318,7 @@
                 </DataGridTemplateColumn>
               </DataGrid.Columns>
             </DataGrid>
-            <Button Content="{DynamicResource Ui.CheckSelectedSection}" Command="{Binding RefreshSelectedMemberCommand}"
+            <Button x:Name="CheckSectionButton" Content="{DynamicResource Ui.CheckSelectedSection}" Command="{Binding RefreshSelectedMemberCommand}"
                     Style="{StaticResource Student.PrimaryButton}" HorizontalAlignment="Left" Margin="0,10,0,12"/>
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>

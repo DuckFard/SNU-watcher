@@ -35,6 +35,7 @@ internal sealed class WatchPresentationFixture : IWatchDashboardReader, IRuntime
     internal Func<NewSubscription, SubscriptionSnapshot>? Create { get; set; }
     internal Func<SubscriptionChange, CancellationToken, Task<SubscriptionSnapshot>>? Change { get; set; }
     internal Func<CourseSearchQuery, CancellationToken, Task<SourceRead<CourseSearchData>>>? Search { get; set; }
+    internal Func<SectionKey, CancellationToken, Task<OwnedRefreshResult>>? Refresh { get; set; }
     internal bool FailReads { get; set; }
 
     internal static Guid Id(int value) => Guid.ParseExact(value.ToString("x32"), "N");
@@ -105,7 +106,7 @@ internal sealed class WatchPresentationFixture : IWatchDashboardReader, IRuntime
     public Task<OwnedRefreshResult> RefreshAsync(SectionKey key, CancellationToken cancellationToken = default)
     {
         Refreshes.Enqueue(key);
-        return Task.FromException<OwnedRefreshResult>(new InvalidOperationException("source policy remains authoritative"));
+        return Refresh?.Invoke(key, cancellationToken) ?? Task.FromException<OwnedRefreshResult>(new InvalidOperationException("source policy remains authoritative"));
     }
     public Task<SubscriptionSnapshot> ChangeAsync(SubscriptionChange command, CancellationToken cancellationToken = default)
     {
