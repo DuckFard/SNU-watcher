@@ -18,6 +18,60 @@ namespace SnuWatcher.Windows.Tests.Presentation.Alerts;
 public sealed class AlertsViewTests
 {
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FreshEnterWorksAfterReleaseInAnotherWindow(bool openRegistration)
+    {
+        var dispatcher = await WatchListViewTests.GetDispatcherAsync();
+        await dispatcher.InvokeAsync(async () =>
+        {
+            var actions = new GatedActions(false);
+            actions.Release.SetResult();
+            await using var model = new AlertHistoryViewModel(new HistoryReader(), new WpfUiDispatcher(dispatcher),
+                TimeProvider.System, actions: actions);
+            var view = new AlertsView { DataContext = model };
+            var window = CreateWindow(view, 1200);
+            try
+            {
+                window.Show();
+                await model.LoadCommand.ExecuteAsync();
+                Assert.True(await model.SelectEventAsync(AlertFixture.Id(1)));
+                await LayoutAsync(view);
+
+                var command = openRegistration ? model.OpenRegistrationCommand : model.RecipientFirstCommand;
+                var button = WatchListViewTests.Children<Button>(view).Single(candidate => ReferenceEquals(candidate.Command, command));
+                HeldKeyInput.NativeEnterUp(window);
+                Assert.True(button.Focus());
+                var before = command.LatestExecution;
+                HeldKeyInput.NativeEnterDown(window);
+                var first = command.LatestExecution;
+                Assert.NotSame(before, first);
+                Assert.Equal(UiCommandOutcome.Completed, await first);
+                await LayoutAsync(view);
+
+                HeldKeyInput.ReleaseEnterInNativeWindow(window);
+                Assert.True(button.Focus());
+                bool? wpfRepeat = null;
+                button.AddHandler(Keyboard.PreviewKeyDownEvent, new KeyEventHandler((_, args) =>
+                {
+                    if (args.Key == Key.Enter) wpfRepeat = args.IsRepeat;
+                }), true);
+
+                HeldKeyInput.NativeEnterDown(window);
+                Assert.True(wpfRepeat);
+                Assert.NotSame(first, command.LatestExecution);
+                Assert.Equal(UiCommandOutcome.Completed, await command.LatestExecution);
+                Assert.Equal(openRegistration ? 2 : 0, actions.Calls);
+            }
+            finally
+            {
+                HeldKeyInput.NativeEnterUp(window);
+                window.Close();
+            }
+        }).Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(15));
+    }
+
+    [Theory]
     [InlineData(1200)]
     [InlineData(730)]
     public async Task HeldEnterOpensRegistrationOnlyOnce(double width)
