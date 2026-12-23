@@ -31,7 +31,7 @@ public partial class MyWatchesView : UserControl
     private DispatcherOperation? detailsFocusHandoff;
     private UIElement? detailsEntryTarget;
     private UIElement? detailsFocusDuringReload;
-    private Button? detailsButtonDuringReload;
+    private readonly DetailsButtonFocus detailsButtonFocus;
 
     private bool DetailsReloading => DataContext is WatchListViewModel
         { State: { IsLoading: true } or { SelectionPending: true } };
@@ -51,14 +51,15 @@ public partial class MyWatchesView : UserControl
         WatchRows.AddHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(OnWatchRowsMouseDown), handledEventsToo: true);
         WatchRows.AddHandler(Mouse.MouseUpEvent, new MouseButtonEventHandler(OnWatchRowsMouseUp), handledEventsToo: true);
         WatchRows.MouseLeave += (_, _) => pressedWatch = null;
-        DetailsScroll.AddHandler(LostKeyboardFocusEvent, new KeyboardFocusChangedEventHandler(OnDetailsButtonLostKeyboardFocus), handledEventsToo: true);
-        DetailsScroll.PreviewKeyDown += (_, args) =>
+        detailsButtonFocus = new(DetailsScroll, () => DetailsReloading, () =>
         {
-            if (ReferenceEquals(args.OriginalSource, DetailsScroll)
-                && args.Key is Key.PageUp or Key.PageDown or Key.Up or Key.Down or Key.Home or Key.End)
-                CancelDetailsScrollRecovery();
-        };
-        DetailsScroll.PreviewMouseWheel += (_, _) => CancelDetailsScrollRecovery();
+            if (compact == true) FocusDetails(DetailsScroll);
+        });
+        detailsButtonFocus.Watch(PauseWatchButton, ResumeWatchButton);
+        detailsButtonFocus.Watch(ResumeWatchButton, PauseWatchButton);
+        detailsButtonFocus.Watch(RenameButton);
+        detailsButtonFocus.Watch(SaveExpiryButton);
+        detailsButtonFocus.Watch(CheckSectionButton);
         SetBinding(WatchStateProperty, new Binding(nameof(WatchListViewModel.State)));
     }
 
@@ -103,7 +104,7 @@ public partial class MyWatchesView : UserControl
             MatchSelection(selectedId);
             if (lastSelectedId != selectedId)
             {
-                detailsButtonDuringReload = null;
+                detailsButtonFocus.Cancel();
                 lastSelectedId = selectedId;
                 if (compact == true && selectedId is not null && !navigatingRows && pressedWatch?.Id != selectedId)
                     ShowDetails();
@@ -111,6 +112,7 @@ public partial class MyWatchesView : UserControl
         }
         finally { applyingState = false; }
 
+        detailsButtonFocus.ReloadChanged();
         if (!DetailsReloading && detailsFocusHandoff is null && detailsFocusDuringReload is { } interim)
             detailsFocusHandoff = Dispatcher.BeginInvoke(DispatcherPriority.Input, () => FocusDetails(interim));
     }
@@ -281,22 +283,6 @@ public partial class MyWatchesView : UserControl
         if (ReferenceEquals(args.OldFocus, detailsEntryTarget)) CancelDetailsFocus();
     }
 
-    private void OnDetailsButtonLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs args)
-    {
-        // WPF moves focus to the scroller when a reload disables a focused command button.
-        if (args.OldFocus is Button { IsEnabled: false, IsVisible: true } button
-            && ReferenceEquals(args.NewFocus, DetailsScroll) && DetailsReloading)
-        {
-            RememberDetailsEntry(DetailsScroll);
-            detailsButtonDuringReload = button;
-        }
-    }
-
-    private void CancelDetailsScrollRecovery()
-    {
-        if (ReferenceEquals(detailsFocusDuringReload, DetailsScroll)) CancelDetailsFocus();
-    }
-
     private void CancelDetailsFocus()
     {
         detailsFocusHandoff?.Abort();
@@ -304,14 +290,12 @@ public partial class MyWatchesView : UserControl
         if (detailsEntryTarget is { } target) target.LostKeyboardFocus -= OnDetailsEntryLostKeyboardFocus;
         detailsEntryTarget = null;
         detailsFocusDuringReload = null;
-        detailsButtonDuringReload = null;
     }
 
     private void FocusDetails(UIElement? interim = null)
     {
         detailsFocusHandoff = null;
         if (interim is not null && DetailsReloading) return;
-        var previousButton = detailsButtonDuringReload;
         if (interim is not null) CancelDetailsFocus();
         if (!DetailsPanel.IsVisible)
         {
@@ -329,13 +313,6 @@ public partial class MyWatchesView : UserControl
             DetailsFocusAttempt?.Invoke("handoff-focus-moved", focused as UIElement);
             return;
         }
-
-        if (previousButton is { IsVisible: true, IsEnabled: true } && previousButton.Focus())
-        {
-            DetailsFocusAttempt?.Invoke("target-focused", previousButton);
-            return;
-        }
-        if (interim is not null && compact != true) return;
 
         var target = DetailsFocusTarget(static element => element.IsVisible);
         if (!ReferenceEquals(target, DetailsNavigation))
