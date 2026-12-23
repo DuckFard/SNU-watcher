@@ -10,15 +10,14 @@ namespace SnuWatcher.Desktop.Presentation;
 
 internal sealed class DetailsButtonFocus
 {
+    private sealed record Recovery(Window Owner, Button Button, Button? Partner, UiAsyncCommand? Command);
+
     private readonly ScrollViewer scroll;
     private readonly Func<bool>? isReloading;
     private readonly Action? reloadFallback;
-    private Window? window;
-    private Button? button;
-    private Button? partner;
-    private UiAsyncCommand? action;
+    private Recovery? pending;
+    private EventHandler? actionChanged;
     private bool actionFinished;
-    private bool awaitingActivation;
 
     internal DetailsButtonFocus(ScrollViewer scroll, Func<bool>? isReloading = null, Action? reloadFallback = null)
     {
@@ -34,46 +33,41 @@ internal sealed class DetailsButtonFocus
     internal void Watch(Button target, Button? alternate = null) => target.Click += (_, _) =>
     {
         // Click is raised before WPF invokes the bound command.
-        if (!target.IsKeyboardFocused || target.Command is not UiAsyncCommand command || !command.CanExecute(target.CommandParameter))
-            return;
-        if (!Start(target)) return;
-        partner = alternate;
-        action = command;
-        command.CanExecuteChanged += OnActionChanged;
+        if (target.IsKeyboardFocused && target.Command is UiAsyncCommand command && command.CanExecute(target.CommandParameter))
+            Start(target, alternate, command);
     };
 
     internal void ReloadChanged()
     {
-        if (button is not null && (action is null || actionFinished) && isReloading?.Invoke() == false)
-            scroll.Dispatcher.BeginInvoke(DispatcherPriority.Input, Restore);
+        if (pending is { } run && (run.Command is null || actionFinished) && isReloading?.Invoke() == false)
+            scroll.Dispatcher.BeginInvoke(DispatcherPriority.Input, () => Restore(run));
     }
 
     internal void Cancel()
     {
-        if (action is not null) action.CanExecuteChanged -= OnActionChanged;
-        if (window is not null) window.RemoveHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(OnPreviewMouseDown));
-        if (window is not null)
-        {
-            window.RemoveHandler(Mouse.PreviewMouseWheelEvent, new MouseWheelEventHandler(OnPreviewMouseWheel));
-            window.Activated -= OnActivated;
-        }
-        awaitingActivation = false;
-        window = null;
-        action = null;
+        if (pending is not { } run) return;
+        if (run.Command is not null) run.Command.CanExecuteChanged -= actionChanged;
+        run.Owner.RemoveHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(OnPreviewMouseDown));
+        run.Owner.RemoveHandler(Mouse.PreviewMouseWheelEvent, new MouseWheelEventHandler(OnPreviewMouseWheel));
+        run.Owner.Activated -= OnActivated;
+        pending = null;
+        actionChanged = null;
         actionFinished = false;
-        button = null;
-        partner = null;
     }
 
-    private bool Start(Button target)
+    private void Start(Button target, Button? alternate = null, UiAsyncCommand? command = null)
     {
         Cancel();
-        if (Window.GetWindow(scroll) is not { } owner) return false;
-        window = owner;
-        button = target;
+        if (Window.GetWindow(scroll) is not { } owner) return;
+        var run = new Recovery(owner, target, alternate, command);
+        pending = run;
         owner.AddHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(OnPreviewMouseDown), true);
         owner.AddHandler(Mouse.PreviewMouseWheelEvent, new MouseWheelEventHandler(OnPreviewMouseWheel), true);
-        return true;
+        if (command is not null)
+        {
+            actionChanged = (_, _) => OnActionChanged(run);
+            command.CanExecuteChanged += actionChanged;
+        }
     }
 
     private void OnLostFocus(object sender, KeyboardFocusChangedEventArgs args)
@@ -81,12 +75,12 @@ internal sealed class DetailsButtonFocus
         if (args.OldFocus is Button { IsEnabled: false, IsVisible: true } disabled
             && ReferenceEquals(args.NewFocus, scroll))
         {
-            if (button is null && isReloading?.Invoke() == true) Start(disabled);
+            if (pending is null && isReloading?.Invoke() == true) Start(disabled);
             return;
         }
 
-        if (button is not null && (ReferenceEquals(args.OldFocus, scroll) || ReferenceEquals(args.OldFocus, button))
-            && args.NewFocus is DependencyObject next && ReferenceEquals(Window.GetWindow(next), window))
+        if (pending is { } run && (ReferenceEquals(args.OldFocus, scroll) || ReferenceEquals(args.OldFocus, run.Button))
+            && args.NewFocus is DependencyObject next && ReferenceEquals(Window.GetWindow(next), run.Owner))
             Cancel();
     }
 
@@ -101,62 +95,57 @@ internal sealed class DetailsButtonFocus
 
     private void OnPreviewMouseDown(object sender, MouseButtonEventArgs args)
     {
-        if (args.ChangedButton == MouseButton.Left && action?.IsExecuting == true
-            && button is { IsEnabled: false } pressed && window is { } owner)
+        if (args.ChangedButton == MouseButton.Left
+            && pending is { Command.IsExecuting: true, Button.IsEnabled: false } run)
         {
             // WPF routes clicks on a disabled button to an enabled ancestor.
-            var hit = VisualTreeHelper.HitTest(owner, args.GetPosition(owner))?.VisualHit;
-            if (hit is not null && (ReferenceEquals(hit, pressed) || pressed.IsAncestorOf(hit))) return;
+            var hit = VisualTreeHelper.HitTest(run.Owner, args.GetPosition(run.Owner))?.VisualHit;
+            if (hit is not null && (ReferenceEquals(hit, run.Button) || run.Button.IsAncestorOf(hit))) return;
         }
         Cancel();
     }
 
-    private void OnActionChanged(object? sender, EventArgs args)
+    private void OnActionChanged(Recovery run)
     {
-        if (sender is not UiAsyncCommand { IsExecuting: false } command) return;
+        if (run.Command is not { IsExecuting: false } command) return;
         scroll.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
         {
-            if (!ReferenceEquals(command, action)) return;
+            if (!ReferenceEquals(pending, run) || command.IsExecuting) return;
             actionFinished = true;
-            Restore();
+            Restore(run);
         });
     }
 
-    private void Restore()
+    private void Restore(Recovery run)
     {
-        if (button is not { } previous || window is not { } owner
-            || action is not null && !actionFinished || isReloading?.Invoke() == true) return;
+        if (!ReferenceEquals(pending, run) || run.Command is not null && (!actionFinished || run.Command.IsExecuting)
+            || isReloading?.Invoke() == true) return;
 
-        var fromReload = action is null;
-        var target = Available(previous) ? previous : Available(partner) ? partner : null;
+        var target = Available(run.Button) ? run.Button : Available(run.Partner) ? run.Partner : null;
         if (!scroll.IsLoaded || !scroll.IsVisible)
         {
             Cancel();
             return;
         }
 
-        if (!owner.IsActive && target is not null)
+        if (!run.Owner.IsActive && target is not null)
         {
-            if (!awaitingActivation)
-            {
-                awaitingActivation = true;
-                owner.Activated += OnActivated;
-            }
+            run.Owner.Activated -= OnActivated;
+            run.Owner.Activated += OnActivated;
             return;
         }
 
         Cancel();
         if (!scroll.IsKeyboardFocused) return;
-        if (target?.Focus() != true && fromReload) reloadFallback?.Invoke();
+        if (target?.Focus() != true && run.Command is null) reloadFallback?.Invoke();
     }
 
     private void OnActivated(object? sender, EventArgs args)
     {
-        if (sender is not Window owner || !ReferenceEquals(owner, window)) return;
-        owner.Activated -= OnActivated;
-        awaitingActivation = false;
+        if (pending is not { } run || !ReferenceEquals(run.Owner, sender)) return;
+        run.Owner.Activated -= OnActivated;
         // Let WPF restore the HWND's saved keyboard focus and process the activating click first.
-        scroll.Dispatcher.BeginInvoke(DispatcherPriority.Background, Restore);
+        scroll.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => Restore(run));
     }
 
     private static bool Available(Button? target) => target is { IsEnabled: true, IsVisible: true, Focusable: true };
