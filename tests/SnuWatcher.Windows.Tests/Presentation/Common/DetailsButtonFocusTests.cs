@@ -80,6 +80,40 @@ public sealed class DetailsButtonFocusTests
         Assert.Same(test.Button, Keyboard.FocusedElement);
     });
 
+    [Fact]
+    public Task OldCompletionCannotConsumeASecondRecovery() => WithActionAsync(async test =>
+    {
+        var second = new HeldRun();
+        var pressQueued = false;
+        var pressed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        test.Runs.Enqueue(second);
+        test.Command.CanExecuteChanged += (_, _) =>
+        {
+            if (pressQueued || test.Command.IsExecuting || !test.First.Release.Task.IsCompleted) return;
+            pressQueued = true;
+            test.Window.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                test.Press();
+                pressed.SetResult();
+            });
+        };
+
+        await test.StartAsync();
+        var firstExecution = test.Command.LatestExecution;
+        test.First.Release.SetResult();
+        await pressed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(UiCommandOutcome.Completed, await firstExecution);
+        await second.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await FlushAsync(test.Window);
+        Assert.Same(test.Scroller, Keyboard.FocusedElement);
+
+        second.Release.SetResult();
+        Assert.Equal(UiCommandOutcome.Completed, await test.Command.LatestExecution);
+        await FlushAsync(test.Window);
+        Assert.Equal(2, test.Calls);
+        Assert.Same(test.Button, Keyboard.FocusedElement);
+    });
+
     private static async Task WithActionAsync(Func<ActionWindow, Task> perform)
     {
         var ui = await WatchListViewTests.GetDispatcherAsync();
