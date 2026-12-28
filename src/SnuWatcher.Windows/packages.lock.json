@@ -2,6 +2,12 @@
   "version": 1,
   "dependencies": {
     "net10.0-windows10.0.19041": {
+      "Tomlyn": {
+        "type": "Direct",
+        "requested": "[2.11.6, )",
+        "resolved": "2.11.6",
+        "contentHash": "WWnd+AHvYU/aK5TbzeQHU6BW8NrdKI7woVUIVBFZoD2Ril+2lpDBCzj8K98Xo8FcAhYKiFfJBaCanA1lzTb0cA=="
+      },
       "AngleSharp": {
         "type": "Transitive",
         "resolved": "1.11.1",
@@ -50,11 +56,6 @@
           "SQLitePCLRaw.core": "3.0.5"
         }
       },
-      "Tomlyn": {
-        "type": "Transitive",
-        "resolved": "2.11.1",
-        "contentHash": "ePC5kPidQngNoOi7jCDeRo5hbXS5uV3o4CAzz5QaxkDo1IhgM0QtGinuI03tqj8/Dl/FigRG4gRiatUsV3pcrA=="
-      },
       "snuwatcher.application": {
         "type": "Project",
         "dependencies": {
@@ -72,7 +73,7 @@
           "SQLite": "[3.55.0, )",
           "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )",
           "SnuWatcher.Application": "[1.0.0, )",
-          "Tomlyn": "[2.11.1, )"
+          "Tomlyn": "[2.11.6, )"
         }
       }
     },

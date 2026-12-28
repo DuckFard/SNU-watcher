@@ -188,8 +188,8 @@
       },
       "Tomlyn": {
         "type": "Transitive",
-        "resolved": "2.11.1",
-        "contentHash": "ePC5kPidQngNoOi7jCDeRo5hbXS5uV3o4CAzz5QaxkDo1IhgM0QtGinuI03tqj8/Dl/FigRG4gRiatUsV3pcrA=="
+        "resolved": "2.11.6",
+        "contentHash": "WWnd+AHvYU/aK5TbzeQHU6BW8NrdKI7woVUIVBFZoD2Ril+2lpDBCzj8K98Xo8FcAhYKiFfJBaCanA1lzTb0cA=="
       },
       "snuwatcher.application": {
         "type": "Project",
@@ -208,14 +208,15 @@
           "SQLite": "[3.55.0, )",
           "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )",
           "SnuWatcher.Application": "[1.0.0, )",
-          "Tomlyn": "[2.11.1, )"
+          "Tomlyn": "[2.11.6, )"
         }
       },
       "snuwatcher.windows": {
         "type": "Project",
         "dependencies": {
           "SnuWatcher.Application": "[1.0.0, )",
-          "SnuWatcher.Infrastructure": "[1.0.0, )"
+          "SnuWatcher.Infrastructure": "[1.0.0, )",
+          "Tomlyn": "[2.11.6, )"
         }
       }
     },
